@@ -230,7 +230,6 @@ public sealed class BlindFactEventBus : IFactEventBus
                         matchedSnapshot[0].SubscriberNamespace,
                         matchedSnapshot[0].Handler)
                 ];
-
                 if (seenHandlers.Add(new SubscriberHandlerKey(sub.SubscriberNamespace, sub.Handler)))
                 {
                     matchedSnapshot.Add(sub);

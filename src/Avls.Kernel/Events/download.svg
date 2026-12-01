@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2321.6285 962" width="2321.6285" height="962" style="--bg:#FFFFFF;--fg:#1E293B;--line:#64748B;--muted:#475569;--surface:#F8FAFC;--border:#CBD5E1;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+</defs>
+<line class="lifeline" data-actor="Host" x1="110.3305" y1="70" x2="110.3305" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="EKS" x1="317.28999999999996" y1="70" x2="317.28999999999996" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="Clock" x1="509.05899999999997" y1="70" x2="509.05899999999997" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="Bus" x1="688.231" y1="70" x2="688.231" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="Plug" x1="1010.685" y1="70" x2="1010.685" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="Span" x1="1215.4215" y1="70" x2="1215.4215" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="Arb" x1="1475.8055" y1="70" x2="1475.8055" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="Inbox" x1="1848.1554999999998" y1="70" x2="1848.1554999999998" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="LLM" x1="2212.7835" y1="70" x2="2212.7835" y2="932" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="block" data-type="opt" data-label="若 Clock 是 ManualSimulationClock">
+  <rect x="220.66099999999997" y="118" width="363.538" height="60" rx="0" ry="0" fill="none" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="220.66099999999997" y="118" width="259" height="20" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="228.66099999999997" y="128" font-size="11" font-weight="600" fill="var(--_text-sec)" dy="3.8499999999999996">opt [若 Clock 是 ManualSimulationClock]</text>
+</g>
+<g class="block" data-type="rect" data-label="rgb(240, 248, 255)">
+  <rect x="220.66099999999997" y="201" width="905.178" height="100" rx="0" ry="0" fill="rgb(240, 248, 255)" stroke="none" stroke-width="1" opacity="0.3" />
+</g>
+<g class="block" data-type="loop" data-label="每跨过一个 PulseIntervalMinutes（含到期尾脉冲）">
+  <rect x="604.199" y="419" width="680.805" height="100" rx="0" ry="0" fill="none" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="604.199" y="419" width="378" height="20" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="612.199" y="429" font-size="11" font-weight="600" fill="var(--_text-sec)" dy="3.8499999999999996">loop [每跨过一个 PulseIntervalMinutes（含到期尾脉冲）]</text>
+</g>
+<g class="block" data-type="rect" data-label="rgb(245, 255, 245)">
+  <rect x="220.66099999999997" y="351" width="1064.3429999999998" height="168" rx="0" ry="0" fill="rgb(245, 255, 245)" stroke="none" stroke-width="1" opacity="0.3" />
+</g>
+<g class="block" data-type="opt" data-label="仅当某持续进程累计时长达到 PlannedMinutes（自然完工）">
+  <rect x="604.199" y="542" width="1687.4294999999997" height="370" rx="0" ry="0" fill="none" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="604.199" y="542" width="430" height="20" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="612.199" y="552" font-size="11" font-weight="600" fill="var(--_text-sec)" dy="3.8499999999999996">opt [仅当某持续进程累计时长达到 PlannedMinutes（自然完工）]</text>
+</g>
+<g class="message" data-from="Host" data-to="EKS" data-label="TickWorldAsync(deltaMinutes)" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="1">
+  <line x1="110.3305" y1="90" x2="317.28999999999996" y2="90" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="129.31025" y="71.85" width="169" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="213.81025" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">TickWorldAsync(deltaMinutes)</text>
+  <circle class="sequence-number" cx="110.3305" cy="90" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="110.3305" y="90" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">1</text>
+</g>
+<g class="message" data-from="EKS" data-to="Clock" data-label="Advance(deltaMinutes)" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="2">
+  <line x1="317.28999999999996" y1="158" x2="509.05899999999997" y2="158" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="349.17449999999997" y="139.85" width="128" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="413.17449999999997" y="148" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Advance(deltaMinutes)</text>
+  <circle class="sequence-number" cx="317.28999999999996" cy="158" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="317.28999999999996" y="158" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">2</text>
+</g>
+<g class="message" data-from="EKS" data-to="Bus" data-label="PublishAsync(kernel.world.tick, WakeupLevel=None)" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="3">
+  <line x1="317.28999999999996" y1="241" x2="688.231" y2="241" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="360.2605" y="222.85" width="285" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="502.7605" y="231" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">PublishAsync(kernel.world.tick, WakeupLevel=None)</text>
+  <circle class="sequence-number" cx="317.28999999999996" cy="241" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="317.28999999999996" y="241" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">3</text>
+</g>
+<g class="message" data-from="Bus" data-to="Plug" data-label="锁内快照去重 -&gt; 锁外沙箱依次回调" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="4">
+  <line x1="688.231" y1="281" x2="1010.685" y2="281" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="746.958" y="262.85" width="205" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="849.458" y="271" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">锁内快照去重 -&gt; 锁外沙箱依次回调</text>
+  <circle class="sequence-number" cx="688.231" cy="281" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="688.231" y="281" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">4</text>
+</g>
+<g class="message" data-from="EKS" data-to="Span" data-label="AdvanceTimeAsync(deltaMinutes)" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="5">
+  <line x1="317.28999999999996" y1="391" x2="1215.4215" y2="391" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="672.85575" y="372.85" width="187" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="766.35575" y="381" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">AdvanceTimeAsync(deltaMinutes)</text>
+  <circle class="sequence-number" cx="317.28999999999996" cy="391" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="317.28999999999996" y="391" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">5</text>
+</g>
+<g class="message" data-from="Span" data-to="Bus" data-label="PublishAsync(kernel.span.pulse, WakeupLevel=None)" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="6">
+  <line x1="1215.4215" y1="459" x2="688.231" y2="459" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="805.32625" y="440.85" width="293" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="951.82625" y="449" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">PublishAsync(kernel.span.pulse, WakeupLevel=None)</text>
+  <circle class="sequence-number" cx="1215.4215" cy="459" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="1215.4215" y="459" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">6</text>
+</g>
+<g class="message" data-from="Bus" data-to="Plug" data-label="派发给订阅了 kernel.span.* 或对应 SemanticTag 的插件" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="7">
+  <line x1="688.231" y1="499" x2="1010.685" y2="499" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="692.958" y="480.85" width="313" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="849.458" y="489" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">派发给订阅了 kernel.span.* 或对应 SemanticTag 的插件</text>
+  <circle class="sequence-number" cx="688.231" cy="499" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="688.231" y="499" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">7</text>
+</g>
+<g class="message" data-from="Span" data-to="Span" data-label="移除活跃槽位并置 Status = Completed" data-line-style="solid" data-arrow-head="filled" data-self="true" data-step="8">
+  <polyline points="1215.4215,582 1245.4215,582 1245.4215,602 1215.4215,602" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="1250.4215" y="583.85" width="212" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1253.4215" y="592" font-size="11" text-anchor="start" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">移除活跃槽位并置 Status = Completed</text>
+  <circle class="sequence-number" cx="1215.4215" cy="582" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="1215.4215" y="582" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">8</text>
+</g>
+<g class="message" data-from="Span" data-to="Bus" data-label="PublishAsync(kernel.span.completed, SoftWakeup, Urgency=0.72)" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="9">
+  <line x1="1215.4215" y1="652" x2="688.231" y2="652" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="776.32625" y="633.85" width="351" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="951.82625" y="642" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">PublishAsync(kernel.span.completed, SoftWakeup, Urgency=0.72)</text>
+  <circle class="sequence-number" cx="1215.4215" cy="652" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="1215.4215" y="652" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">9</text>
+</g>
+<g class="message" data-from="Bus" data-to="Plug" data-label="通知所属插件做全额完工结算" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="10">
+  <line x1="688.231" y1="692" x2="1010.685" y2="692" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="760.458" y="673.85" width="178" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="849.458" y="682" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">通知所属插件做全额完工结算</text>
+  <circle class="sequence-number" cx="688.231" cy="692" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="688.231" y="692" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">10</text>
+</g>
+<g class="message" data-from="Bus" data-to="Arb" data-label="经 SetWakeupSink 转发（WakeupLevel != None）" data-line-style="dashed" data-arrow-head="filled" data-self="false" data-step="11">
+  <line x1="688.231" y1="732" x2="1475.8055" y2="732" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="945.0182500000001" y="713.85" width="274" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1082.01825" y="722" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">经 SetWakeupSink 转发（WakeupLevel != None）</text>
+  <circle class="sequence-number" cx="688.231" cy="732" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="688.231" y="732" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">11</text>
+</g>
+<g class="message" data-from="Arb" data-to="Inbox" data-label="EnqueueApprovedWakeup(completedEvent, bypassDebounce=false)" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="12">
+  <line x1="1475.8055" y1="772" x2="1848.1554999999998" y2="772" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="1477.9805" y="753.85" width="368" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1661.9805" y="762" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">EnqueueApprovedWakeup(completedEvent, bypassDebounce=false)</text>
+  <circle class="sequence-number" cx="1475.8055" cy="772" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="1475.8055" y="772" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">12</text>
+</g>
+<g class="message" data-from="Inbox" data-to="LLM" data-label="滑动防抖封帧 -&gt; 签发独占 CognitiveTurnLease (含 WakeupBatch)" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="13">
+  <line x1="1848.1554999999998" y1="812" x2="2212.7835" y2="812" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="1850.9695" y="793.85" width="359" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="2030.4695" y="802" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">滑动防抖封帧 -&gt; 签发独占 CognitiveTurnLease (含 WakeupBatch)</text>
+  <circle class="sequence-number" cx="1848.1554999999998" cy="812" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="1848.1554999999998" y="812" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">13</text>
+</g>
+<g class="message" data-from="LLM" data-to="Inbox" data-label="CompleteTurnAsync(report) -&gt; 自动恢复挂起槽 + 释放单飞锁" data-line-style="solid" data-arrow-head="filled" data-self="false" data-step="14">
+  <line x1="2212.7835" y1="852" x2="1848.1554999999998" y2="852" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <rect x="1862.4695" y="833.85" width="336" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="2030.4695" y="842" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">CompleteTurnAsync(report) -&gt; 自动恢复挂起槽 + 释放单飞锁</text>
+  <circle class="sequence-number" cx="2212.7835" cy="852" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="2212.7835" y="852" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">14</text>
+</g>
+<g class="message" data-from="Inbox" data-to="Bus" data-label="PublishAsync(kernel.turn.completed, WakeupLevel=None)" data-line-style="dashed" data-arrow-head="filled" data-self="false" data-step="15">
+  <line x1="1848.1554999999998" y1="892" x2="688.231" y2="892" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <rect x="1112.6932499999998" y="873.85" width="311" height="16.3" rx="2" ry="2" fill="var(--bg)" />
+  <text x="1268.1932499999998" y="882" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">PublishAsync(kernel.turn.completed, WakeupLevel=None)</text>
+  <circle class="sequence-number" cx="1848.1554999999998" cy="892" r="9" fill="var(--_arrow)" stroke="var(--bg)" stroke-width="1" />
+  <text x="1848.1554999999998" y="892" class="sequence-number-label" font-size="10" text-anchor="middle" font-weight="600" fill="var(--bg)" dy="3.5">15</text>
+</g>
+<g class="note" data-position="over" data-actors="EKS,Plug">
+  <polygon points="525.8285,166 796.1465000000001,166 802.1465000000001,172 802.1465000000001,189 525.8285,189" fill="var(--bg)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <polygon points="796.1465000000001,166 802.1465000000001,172 796.1465000000001,172" fill="var(--_inner-stroke)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="663.9875" y="177.5" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">第一波：全局时间心跳（纯静默，不唤醒 LLM）</text>
+</g>
+<g class="note" data-position="right" data-actors="Bus">
+  <polygon points="772.263,289 999.8130000000001,289 1005.8130000000001,295 1005.8130000000001,312 772.263,312" fill="var(--bg)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <polygon points="999.8130000000001,289 1005.8130000000001,295 999.8130000000001,295" fill="var(--_inner-stroke)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="889.038" y="300.5" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">WakeupLevel == None，跳过 _wakeupSink</text>
+</g>
+<g class="note" data-position="over" data-actors="EKS,Span">
+  <polygon points="580.97375,316 945.73775,316 951.73775,322 951.73775,339 580.97375,339" fill="var(--bg)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <polygon points="945.73775,316 951.73775,322 945.73775,322" fill="var(--_inner-stroke)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="766.35575" y="327.5" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">第二波：推进所有 Active 状态的持续进程槽（跳过 SuspendedSoft）</text>
+</g>
+<g class="note" data-position="right" data-actors="Span">
+  <polygon points="1285.004,507 1478.696,507 1484.696,513 1484.696,530 1285.004,530" fill="var(--bg)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <polygon points="1478.696,507 1484.696,513 1478.696,513" fill="var(--_inner-stroke)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1384.85" y="518.5" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">每次脉冲后复核槽位是否仍 Active</text>
+</g>
+<g class="actor" data-id="Host" data-label="外部宿主 / 模拟循环" data-type="participant">
+  <rect x="30" y="30" width="160.661" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="110.3305" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">外部宿主 / 模拟循环</text>
+</g>
+<g class="actor" data-id="EKS" data-label="EventKernelSubsystem" data-type="participant">
+  <rect x="230.66099999999997" y="30" width="173.25799999999998" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="317.28999999999996" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">EventKernelSubsystem</text>
+</g>
+<g class="actor" data-id="Clock" data-label="ISimulationClock" data-type="participant">
+  <rect x="443.919" y="30" width="130.28000000000003" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="509.05899999999997" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">ISimulationClock</text>
+</g>
+<g class="actor" data-id="Bus" data-label="BlindFactEventBus" data-type="participant">
+  <rect x="614.199" y="30" width="148.06400000000002" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="688.231" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">BlindFactEventBus</text>
+</g>
+<g class="actor" data-id="Plug" data-label="订阅插件 (health/economy等)" data-type="participant">
+  <rect x="905.531" y="30" width="210.308" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1010.685" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">订阅插件 (health/economy等)</text>
+</g>
+<g class="actor" data-id="Span" data-label="SpanManager" data-type="participant">
+  <rect x="1155.839" y="30" width="119.16499999999999" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1215.4215" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">SpanManager</text>
+</g>
+<g class="actor" data-id="Arb" data-label="WakeupArbiter" data-type="participant">
+  <rect x="1414" y="30" width="123.611" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1475.8055" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">WakeupArbiter</text>
+</g>
+<g class="actor" data-id="Inbox" data-label="CognitiveInbox / TurnLease" data-type="participant">
+  <rect x="1749.3" y="30" width="197.71099999999998" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1848.1554999999998" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">CognitiveInbox / TurnLease</text>
+</g>
+<g class="actor" data-id="LLM" data-label="大模型认知循环" data-type="participant">
+  <rect x="2143.9385" y="30" width="137.69" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="2212.7835" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">大模型认知循环</text>
+</g>
+</svg>

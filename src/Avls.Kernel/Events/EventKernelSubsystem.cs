@@ -40,7 +40,7 @@ public sealed class EventKernelSubsystem : IDisposable
     public const string WorldTickDeltaMinutesPayloadKey = "delta_minutes";
 
     /// <summary>
-    /// 线程安全记录自子系统创建以来被事实总线沙箱隔离捕获的所有订阅插件异常日志队列。
+    /// 线程安全记录自子系统创建以来，被事实总线沙箱隔离捕获的所有订阅插件异常日志队列。
     /// </summary>
     private readonly ConcurrentQueue<SubscriberFaultRecord> _recordedFaults;
 
@@ -462,6 +462,7 @@ public sealed class EventKernelSubsystem : IDisposable
             manualClock.Advance(TimeSpan.FromMinutes(deltaMinutes));
         }
 
+        // 自定义只读黑板，但是在全局脉冲事件中只包含间隔的模拟时间参数
         var tickPayload = new Dictionary<string, object?>(1, StringComparer.Ordinal)
         {
             [WorldTickDeltaMinutesPayloadKey] = deltaMinutes
