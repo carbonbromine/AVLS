@@ -22,6 +22,12 @@ public static class KernelTopics
     /// <summary>世界时钟全局脉冲主题（用于驱动各插件后台纯算术演化，不唤醒 LLM）。</summary>
     public const string WorldTick = "kernel.world.tick";
 
+    /// <summary>
+    /// <see cref="WorldTick"/> 全局脉冲事件载荷（<see cref="FactEvent.Payload"/>）中记录本次推进模拟分钟数（<see cref="double"/>）的标准键名。
+    /// </summary>
+    /// <remarks>键名固定为 <c>"delta_minutes"</c>，置于契约层以便各领域插件无需引用驱动器实现即可安全读取步长。</remarks>
+    public const string WorldTickDeltaMinutesPayloadKey = "delta_minutes";
+
     /// <summary>持续进程槽（Span）正式启动事实主题。</summary>
     public const string SpanStarted = "kernel.span.started";
 

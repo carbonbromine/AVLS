@@ -34,7 +34,7 @@ public sealed class EndToEndEventSystemScenarioTests
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         var clock = new ManualSimulationClock(MorningWorkAnchor);
-        using var kernel = EventKernelSubsystem.CreateDefault(clock, debounceWindow: TimeSpan.Zero);
+        using var kernel = EventKernelSubsystem.CreateDefault(clock, EventKernelOptions.DeterministicTest);
 
         var economy = new SimulatedEconomyPlugin(kernel);
         var health = new SimulatedHealthPlugin(kernel);
@@ -42,7 +42,7 @@ public sealed class EndToEndEventSystemScenarioTests
 
         // 1. 早上 09:00 开启 240 分钟上班持续进程，推进世界时钟至第 95 分钟
         var workSpan = await economy.StartOfficeWorkAsync(plannedMinutes: 240.0, cts.Token);
-        await kernel.TickWorldAsync(95.0, cts.Token);
+        await kernel.WorldTicker.TickWorldAsync(95.0, cts.Token);
 
         var activeAt95 = kernel.Spans.GetActiveSpan();
         Assert.NotNull(activeAt95);
@@ -91,7 +91,7 @@ public sealed class EndToEndEventSystemScenarioTests
         Assert.Equal("hospital_clinic", hospitalSpan.SpanType);
         Assert.Equal(SpanStatus.Active, hospitalSpan.Status);
 
-        await kernel.TickWorldAsync(30.0, cts.Token);
+        await kernel.WorldTicker.TickWorldAsync(30.0, cts.Token);
         Assert.Equal(30.0, kernel.Spans.GetActiveSpan()?.ElapsedMinutes ?? 0.0, precision: 6);
         Assert.Single(memory.RecordedReports);
         Assert.Empty(kernel.GetRecordedFaults());
@@ -108,13 +108,13 @@ public sealed class EndToEndEventSystemScenarioTests
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         var clock = new ManualSimulationClock(MorningWorkAnchor);
-        using var kernel = EventKernelSubsystem.CreateDefault(clock, debounceWindow: TimeSpan.Zero);
+        using var kernel = EventKernelSubsystem.CreateDefault(clock, EventKernelOptions.DeterministicTest);
 
         var economy = new SimulatedEconomyPlugin(kernel);
         var health = new SimulatedHealthPlugin(kernel);
 
         await economy.StartOfficeWorkAsync(plannedMinutes: 240.0, cts.Token);
-        await kernel.TickWorldAsync(95.0, cts.Token);
+        await kernel.WorldTicker.TickWorldAsync(95.0, cts.Token);
 
         var feverEvt = await health.PublishHighFeverAsync(cts.Token);
         Assert.Equal(SpanStatus.SuspendedSoft, kernel.Spans.GetActiveSpan()?.Status);
@@ -159,14 +159,14 @@ public sealed class EndToEndEventSystemScenarioTests
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         var clock = new ManualSimulationClock(MorningWorkAnchor);
-        using var kernel = EventKernelSubsystem.CreateDefault(clock, debounceWindow: TimeSpan.Zero);
+        using var kernel = EventKernelSubsystem.CreateDefault(clock, EventKernelOptions.DeterministicTest);
 
         var economy = new SimulatedEconomyPlugin(kernel);
         var memory = new SimulatedMemoryPlugin(kernel);
         var socialNs = NamespaceId.CreateForPlugin("social");
 
         await economy.StartOfficeWorkAsync(plannedMinutes: 240.0, cts.Token);
-        await kernel.TickWorldAsync(60.0, cts.Token);
+        await kernel.WorldTicker.TickWorldAsync(60.0, cts.Token);
 
         // 1. 先到达一条低紧迫度外卖红包推送 (0.35 < 0.60)：被上班屏障静默挡入待阅队列
         var lowPriorityAd = new FactEvent(
@@ -183,7 +183,7 @@ public sealed class EndToEndEventSystemScenarioTests
         Assert.Equal(1, kernel.Inbox.DeferredNoticeCount);
 
         // 2. 继续上班 35 分钟至第 95 分钟，收到房东紧急微信 (0.78 >= 0.60) 触发软唤醒挂起上班
-        await kernel.TickWorldAsync(35.0, cts.Token);
+        await kernel.WorldTicker.TickWorldAsync(35.0, cts.Token);
         var urgentWeChat = new FactEvent(
             source: socialNs,
             topic: "social.wechat_urgent",
@@ -230,7 +230,7 @@ public sealed class EndToEndEventSystemScenarioTests
         Assert.Equal("从容", savedMemory.MoodTag);
 
         // 5. 继续推进剩余 145 分钟（95 + 145 = 240），验证圆满完成上班并获得全额薪资与全勤奖
-        await kernel.TickWorldAsync(145.0, cts.Token);
+        await kernel.WorldTicker.TickWorldAsync(145.0, cts.Token);
 
         Assert.Null(kernel.Spans.GetActiveSpan());
         var finalSettlement = Assert.Single(economy.Settlements);
@@ -252,14 +252,14 @@ public sealed class EndToEndEventSystemScenarioTests
         var clock = new ManualSimulationClock(MorningWorkAnchor);
 
         // 特意启用 20 秒长防抖窗口，检验 HardPreempt 旁路防抖立即封帧的硬实时特性（若未旁路将触发 3s 超时失败）
-        using var kernel = EventKernelSubsystem.CreateDefault(clock, debounceWindow: TimeSpan.FromSeconds(20));
+        using var kernel = EventKernelSubsystem.CreateDefault(clock, EventKernelOptions.WithDebounce(TimeSpan.FromSeconds(20)));
 
         var economy = new SimulatedEconomyPlugin(kernel);
         var health = new SimulatedHealthPlugin(kernel);
         var memory = new SimulatedMemoryPlugin(kernel);
 
         await economy.StartOfficeWorkAsync(plannedMinutes: 240.0, cts.Token, wakeupBarrier: 0.95);
-        await kernel.TickWorldAsync(110.0, cts.Token);
+        await kernel.WorldTicker.TickWorldAsync(110.0, cts.Token);
 
         // 1. 突发急性休克昏迷 (HardPreempt, Urgency=1.0)
         var comaEvt = await health.PublishAcuteComaHardPreemptAsync(cts.Token);

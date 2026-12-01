@@ -1,4 +1,4 @@
-# AVLS 微内核事件系统与持续进程控制权威开发手册（v2.1 C# / .NET 9）
+# AVLS 微内核事件系统与持续进程控制权威开发手册（v2.2 C# / .NET 9）
 
 > **所属工程**：`Avls.Kernel` (`src/Avls.Kernel/Common` & `src/Avls.Kernel/Events`)  
 > **配套测试**：`Avls.Kernel.Tests` (`tests/Avls.Kernel.Tests`)  
@@ -17,8 +17,12 @@
 ```mermaid
 flowchart TD
     subgraph L3["Layer 3: 事件微内核顶层装配与门面聚合层 (Avls.Kernel.Events)"]
-        OPT["EventKernelOptions<br/>防抖窗口 / 施密特回差 / 权重表 / 故障回调配置包"]
-        FACADE["EventKernelSubsystem<br/>唤醒回路延迟绑定 · 异常双重审计 · TickWorldAsync 推进序列"]
+        OPT["EventKernelOptions<br/>聚合 Inbox & Monitor · DeterministicTest / WithDebounce / Validate"]
+        FACADE["EventKernelSubsystem<br/>纯组合根门面 · AssembleCore 单一真值装配 · 唤醒回路绑定 · 逆序释放"]
+    end
+
+    subgraph L2D["Layer 2D: 世界时间推进编排层 (Avls.Kernel.Events.Ticking)"]
+        TICK["IWorldTickDriver / WorldTickDriver<br/>SemaphoreSlim 单步串行门控 · 时钟对齐 + WorldTick 广播 + Span 推进"]
     end
 
     subgraph L2A["Layer 2A: 盲盒路由与两阶段意图层 (Avls.Kernel.Events.Routing)"]
@@ -40,7 +44,7 @@ flowchart TD
 
     subgraph L1["Layer 1: 不可变事件契约层 (Avls.Kernel.Events.Contracts)"]
         ENUM["EventEnums<br/>WakeupLevel / UrgencyTier / SpanStatus / InterruptMode / IntentVoteKind"]
-        FACT["FactEvent & KernelTopics<br/>OwnsTopic 归属防伪 + FrozenDictionary 只读盲盒信封"]
+        FACT["FactEvent & KernelTopics<br/>OwnsTopic 归属防伪 + FrozenDictionary 盲盒信封 + 标准载荷键常量"]
         INTM["IntentModels<br/>IntentProposal / IntentVote / IntentReceipt / IntentVetoDetail / IntentOutcome / IIntentInterceptor"]
         SPNM["SpanModels<br/>SpanDefaults / SpanStartRequest / SpanSnapshot / SpanLifecycleEventData"]
         GATM["GatekeepingModels<br/>PerceptionSample / DeferredNotice / WakeupBatch / CognitiveTurnReport"]
@@ -52,30 +56,31 @@ flowchart TD
     end
 
     OPT --> FACADE
-    FACADE --> L2A & L2B & L2C
+    FACADE --> L2A & L2B & L2C & L2D
+    L2D --> FBUS & L2B
     L2B --> FBUS
     SCH --> CAL & FBUS
     ARB --> SPAN & INB
     INB --> SPAN & FBUS
     IBUS --> MATCH & FBUS
     FBUS --> MATCH
-    L2A & L2B & L2C --> L1 --> L0
+    L2A & L2B & L2C & L2D --> L1 --> L0
 ```
 
-> **严格单向无环依赖约束**：`Layer 0` 零外部依赖；`Layer 1` 仅依赖 `Layer 0`；`Layer 2B (Spans)` 与 `Layer 2C (Gatekeeping)` 仅通过 `Layer 2A` 的抽象接口（`IFactEventBus`）发布生命周期与回执事件，而 `BlindFactEventBus` 的唤醒出口由顶层 `Layer 3 (EventKernelSubsystem)` 在构造末尾通过 `SetWakeupSink` 延迟桥接至 `IWakeupArbiter.EvaluateAndRouteAsync`，彻底消除了编译期与构造期循环依赖。
+> **严格单向无环依赖约束**：`Layer 0` 零外部依赖；`Layer 1` 仅依赖 `Layer 0`；`Layer 2B (Spans)` 与 `Layer 2C (Gatekeeping)` 仅通过 `Layer 2A` 的抽象接口（`IFactEventBus`）发布生命周期与回执事件，`Layer 2D (Ticking)` 仅依赖 `Layer 0`（`ISimulationClock`）、`Layer 2A`（`IFactEventBus`）与 `Layer 2B`（`ISpanManager`），而 `BlindFactEventBus` 的唤醒出口由顶层纯组合根 `Layer 3 (EventKernelSubsystem)` 在构造末尾通过 `SetWakeupSink` 延迟桥接至 `IWakeupArbiter.EvaluateAndRouteAsync`，彻底消除了编译期与构造期循环依赖。
 
 ---
 
 ### 1.2 `src/Avls.Kernel/` 全部源码文件逐文件职责清单
 
-当前事件与基础子系统在 `src/Avls.Kernel/` 下共落地 **22 个 `.cs` 源码文件**（在初始 18 个核心逻辑单元规划基础上，将 `IFactEventBus`、`IIntentHookBus`、`ISpanManager`、`ICognitiveInbox`、`IWakeupArbiter` 接口契约及 `EventKernelOptions` 配置记录独立拆分为专属单文件，严格贯彻单一职责原则）：
+当前事件与基础子系统在 `src/Avls.Kernel/` 下共落地 **24 个 `.cs` 源码文件**（在原有 22 个文件基础上，按 SRP 将世界时间推进驱动器拆分为 `Events/Ticking/IWorldTickDriver.cs` 与 `WorldTickDriver.cs`，并将 `IFactEventBus`、`IIntentHookBus`、`ISpanManager`、`ICognitiveInbox`、`IWakeupArbiter` 接口契约及 `EventKernelOptions` 配置记录各自独立成文件，严格贯彻单一职责原则）：
 
 | 序号 | 所属分层 | 相对路径 (`src/Avls.Kernel/...`) | 核心公开类型 | 职责边界与核心机制摘要 |
 | :---: | :---: | :--- | :--- | :--- |
 | 01 | Layer 0 | `Common/NamespaceId.cs` | `NamespaceId` | 全局唯一命名空间值对象，编译期正则 `^[a-z][a-z0-9_]{1,31}$` 校验、保留 `NamespaceId.Kernel`、提供 `OwnsTopic` 前缀所有权鉴权。 |
 | 02 | Layer 0 | `Common/ISimulationClock.cs` | `ISimulationClock`, `SimulationTimeZones`, `SystemSimulationClock`, `ManualSimulationClock` | 显式绑定 `Asia/Shanghai` 世界时区的双时钟体系：基于 `Stopwatch` 单调计时器实现无跳变倍速切换，并提供零抖动确定性手动测试时钟。 |
 | 03 | Layer 1 | `Events/Contracts/EventEnums.cs` | `WakeupLevel`, `UrgencyTier`, `SpanStatus`, `InterruptMode`, `IntentVoteKind` | 集中定义三级唤醒级别、五档马斯洛需求优先级、持续进程四状态、四种细分中断成因与两阶段意图选票枚举。 |
-| 04 | Layer 1 | `Events/Contracts/FactEvent.cs` | `KernelTopics`, `FactEvent` | 定义 10 个 `kernel.*` 纯机制标准事件主题常量与不可变盲盒事实信封（构造期强制 `OwnsTopic` 鉴权并固化 `FrozenDictionary` 载荷）。 |
+| 04 | Layer 1 | `Events/Contracts/FactEvent.cs` | `KernelTopics`, `FactEvent` | 定义 `kernel.*` 纯机制标准事件主题常量与标准载荷键常量 `WorldTickDeltaMinutesPayloadKey`（`"delta_minutes"`），以及不可变盲盒事实信封（构造期强制 `OwnsTopic` 鉴权并固化 `FrozenDictionary` 载荷）。 |
 | 05 | Layer 1 | `Events/Contracts/IntentModels.cs` | `IntentProposal`, `IntentVote`, `IntentReceipt`, `IntentVetoDetail`, `IntentOutcome`, `IIntentInterceptor` | 定义跨插件零点名两阶段意图协议的提案、选票、回执、否决详情、裁决结果及拦截器契约接口。 |
 | 06 | Layer 1 | `Events/Contracts/SpanModels.cs` | `SpanDefaults`, `SpanStartRequest`, `SpanSnapshot`, `SpanLifecycleEventData` | 定义持续进程槽默认常量、启动请求包、只读运行态快照及 `kernel.span.*` 标准结算载荷模型。 |
 | 07 | Layer 1 | `Events/Contracts/GatekeepingModels.cs` | `PerceptionSample`, `DeferredNotice`, `WakeupBatch`, `CognitiveTurnReport` | 定义环境感知上报输入、屏障拦截待阅通知、防抖合并唤醒批次帧及单飞回合完成回执模型。 |
@@ -92,12 +97,14 @@ flowchart TD
 | 18 | Layer 2C | `Events/Gatekeeping/WakeupArbiter.cs` | `WakeupArbiter` | 唤醒门控仲裁器实现：协调后台忽略、屏障拦截转积压、越障软挂起主槽进程及硬抢占先强断进程再旁路防抖入队。 |
 | 19 | Layer 2C | `Events/Gatekeeping/ICognitiveInbox.cs` | `ICognitiveTurnLease`, `ICognitiveInbox` | 定义 Single-Flight 单飞认知回合独占租约与滑动防抖合并邮箱契约。 |
 | 20 | Layer 2C | `Events/Gatekeeping/CognitiveInbox.cs` | `CognitiveInbox` | 单飞合并邮箱实现：基于 `Stopwatch` 单调时钟滑动防抖与最大等待封顶、硬抢占信号即时截断、以及**正常提交与异常 `DisposeAsync` 双路径自动恢复挂起进程**。 |
-| 21 | Layer 3 | `Events/EventKernelOptions.cs` | `EventKernelOptions` | 事件微内核全局不可变配置记录，集中管理防抖时间窗、最大批等待、施密特回差、自定义水位带、命名空间权重与故障回调。 |
-| 22 | Layer 3 | `Events/EventKernelSubsystem.cs` | `EventKernelSubsystem` | 事件微内核顶层聚合根门面：提供 `CreateDefault` 一键闭环接线、插件故障审计快照查询与 `TickWorldAsync` 标准世界时钟推进原语。 |
+| 21 | Layer 2D | `Events/Ticking/IWorldTickDriver.cs` | `IWorldTickDriver` | 定义世界时间单步推进驱动器契约：暴露 `CompletedTickCount`、`TotalAdvancedSimMinutes` 只读累计指标与 `TickWorldAsync` 异步推进原语。 |
+| 22 | Layer 2D | `Events/Ticking/WorldTickDriver.cs` | `WorldTickDriver` | 世界时间推进编排实现：注入 `(ISimulationClock, IFactEventBus, ISpanManager)`，内置 `SemaphoreSlim(1, 1)` 单步串行门控防并发跳帧乱序，按严格因果序推进时钟、广播 `kernel.world.tick`（引用 `KernelTopics.WorldTickDeltaMinutesPayloadKey`）并推进 `SpanManager`，实现 `IDisposable`。 |
+| 23 | Layer 3 | `Events/EventKernelOptions.cs` | `EventKernelOptions` | 事件微内核全局不可变配置记录：聚合强类型 `Inbox`（`CognitiveInboxOptions`）与 `Monitor`（`SchmittMonitorOptions`）及权重/水位带/故障回调，提供 `DeterministicTest`、`WithDebounce` 预设与 `Validate()`。 |
+| 24 | Layer 3 | `Events/EventKernelSubsystem.cs` | `EventKernelSubsystem` | 纯化后的事件微内核顶层组合根门面：收敛为 1 个公开 9 参显式 DI 构造函数（`WakeupArbiter` 接口化为 `IWakeupArbiter`）+ 1 个私有委托构造；静态工厂收敛为 `CreateDefault` 与 `CreateWithBusFactories`（共享 `AssembleCore`），暴露 `WorldTicker` 并按逆序 `Dispose()`。 |
 
 ---
 
-### 1.3 `tests/Avls.Kernel.Tests/` 全部 5 个单元测试文件职责清单
+### 1.3 `tests/Avls.Kernel.Tests/` 全部 6 个单元测试文件职责清单
 
 | 序号 | 测试文件路径 (`tests/Avls.Kernel.Tests/...`) | 测试类名称 | 覆盖层级 | 核心验收职责概述 |
 | :---: | :--- | :--- | :---: | :--- |
@@ -106,6 +113,7 @@ flowchart TD
 | 03 | `SpanLifecycleAndInterruptTests.cs` | `SpanLifecycleAndInterruptTests` | Layer 2B | 验证小数步长脉冲总和守恒定律、`SuspendedSoft` 冻结期间零计时与恢复续跑、`TerminateGracefullyAsync` 归属鉴权、四种中断模式分类及回调重入启动新 Span 零死锁。 |
 | 04 | `GatekeepingAndInboxTests.cs` | `GatekeepingAndInboxTests` | Layer 2C | 验证 Maslow 五档封顶与注意力分档、施密特跨带触发/冷却抑制/`0.05` 回差复位、高屏障睡眠积压通知合并排空、单飞互斥串行及租约异常 `DisposeAsync` 自动恢复挂起进程。 |
 | 05 | `EndToEndEventSystemScenarioTests.cs` | `EndToEndEventSystemScenarioTests` | Layer 3 (E2E) | 基于 `EventKernelSubsystem.CreateDefault` 与模拟插件（经济、健康、社交、记忆）全链路验证软中断请病假、未请假互斥自动顶替、回微信自动恢复上班、急性昏迷硬抢占旁路防抖四大闭环。 |
+| 06 | `WorldTickDriverAndSubsystemTests.cs` | `WorldTickDriverAndSubsystemTests` | Layer 2D & Layer 3 | 验证 `WorldTickDriver` 严格因果推进、`SemaphoreSlim` 并发单步串行防乱序与累计指标、`EventKernelOptions`（`DeterministicTest` / `WithDebounce` / `Validate`）及 `EventKernelSubsystem` 单一真值装配与逆序释放。 |
 
 ---
 
@@ -167,7 +175,7 @@ flowchart TD
 #### 内核保留标准主题常量（`KernelTopics`）
 | 常量标识符 | 主题字符串值 | 默认 `WakeupLevel` | 标准 `Payload` 键约定与触发时机 |
 | :--- | :--- | :---: | :--- |
-| `WorldTick` | `"kernel.world.tick"` | `None` | `["delta_minutes"] = double`，由 `EventKernelSubsystem.TickWorldAsync` 广播驱动插件后台算术演化。 |
+| `WorldTick` | `"kernel.world.tick"` | `None` | 载荷键由常量 `KernelTopics.WorldTickDeltaMinutesPayloadKey = "delta_minutes"` 定义（值类型 `double`，`WorldTickDriver.DeltaMinutesPayloadKey` 亦引用该常量），由 `WorldTickDriver.TickWorldAsync`（经 `kernel.WorldTicker`）广播驱动插件后台算术演化。 |
 | `SpanStarted` | `"kernel.span.started"` | `None` | `["span_detail"] = SpanLifecycleEventData`，新持续进程激活时广播（`IsVisibleToAi = true`）。 |
 | `SpanPulse` | `"kernel.span.pulse"` | `None` | `["span_detail"] = SpanLifecycleEventData`（含 `DeltaMinutes > 0`），按周期刻度及收尾尾脉冲派发。 |
 | `SpanSuspended` | `"kernel.span.suspended"` | `None` | `["span_detail"] = SpanLifecycleEventData`，活跃进程被软唤醒事件冻结为 `SuspendedSoft` 时广播。 |
@@ -247,7 +255,7 @@ flowchart TD
 | **`DeferredNotice`** | `OriginalEvent: FactEvent`, `BufferedSimAt: DateTimeOffset`, `BlockedBySpanId: string` | 在高屏障持续进程期间被静默挡下的可见低优通知，保留入队模拟时间与阻挡它的 `SpanId`。 |
 | **`WakeupBatch`** | `BatchId: string`, `WakeupSimTime: DateTimeOffset`, `ContainsHardPreempt: bool`, `MaxUrgency: double`, `TriggerEvents: IReadOnlyList<FactEvent>`, `DrainedDeferredNotices: IReadOnlyList<DeferredNotice>`, `ActiveOrSuspendedSpan: SpanSnapshot?` | 单飞认知邮箱封帧后交付 LLM 引擎的完整唤醒上下文包：`TriggerEvents` 至少含 1 条直接触发事件，`DrainedDeferredNotices` 一次性排空此前积压通知，`ActiveOrSuspendedSpan` 提供封帧瞬间主槽快照。 |
 | **`CognitiveTurnReport`** | `TurnId: string`, `InnerMonologue: string`, `MoodTag: string`, `ExecutedActions: IReadOnlyList<string>`, `TriggerEventIds: IReadOnlyList<string>` | 单轮认知结束后回交租约的报告，由内核自动封装进 `kernel.turn.completed` 事件广播给记忆等订阅插件。 |
-| **`EventKernelOptions`** | • `DebounceWindow: TimeSpan = 3s`<br/>• `MaxBatchWait: TimeSpan = 8s` (`>= DebounceWindow`)<br/>• `SchmittHysteresisMargin: double = 0.05` (`[0.0, 1.0]`)<br/>• `CustomUrgencyBands: IReadOnlyList<UrgencyBandRule>?`<br/>• `NamespaceUrgencyWeights: IReadOnlyDictionary<NamespaceId, double>?`<br/>• `FaultObserver: Action<SubscriberFaultRecord>?` | 事件微内核聚合根的一站式不可变配置包：生产默认启用 `3s` 滑动防抖与 `8s` 最大等待；确定性测试可通过 `EventKernelSubsystem.CreateDefault(clock, debounceWindow: TimeSpan.Zero)` 自动将两项等待归零。 |
+| **`EventKernelOptions`** | • `Inbox: CognitiveInboxOptions`<br/>• `Monitor: SchmittMonitorOptions`<br/>• `CustomUrgencyBands: IReadOnlyList<UrgencyBandRule>?`<br/>• `NamespaceUrgencyWeights: IReadOnlyDictionary<NamespaceId, double>?`<br/>• `FaultObserver: Action<SubscriberFaultRecord>?`<br/>• 预设与工厂：`DeterministicTest`、`WithDebounce(debounceWindow, maxBatchWait)`、`Validate()` | 事件微内核聚合根的一站式强类型不可变配置包：直接聚合 `Inbox`（`CognitiveInboxOptions`）与 `Monitor`（`SchmittMonitorOptions`）消除两套配置并存；提供静态预设 `EventKernelOptions.DeterministicTest`（零防抖测试专用）与快捷工厂 `EventKernelOptions.WithDebounce(TimeSpan debounceWindow, TimeSpan? maxBatchWait = null)`，装配前统一调用 `Validate()` 校验约束。 |
 
 ---
 
@@ -430,17 +438,21 @@ sequenceDiagram
 
 ---
 
-### 4.5 顶层聚合门面：`EventKernelSubsystem`（闭环接线与 `TickWorldAsync` 序列）
+### 4.5 世界时间推进驱动器与纯化组合根门面：`WorldTickDriver` & `EventKernelSubsystem`
 
-`EventKernelSubsystem` 是上层宿主与业务插件接入事件微内核的唯一一站式入口：
-1. **一键自适应构建（`CreateDefault`）**：
-   支持 `EventKernelSubsystem.CreateDefault(clock, debounceWindow: TimeSpan.Zero)`——当测试传入 `TimeSpan.Zero` 时自动将 `MaxBatchWait` 同步置为 `TimeSpan.Zero`（无需手动构造 `EventKernelOptions` 以满足 `MaxBatchWait >= DebounceWindow` 约束）；当传入大于默认 `8s` 的长防抖窗口（如 `20s`）时自动将 `MaxBatchWait` 抬升对齐。
-2. **零循环依赖闭环接线与异常双重审计**：
-   构造时先创建 `BlindFactEventBus`（挂载内部线程安全 `_recordedFaults` 收集器并透传外部 `FaultObserver`），依次实例化 `TwoPhaseIntentBus`、`SpanManager`、`UrgencyCalibrator`、`SchmittUrgencyMonitor`、`CognitiveInbox` 与 `WakeupArbiter`（若构造中途异常则在 `catch` 块逆序清理已创建句柄），最后调用 `FactBus.SetWakeupSink((evt, ct) => Arbiter.EvaluateAndRouteAsync(evt, ct))` 闭合响应式唤醒环路。外部随时可通过 `GetRecordedFaults()` 获取只读故障审计快照。
-3. **标准世界时钟单步推进序列（`TickWorldAsync`）**：
-   调用 `await kernel.TickWorldAsync(deltaMinutes: 1.0, ct)` 时，严格按两步因果顺序执行：
-   - **第 1 步**：向 `FactBus` 广播 `KernelTopics.WorldTick`（`WakeupLevel.None`，`Payload["delta_minutes"] = deltaMinutes`），驱动各业务插件执行后台纯算术状态演化；
-   - **第 2 步**：调用 `await Spans.AdvanceTimeAsync(deltaMinutes, ct)`，推进所有处于 `SpanStatus.Active` 的持续进程派发周期脉冲，并在到点时触发 `kernel.span.completed` 软唤醒。
+v2.2 重构将运行期时间推进编排与静态组件装配彻底解耦，形成清晰的 Layer 2D / Layer 3 职责边界：
+
+1. **独立世界时间推进驱动器（Layer 2D：`Avls.Kernel.Events.Ticking` -> `IWorldTickDriver` / `WorldTickDriver`）**：
+   - **最小依赖与只读遥测**：仅注入 `(ISimulationClock, IFactEventBus, ISpanManager)`，对外暴露只读累计指标 `CompletedTickCount`、`TotalAdvancedSimMinutes` 以及核心异步原语 `TickWorldAsync(double deltaMinutes = 1.0, CancellationToken ct = default)`，并实现 `IDisposable`。
+   - **并发单步串行门控**：内置 `SemaphoreSlim(1, 1)` 单步推进串行锁，防止多线程并发调用 `TickWorldAsync` 时发生跳帧、时钟与脉冲步长交错乱序。
+   - **严格因果推进顺序**：
+     1. 若时钟为 `ManualSimulationClock` 则先对齐推进时钟；
+     2. 向 `FactBus` 广播静默 `KernelTopics.WorldTick`（`WakeupLevel.None`，载荷键引用 Layer 1 常量 `KernelTopics.WorldTickDeltaMinutesPayloadKey = "delta_minutes"`，`WorldTickDriver.DeltaMinutesPayloadKey` 同步引用该常量），驱动各业务插件执行后台纯算术状态演化；
+     3. 调用 `await Spans.AdvanceTimeAsync(deltaMinutes, ct)`，推进所有处于 `SpanStatus.Active` 的持续进程派发周期脉冲，并在到点时触发 `kernel.span.completed` 软唤醒。
+2. **纯化后的顶层组合根门面（Layer 3：`EventKernelSubsystem`）**：
+   - **收敛构造入口**：仅保留 **1 个公开全显式接口化 9 参 DI 构造函数**（`WakeupArbiter` 参数与公开只读属性同步升级为接口 `IWakeupArbiter`）以及 **1 个私有委托构造函数**（仅供内部工厂注入 `recordedFaults` 队列），彻底消除半自动装配歧义。
+   - **单一真值工厂装配（`AssembleCore`）**：静态工厂收敛为 `CreateDefault(ISimulationClock? clock = null, EventKernelOptions? options = null)` 与 `CreateWithBusFactories(clock, factBusFactory, intentBusFactory, EventKernelOptions? options = null)`，两者均通过 `options.Validate()` 校验并委派至内部单一真值装配函数 `AssembleCore(...)`；外部统一通过只读属性 `WorldTicker`（`IWorldTickDriver`）推进世界时间，通过 `GetRecordedFaults()` 查询故障审计快照。
+   - **逆序生命周期销毁（`Dispose`）**：严格按依赖逆序释放托管资源：`WorldTicker -> CognitiveInbox -> SpanManager -> IntentBus -> FactBus`。
 
 ---
 
@@ -455,9 +467,9 @@ using Avls.Kernel.Common;
 using Avls.Kernel.Events;
 using Avls.Kernel.Events.Contracts;
 
-// 1. 使用可控东八区时钟与零延迟防抖窗口组装事件微内核门面
+// 1. 使用可控东八区时钟与确定性零防抖预设组装事件微内核门面
 var clock = new ManualSimulationClock(new DateTimeOffset(2026, 11, 30, 9, 0, 0, TimeSpan.FromHours(8)));
-using var kernel = EventKernelSubsystem.CreateDefault(clock, debounceWindow: TimeSpan.Zero);
+using var kernel = EventKernelSubsystem.CreateDefault(clock, EventKernelOptions.DeterministicTest);
 
 var economyNs = NamespaceId.CreateForPlugin("economy");
 var healthNs  = NamespaceId.CreateForPlugin("health");
@@ -502,8 +514,7 @@ var workSpan = await kernel.Spans.StartSpanAsync(new SpanStartRequest
     WakeupBarrier = 0.60
 });
 
-clock.Advance(TimeSpan.FromMinutes(95));
-await kernel.TickWorldAsync(95.0); // 推进 95 分钟
+await kernel.WorldTicker.TickWorldAsync(95.0); // 经独立 WorldTickDriver 自动拨快手动时钟 95 分钟、广播 WorldTick 并推进活跃 Span
 
 // 健康插件抛出高烧软唤醒事件 (0.86 >= 0.60)，内核自动将 office_work 冻结为 SuspendedSoft 并入箱
 var feverEvent = new FactEvent(
@@ -556,7 +567,7 @@ using Avls.Kernel.Events;
 using Avls.Kernel.Events.Contracts;
 
 var clock = new ManualSimulationClock(new DateTimeOffset(2026, 11, 30, 14, 0, 0, TimeSpan.FromHours(8)));
-using var kernel = EventKernelSubsystem.CreateDefault(clock, debounceWindow: TimeSpan.Zero);
+using var kernel = EventKernelSubsystem.CreateDefault(clock, EventKernelOptions.DeterministicTest);
 
 var travelNs  = NamespaceId.CreateForPlugin("travel");
 var economyNs = NamespaceId.CreateForPlugin("economy");
@@ -645,12 +656,12 @@ public sealed class TravelBudgetInterceptor(NamespaceId ns, decimal maxAllowed) 
 ### 5.3 纯枢纽语义失明自检清单与单元测试全路径验收矩阵
 
 #### 微内核纯洁性自检核对单
-- [x] **零业务词汇耦合**：`src/Avls.Kernel` 全量 22 个源码文件中不包含任何针对具体生活插件（如 `"economy"`、`"health"`、`"sleep"`）的条件分支硬编码；
+- [x] **零业务词汇耦合**：`src/Avls.Kernel` 全量 24 个源码文件中不包含任何针对具体生活插件（如 `"economy"`、`"health"`、`"sleep"`）的条件分支硬编码；
 - [x] **零墙钟直接调用**：全仓内核与测试代码零调用 `DateTime.Now`，统一注入 `ISimulationClock`；
 - [x] **零可变共享载荷**：所有事件 `Payload`、`IntentProposal.Parameters`、`SpanSnapshot.OpaqueContext` 与 `SemanticTags` 均在构造期转为 `FrozenDictionary` / `FrozenSet`；
-- [x] **零持锁外部回调**：`BlindFactEventBus`、`TwoPhaseIntentBus`、`SpanManager`、`SchmittUrgencyMonitor`、`CognitiveInbox` 均严格确保不在同步 `lock` 块内执行外部插件委托或异步等待。
+- [x] **零持锁外部回调**：`BlindFactEventBus`、`TwoPhaseIntentBus`、`SpanManager`、`SchmittUrgencyMonitor`、`CognitiveInbox`、`WorldTickDriver` 均严格确保不在同步 `lock` 块内执行外部插件委托或异步等待。
 
-#### `tests/Avls.Kernel.Tests` 单元测试全路径覆盖矩阵（5 大测试集 · 17 项核心验证）
+#### `tests/Avls.Kernel.Tests` 单元测试全路径覆盖矩阵（6 大测试集 · 26 个独立测试方法 · 34 个执行测试点）
 
 | 测试类文件 | 测试用例方法名 | 核心验证断言与边界不变式 |
 | :--- | :--- | :--- |
@@ -677,8 +688,11 @@ public sealed class TravelBudgetInterceptor(NamespaceId ns, decimal maxAllowed) 
 | | `ScenarioB_SoftInterruptDirectlyStartingHospitalWithoutLeave_ShouldAutoSupersedeMutexSafely` | 高烧后未请假直接启动就医 -> 内核自动 `MutexSuperseded` 顶替清理旧进程并按早退扣考勤奖。 |
 | | `ScenarioC_UrgentWeChatInstantReply_ShouldAutoResumeWorkAndBroadcastTurnCompletedToMemory` | 上班途中回高优微信仅调瞬时工具 -> `CompleteTurnAsync` 自动恢复上班跑满全程 + 记忆插件沉淀独白。 |
 | | `ScenarioD_AcuteComaHardPreempt_ShouldForceInterruptWorkBeforeBypassingDebounceToWakeCognition` | 20s 长防抖配置下突发急性昏迷 -> 内核先强断上班完成被动结算，再旁路防抖零等待立即唤醒认知。 |
+| **`WorldTickDriverAndSubsystemTests.cs`** | `WorldTickDriver_ShouldAdvanceClockEmitWorldTickAndAdvanceSpansInStrictCausalOrder` | 验证 `WorldTickDriver` 先对齐手动时钟、再广播带标准步长键的 `WorldTick`、最后推进 `Span` 的严格三步因果顺序与越界拦截。 |
+| | `WorldTickDriver_ConcurrentTicks_ShouldSerializeSafelyWithoutRaceConditions` | 验证内置 `SemaphoreSlim(1, 1)` 单步推进串行锁在 20 线程并发跳帧下零乱序、零丢步长。 |
+| | `EventKernelSubsystem_ConvergedFactoriesAndDispose_ShouldWireLoopAndReleaseCleanly` | 验证 `EventKernelOptions.DeterministicTest`、`CreateDefault`、`CreateWithBusFactories` 单一真值装配与级联逆序销毁。 |
 
-> *注：`RoutingAndIntentBusTests` 含 6 个测试方法（其中 `TopicMatcher_InvalidPatterns` 含 9 组内联数据），5 个文件总计包含 **23 个独立测试方法（31 个执行测试点）**，全部采用确定性时钟在毫秒级完成验证。*
+> *注：6 个测试文件总计包含 **26 个独立测试方法（34 个执行测试点）**（其中 `TopicMatcher_InvalidPatterns` 含 9 组内联数据），全部采用确定性时钟在毫秒级完成验证。*
 
 ---
 
@@ -686,5 +700,6 @@ public sealed class TravelBudgetInterceptor(NamespaceId ns, decimal maxAllowed) 
 
 | 日期 | 版本 | 变更摘要 | 影响范围 |
 | :---: | :---: | :--- | :--- |
+| 2026-12-02 | **v2.2** | 完成 Layer 2D / Layer 3 重构同步：剥离独立世界时间推进驱动器 `IWorldTickDriver` / `WorldTickDriver`（内置 `SemaphoreSlim(1, 1)` 单步串行门控与 `IDisposable`）；`KernelTopics.WorldTickDeltaMinutesPayloadKey` 下沉至 Layer 1 `FactEvent.cs`；`EventKernelOptions` 直接聚合 `Inbox` / `Monitor` 并提供 `DeterministicTest` / `WithDebounce` / `Validate()`；`EventKernelSubsystem` 收敛为 1 个公开 9 参 DI 构造（`WakeupArbiter` 接口化为 `IWakeupArbiter`）+ 唯一 `CreateDefault` / `CreateWithBusFactories`（共享 `AssembleCore`）、暴露 `WorldTicker` 与逆序 `Dispose()`；新增 `WorldTickDriverAndSubsystemTests.cs`（全套扩展至 6 个测试文件、26 个测试方法、34 个执行测试点）。 | `Avls.Kernel.Events.*`, `Avls.Kernel.Tests` |
 | 2026-11-30 | **v2.1** | 完成 M1 事件系统全量 22 个源码文件与 5 个确定性测试套件落地；补全主控+子Agent切分记录、全量类型字段不变式字典、双层锁与重入作用域防死锁分析、脉冲守恒证明、租约异常释放自动恢复闭环及双跨插件实战示例。 | `Avls.Kernel.Common`, `Avls.Kernel.Events.*`, `Avls.Kernel.Tests` |
 | 2026-11-30 | v2.0 | 建立 C# / .NET 9 四层事件系统开发文档初始骨架。 | `docs/dev/event_system_dev_doc.md` |

@@ -1,7 +1,7 @@
 # Kernel Step 1 Suggestion：EventKernelSubsystem 职责纯化与装配简化建议
 
-> **提案状态**：待应用（计划于下一轮更新实施）  
-> **涉及模块**：`Avls.Kernel` (`src/Avls.Kernel/Events/EventKernelSubsystem.cs`、`EventKernelOptions.cs`) 及配套测试 `tests/Avls.Kernel.Tests`  
+> **提案状态**：已应用并验收完成（2026-12-02）  
+> **涉及模块**：`Avls.Kernel` (`src/Avls.Kernel/Events/Ticking/`、`EventKernelSubsystem.cs`、`EventKernelOptions.cs`、`Contracts/FactEvent.cs`) 及配套测试 `tests/Avls.Kernel.Tests`  
 > **关联文档**：[`docs/dev/event_system_dev_doc.md`](./event_system_dev_doc.md)
 
 ---
@@ -77,11 +77,16 @@
 
 ---
 
-## 下一轮更新实施检查清单
+## 本轮更新实施验收清单
 
-- [ ] 拆分 `IWorldTickDriver` / `WorldTickDriver`，从 `EventKernelSubsystem` 移除 `TickWorldAsync` 与 `WorldTickDeltaMinutesPayloadKey`
-- [ ] 收敛 `EventKernelSubsystem` 构造函数与 `CreateDefault` 工厂重载，消除重复装配代码
-- [ ] 在 `EventKernelOptions` 补充确定性测试快捷预设（替代散装参数重载）
-- [ ] 迁移 `tests/Avls.Kernel.Tests` 调用点并补齐 `WorldTickDriver` 单元测试
-- [ ] 执行 `dotnet build -warnaserror` 与 `dotnet test` 验证零警告全绿通过
-- [ ] 同步更新 `docs/dev/event_system_dev_doc.md` 分层图、文件表与 API 说明
+- [x] 拆分 `IWorldTickDriver` / `WorldTickDriver`，从 `EventKernelSubsystem` 移除 `TickWorldAsync` 与 `WorldTickDeltaMinutesPayloadKey`
+- [x] 收敛 `EventKernelSubsystem` 构造函数与 `CreateDefault` 工厂重载，消除重复装配代码
+- [x] 在 `EventKernelOptions` 补充确定性测试快捷预设（替代散装参数重载）
+- [x] 迁移 `tests/Avls.Kernel.Tests` 调用点并补齐 `WorldTickDriver` 单元测试
+- [x] 执行 `dotnet build -warnaserror` 与 `dotnet test` 验证零警告全绿通过
+- [x] 同步更新 `docs/dev/event_system_dev_doc.md` 分层图、文件表与 API 说明
+
+> **实施落地补充说明（2026-12-02）**：
+> - `IWorldTickDriver` / `WorldTickDriver` 落地于独立子目录 `src/Avls.Kernel/Events/Ticking/`，内部引入 `SemaphoreSlim(1, 1)` 单步推进串行门控以防止多线程并发调用时出现跳帧或时钟/脉冲乱序，并实现 `IDisposable` 纳入 `EventKernelSubsystem.Dispose()` 逆序释放链；
+> - 标准载荷键常量已下沉至 Layer 1 `FactEvent.cs` 的 `KernelTopics.WorldTickDeltaMinutesPayloadKey = "delta_minutes"`（`WorldTickDriver.DeltaMinutesPayloadKey` 直接引用该常量）；
+> - `EventKernelSubsystem` 公开 DI 构造函数中的 `WakeupArbiter` 参数与公开属性同步升级为接口 `IWakeupArbiter`，`CreateDefault` 与 `CreateWithBusFactories` 统一经内部单一真值装配函数 `AssembleCore(...)` 构建。

@@ -41,6 +41,9 @@ public interface ICognitiveInbox
     /// <summary>获取当前待阅积压通知缓冲区（被高屏障进程静默挡下的低优通知）中的未读条数。</summary>
     int DeferredNoticeCount { get; }
 
+    /// <summary>获取当前已在唤醒合并窗口排队、尚未封帧提取的获批直接唤醒事件条数。</summary>
+    int PendingWakeupCount { get; }
+
     /// <summary>指示当前是否已有正在执行中的单飞认知回合租约。</summary>
     bool IsTurnInFlight { get; }
 

@@ -52,8 +52,9 @@ AIVirtualLifeSystem/
 │   │   │   ├── Routing/                        #   TopicMatcher, IFactEventBus/BlindFactEventBus, IIntentHookBus/TwoPhaseIntentBus
 │   │   │   ├── Spans/                          #   ISpanManager/SpanManager (持续进程槽状态机与四分类软硬中断引擎)
 │   │   │   ├── Gatekeeping/                    #   UrgencyCalibrator, SchmittUrgencyMonitor, IWakeupArbiter/WakeupArbiter, ICognitiveInbox/CognitiveInbox
-│   │   │   ├── EventKernelOptions.cs           #   事件子系统防抖窗口、施密特回差、命名空间权重与故障回调配置包
-│   │   │   └── EventKernelSubsystem.cs         #   事件内核门面聚合器与世界脉冲推进入口 (TickWorldAsync)
+│   │   │   ├── Ticking/                        #   IWorldTickDriver/WorldTickDriver (独立世界时间推进驱动器与单步串行门控)
+│   │   │   ├── EventKernelOptions.cs           #   事件子系统防抖、施密特、权重与故障回调聚合配置包 (含 DeterministicTest 预设)
+│   │   │   └── EventKernelSubsystem.cs         #   纯化事件内核组合根门面 (单一真值装配 + 通过 WorldTicker 暴露时间推进)
 │   │   ├── Storage/                            # 4 表纯抽象 SQLite WAL 存储引擎、IScopedStateMutator 写隔离、IReadOnlyWorldView
 │   │   ├── Ports/                              # 四大受控注入端口契约 (Perception / ContextFragment / CognitiveModifier / Tool) 与 Token 计量器
 │   │   ├── Prompting/                          # 刚性锁定 Prefix-Cache 顺序的六段式 Prompt 骨架编译器与修饰沙箱壳
@@ -145,7 +146,7 @@ sequenceDiagram
     participant LLM as Remote LLM (Microsoft.Extensions.AI)
 
     Note over Gate: 当前主槽正在运行 economy.office_work (Elapsed=95m, WakeupBarrier=0.55)
-    Clock->>Health: TickWorldAsync(1.0m) -> 广播 kernel.world.tick
+    Clock->>Health: WorldTicker.TickWorldAsync(1.0m) -> 广播 kernel.world.tick
     Health->>Gate: 上报高烧体感 / 发布 FactEvent(SoftWakeup, Urgency=0.86 >= 0.55)
     Gate->>Gate: SuspendForDecisionAsync("primary") -> 状态冻结为 SuspendedSoft
     Gate->>Inbox: EnqueueApprovedWakeup(evt) 开启 3s 滑动防抖窗口

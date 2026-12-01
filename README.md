@@ -86,8 +86,9 @@ AIVirtualLifeSystem/
 │   │   │   ├── Routing/                        #   TopicMatcher, IFactEventBus/BlindFactEventBus, IIntentHookBus/TwoPhaseIntentBus
 │   │   │   ├── Spans/                          #   ISpanManager/SpanManager (脉冲守恒、四分类中断、双层锁分离与锁外广播)
 │   │   │   ├── Gatekeeping/                    #   UrgencyCalibrator, SchmittUrgencyMonitor, IWakeupArbiter/WakeupArbiter, ICognitiveInbox/CognitiveInbox
-│   │   │   ├── EventKernelOptions.cs           #   事件微内核全局防抖、施密特回差、权重与故障审计配置包
-│   │   │   └── EventKernelSubsystem.cs         #   事件内核统一装配门面与世界时钟推进序列 (TickWorldAsync)
+│   │   │   ├── Ticking/                        #   IWorldTickDriver/WorldTickDriver (独立世界时间推进驱动器与单步串行门控)
+│   │   │   ├── EventKernelOptions.cs           #   事件微内核全局防抖、施密特回差、权重与故障审计配置包 (含 DeterministicTest 预设)
+│   │   │   └── EventKernelSubsystem.cs         #   纯化事件内核组合根门面 (单一真值装配 + 通过 WorldTicker 暴露时间推进)
 │   │   ├── Storage/                            # [M2 规划] 4 张纯抽象 SQLite WAL 表与 IScopedStateMutator 命名空间写隔离
 │   │   ├── Ports/                              # [M3 规划] 四端口注入契约与 Microsoft.ML.Tokenizers 精确配额守门员
 │   │   ├── Prompting/                          # [M3 规划] Prefix-Cache 友好的六段式刚性锁定 Prompt 骨架编译器
