@@ -58,7 +58,10 @@ public sealed partial class LifeActivityModule
             .. _dimensions.Select(x => new ResourceRegistration(x, ResourceKind.Discrete, new(AttentionUnit, 100))),
             .. physical.Values.OrderBy(x => x.Id)];
         Commands = [new(owner, InitializeName, Initialize), new(owner, OpenContextName, OpenContext),
-            new(owner, EndContextName, EndContext), new(owner, StartName, Start), new(owner, CompleteName, Complete)];
+            new(owner, EndContextName, EndContext), new(owner, StartName, Start), new(owner, CompleteName, Complete),
+            new(owner, SwitchName, Switch), new(owner, ResumeName, Resume), new(owner, MoveName, Move),
+            new(owner, InvalidateName, Invalidate), new(owner, WithdrawResumeName, WithdrawResume),
+            new(owner, ExpireResumeName, ExpireResume), new(owner, CapacityName, ChangeCapacity)];
         Interval = new(owner, Advance);
     }
 
@@ -120,6 +123,8 @@ public sealed partial class LifeActivityModule
             scene = Replace(scene, item with { Lifecycle = ActivityLifecycle.Abandoned, Mode = null });
             Fact(tx, "activity.ended-with-context", item.Key);
         }
+        foreach (var recovery in scene.Recoveries.Where(x => x.Context == key))
+            tx.CancelTimer(RecoveryTimer(recovery.Key));
         var closing = context with { Ended = tx.Now };
         Store(tx, scene with { Contexts = scene.Contexts.SetItem(scene.Contexts.IndexOf(context), closing),
             Recoveries = scene.Recoveries.RemoveAll(x => x.Context == key) });

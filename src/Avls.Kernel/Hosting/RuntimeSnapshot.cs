@@ -100,6 +100,11 @@ public sealed record RuntimeSnapshot
     /// <returns>不可变分配集合，没有分配时为空集合。</returns>
     public ImmutableArray<ResourceAllocation> GetAllocations(OperationId id) => Ledger.GetAllocations(id);
 
+    /// <summary>列出某资源在已提交账本中的持有者，按任务 ID 排序。</summary>
+    /// <param name="id">资源标识。</param>
+    /// <returns>不可变持有集合；未登记或未占用时为空。</returns>
+    public ImmutableArray<ResourceAllocation> GetResourceAllocations(ResourceId id) => Ledger.GetResourceAllocations(id);
+
     /// <summary>计算从实际启动到当前或终结边界的自然逻辑时长，暂停也占自然时长。</summary>
     /// <param name="id">任务标识。</param>
     /// <returns>历史不明的任务返回空；已知但未曾开始的任务返回零。</returns>

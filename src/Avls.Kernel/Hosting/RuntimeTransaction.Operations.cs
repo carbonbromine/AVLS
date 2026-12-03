@@ -30,6 +30,24 @@ public sealed partial class RuntimeTransaction
         return _draft.Ledger.GetAllocations(id);
     }
 
+    /// <summary>读取当前草稿中资源的注册容量与单位。</summary>
+    /// <param name="id">已经登记的资源标识。</param>
+    /// <returns>不存在时为空。</returns>
+    public ResourceSnapshot? FindResource(ResourceId id)
+    {
+        EnsureActive();
+        return _draft.Ledger.Resources.GetValueOrDefault(id);
+    }
+
+    /// <summary>列出当前草稿中某资源的实际持有者，按任务 ID 稳定排序。</summary>
+    /// <param name="id">需要查询的资源标识。</param>
+    /// <returns>不可变持有集合；未登记或未占用时为空。</returns>
+    public ImmutableArray<ResourceAllocation> GetResourceAllocations(ResourceId id)
+    {
+        EnsureActive();
+        return _draft.Ledger.GetResourceAllocations(id);
+    }
+
     /// <summary>验证并暂存完整计划；拒绝任何计划会令整个边界终止提交。</summary>
     /// <param name="plan">显式任务及容量、分配、进度变更；由领域策略基于最新状态生成。</param>
     /// <returns>暂存结果，或令边界拒绝的首个原因；成功不等于已提交。</returns>

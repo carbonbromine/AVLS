@@ -166,6 +166,12 @@ internal sealed record OperationLedger(
         [.. Allocations.Where(x => x.Key.Operation == id).OrderBy(x => x.Key.Resource).Select(x =>
             new ResourceAllocation(id, x.Key.Resource, new ResourceQuantity(Resources[x.Key.Resource].Capacity.Unit, x.Value)))];
 
+    internal ImmutableArray<ResourceAllocation> GetResourceAllocations(ResourceId id) =>
+        Resources.TryGetValue(id, out var resource)
+            ? [.. Allocations.Where(x => x.Key.Resource == id).OrderBy(x => x.Key.Operation).Select(x =>
+                new ResourceAllocation(x.Key.Operation, id, new ResourceQuantity(resource.Capacity.Unit, x.Value)))]
+            : [];
+
     internal DateTimeOffset CutAtExpiry(DateTimeOffset target)
     {
         foreach (var operation in Operations.Values)
