@@ -16,6 +16,7 @@ namespace Avls.Kernel.Hosting;
 public sealed class RuntimeCoordinator : IAsyncDisposable
 {
     private static readonly AsyncLocal<bool> InWriteCallback = new();
+    internal static bool IsInsideWriteCallback => InWriteCallback.Value;
     private readonly object _sync = new();
     private readonly Channel<IWork> _queue;
     private readonly Task _writer;

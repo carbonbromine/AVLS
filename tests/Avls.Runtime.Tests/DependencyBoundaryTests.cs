@@ -141,7 +141,7 @@ public sealed class DependencyBoundaryTests
     }
 
     /// <summary>
-    /// Kernel 对外公开类型必须精确等于 K2 裁决后的集合，不暴露 Legacy 与领域接口。
+    /// Kernel 对外公开类型必须精确等于 K3 裁决后的集合，不暴露 Legacy 与领域接口。
     /// </summary>
     [Fact]
     public void KernelAssembly_ExposesOnlyApprovedRuntimePublicTypes()
@@ -155,6 +155,14 @@ public sealed class DependencyBoundaryTests
         Assert.Equal(
             [
                 "Avls.Kernel.Common.NamespaceId",
+                "Avls.Kernel.Execution.ExecutionAdmission",
+                "Avls.Kernel.Execution.ExecutionStatus",
+                "Avls.Kernel.Execution.RuntimeExecutionAdmission",
+                "Avls.Kernel.Execution.RuntimeExecutionLease",
+                "Avls.Kernel.Execution.RuntimeExecutionOptions",
+                "Avls.Kernel.Execution.RuntimeExecutionQueue",
+                "Avls.Kernel.Execution.RuntimeExecutionReceipt",
+                "Avls.Kernel.Execution.RuntimeExecutionRequest",
                 "Avls.Kernel.Hosting.RuntimeBoundaryOptions",
                 "Avls.Kernel.Hosting.RuntimeClient",
                 "Avls.Kernel.Hosting.RuntimeCommand",
