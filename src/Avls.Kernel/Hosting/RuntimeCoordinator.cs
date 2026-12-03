@@ -1,128 +1,277 @@
 // ============================================================================
-// 模块分层：Layer 2 - 运行时协调器实现层 (Avls.Kernel.Hosting)
-// 文件职责：实现 K0 冻结的最小运行时门面 RuntimeCoordinator：单写者锁内原子发布
-//           UTC 逻辑时间快照，支持推进、无操作、取消、幂等关闭，且不含任何领域
-//           事件、命令、定时器、默认时区或默认人物机制。
+// 模块分层：Layer 2 - 单写者运行时 (Avls.Kernel.Hosting)
+// 文件职责：排队处理通用命令与逻辑时间推进，原子发布不可变状态，不解释载荷。
 // ============================================================================
+
+using System.Threading.Channels;
+using Avls.Kernel.Common;
 
 namespace Avls.Kernel.Hosting;
 
-/// <summary>
-/// 表示单个运行时实例内的最小逻辑时间协调者，是 K0 冻结的 V2 运行时门面。
-/// </summary>
+/// <summary>单个运行时实例中的唯一写入协调者。</summary>
 /// <remarks>
-/// <para>架构红线：</para>
-/// <list type="bullet">
-///   <item><description>本门面只承担逻辑时间的原子发布，不产生领域事件、命令、定时器或默认人物/资源；空宿主可不注册任何插件直接启动、推进与关闭。</description></item>
-///   <item><description>所有状态变更都在同一私有锁内完成，<see cref="GetSnapshot"/>、<see cref="AdvanceToAsync"/> 与 <see cref="DisposeAsync"/> 的并发调用可按锁获取顺序线性化。</description></item>
-///   <item><description>逻辑时间以 UTC 偏移规范化并只允许单调前进；内核不定义时区、流速、默认分钟或任何生活业务规则。</description></item>
-/// </list>
-/// <para>本类型延续到 K1；K1 将在此协调器上增加状态、命令、事务与 outbox，而不是另建平行时钟。</para>
+/// 工作按接纳顺序由单读者处理；发布锁只保护快照引用和关闭/接纳边界，不执行模块回调。
+/// 本类型不定义任何默认领域对象、时区、计时脉冲或外部服务。
 /// </remarks>
 public sealed class RuntimeCoordinator : IAsyncDisposable
 {
+    private static readonly AsyncLocal<bool> InWriteCallback = new();
     private readonly object _sync = new();
+    private readonly Channel<IWork> _queue;
+    private readonly Task _writer;
+    private readonly Dictionary<(NamespaceId Owner, string Name), RuntimeCommandRegistration> _registrations = [];
+    private readonly HashSet<NamespaceId> _registeredOwners = [];
+    private readonly Dictionary<(NamespaceId Owner, Guid Id), (RuntimeCommand Command, RuntimeCommandResult Result)> _processed = [];
+    private readonly Queue<(NamespaceId Owner, Guid Id)> _processedOrder = [];
+    private readonly int _deduplicationCapacity;
     private RuntimeSnapshot _snapshot;
-    private bool _disposed;
+    private bool _closed;
 
-    /// <summary>
-    /// 初始化逻辑时钟位于 <paramref name="initialTime"/> 的运行时协调者，初始版本号为 <c>0</c>。
-    /// </summary>
-    /// <param name="initialTime">初始逻辑时间点；允许任意 UTC 偏移，内部统一规范化为 UTC 表示。</param>
-    public RuntimeCoordinator(DateTimeOffset initialTime)
+    /// <summary>初始化没有模块、无默认领域行为的运行时。</summary>
+    /// <param name="initialTime">显式初始逻辑时刻；快照以 UTC 规范化，版本从 0 开始。</param>
+    public RuntimeCoordinator(DateTimeOffset initialTime) : this(initialTime, []) { }
+
+    /// <summary>初始化一个具有固定可信命令注册和有界写队列的运行时。</summary>
+    /// <param name="initialTime">显式初始逻辑时刻。</param>
+    /// <param name="registrations">复制到运行时的固定注册项；同一模块的命令名称不能重复。</param>
+    /// <param name="queueCapacity">等待工作的容量（不含在途），必须为正。</param>
+    /// <param name="deduplicationCapacity">保留的成功命令数，必须为正；超界先移除最早的成功回执。</param>
+    /// <exception cref="ArgumentNullException">注册集合或集合项为空。</exception>
+    /// <exception cref="ArgumentOutOfRangeException">容量不是正数。</exception>
+    /// <exception cref="ArgumentException">注册键重复。</exception>
+    public RuntimeCoordinator(DateTimeOffset initialTime, IEnumerable<RuntimeCommandRegistration> registrations,
+        int queueCapacity = 256, int deduplicationCapacity = 4096)
     {
+        ArgumentNullException.ThrowIfNull(registrations);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(queueCapacity);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(deduplicationCapacity);
+        foreach (var registration in registrations)
+        {
+            ArgumentNullException.ThrowIfNull(registration);
+            if (!_registrations.TryAdd((registration.Owner, registration.Name), registration))
+                throw new ArgumentException("同一模块的命令名称重复。", nameof(registrations));
+            _registeredOwners.Add(registration.Owner);
+        }
+
         _snapshot = new RuntimeSnapshot(0, initialTime);
+        _deduplicationCapacity = deduplicationCapacity;
+        _queue = Channel.CreateBounded<IWork>(new BoundedChannelOptions(queueCapacity)
+        {
+            SingleReader = true,
+            FullMode = BoundedChannelFullMode.Wait,
+            AllowSynchronousContinuations = false
+        });
+        _writer = Task.Run(ProcessQueueAsync);
     }
 
-    /// <summary>
-    /// 获取当前已提交的不可变运行时快照。
-    /// </summary>
-    /// <returns>当前已提交快照；调用方获得的是不可变引用，可在任意线程长期持有。</returns>
-    /// <exception cref="ObjectDisposedException">协调器已关闭时抛出；关闭前已取出的快照仍保持有效。</exception>
+    /// <summary>由宿主取得一个绑定到既有模块的调用入口；不要将协调器本身交给模块。</summary>
+    /// <param name="owner">启动时已登记的模块标识。</param>
+    /// <returns>不能覆盖调用身份的窄入口。</returns>
+    /// <exception cref="ArgumentException">命名空间未登记。</exception>
+    /// <exception cref="ObjectDisposedException">运行时已关闭。</exception>
+    public RuntimeClient Bind(NamespaceId owner)
+    {
+        lock (_sync)
+        {
+            ThrowIfClosed();
+            if (!_registeredOwners.Contains(owner))
+                throw new ArgumentException("模块未注册。", nameof(owner));
+            return new RuntimeClient(this, owner);
+        }
+    }
+
+    /// <summary>获取不可变的已提交快照，不会读到正在执行的草稿。</summary>
+    /// <returns>一个可以在协调器关闭之后继续使用的只读视图。</returns>
+    /// <exception cref="ObjectDisposedException">运行时已关闭。</exception>
     public RuntimeSnapshot GetSnapshot()
     {
         lock (_sync)
         {
-            ThrowIfDisposed();
+            ThrowIfClosed();
             return _snapshot;
         }
     }
 
-    /// <summary>
-    /// 将逻辑时间原子推进到 <paramref name="target"/> 并发布新的快照版本。
-    /// </summary>
-    /// <remarks>
-    /// <para>提交语义：</para>
-    /// <list type="bullet">
-    ///   <item><description>目标 instant 与当前 <see cref="RuntimeSnapshot.Now"/> 相同时为无操作：不递增 <see cref="RuntimeSnapshot.Revision"/>，也不替换快照。</description></item>
-    ///   <item><description>目标 instant 早于当前时间时拒绝提交并抛出 <see cref="ArgumentOutOfRangeException"/>，版本保持不变。</description></item>
-    ///   <item><description>成功推进恰好发布一次新快照并递增一次版本；该发布在私有锁内完成，因此并发调用可按提交顺序线性化。</description></item>
-    ///   <item><description>取消检查位于提交点之前：令牌已取消时抛出 <see cref="OperationCanceledException"/>，不改变版本或时间；取消发生在提交点之后不影响已成功的推进。</description></item>
-    /// </list>
-    /// </remarks>
-    /// <param name="target">目标逻辑时间点；任意 UTC 偏移都会被规范化后按 instant 比较。</param>
-    /// <param name="cancellationToken">提交前取消令牌；默认 <see langword="default"/> 表示不取消。</param>
-    /// <returns>完成时表示本次推进已提交或无操作；本实现同步完成且不执行外部 I/O。</returns>
-    /// <exception cref="ArgumentOutOfRangeException">目标 instant 早于当前逻辑时间时抛出。</exception>
-    /// <exception cref="OperationCanceledException">令牌在提交前已请求取消时抛出。</exception>
-    /// <exception cref="ObjectDisposedException">协调器已关闭时抛出。</exception>
+    /// <summary>通过同一写队列推进逻辑时钟，成功后整体发布快照。</summary>
+    /// <param name="target">目标逻辑时刻；同一瞬时无操作，倒退不合法。</param>
+    /// <param name="cancellationToken">提交前取消令牌。</param>
+    /// <returns>表示本次推进已完成；无默认脉冲或墙钟补时。</returns>
+    /// <exception cref="ObjectDisposedException">运行时已关闭。</exception>
+    /// <exception cref="OperationCanceledException">提交前取消。</exception>
+    /// <exception cref="ArgumentOutOfRangeException">目标早于当前逻辑时刻。</exception>
+    /// <exception cref="InvalidOperationException">写回调重入或队列已满。</exception>
     public ValueTask AdvanceToAsync(DateTimeOffset target, CancellationToken cancellationToken = default)
     {
-        // 1. 所有写入、关闭与版本读取共用同一把私有锁，保证单写者与快照发布的原子性。
         lock (_sync)
         {
-            ThrowIfDisposed();
-
-            // 2. 先检查取消再比较时间；已取消的调用不得进入提交分支。
+            ThrowIfClosed();
             cancellationToken.ThrowIfCancellationRequested();
+            if (InWriteCallback.Value)
+                throw new InvalidOperationException("事务回调不得等待写队列。");
 
-            var targetUtc = target.ToUniversalTime();
-            var current = _snapshot;
-
-            // 3. 倒退不是无操作：拒绝并保持旧版本，避免用异常输入掩盖单调性破坏。
-            if (targetUtc < current.Now)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(target),
-                    target,
-                    "逻辑时间不允许倒退：目标 instant 早于当前已提交逻辑时间。");
-            }
-
-            // 4. 同一 instant 复核取消但不替换快照。其余情况先完整构造新快照。
-            if (targetUtc == current.Now)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                return ValueTask.CompletedTask;
-            }
-
-            var next = new RuntimeSnapshot(checked(current.Revision + 1), targetUtc);
-
-            // 5. 锁内最后一次取消检查是接受提交的边界；通过后立即整体发布。
-            cancellationToken.ThrowIfCancellationRequested();
-            _snapshot = next;
-            return ValueTask.CompletedTask;
+            var work = new Work<bool>(ct => AdvanceTime(target, ct), cancellationToken);
+            if (!_queue.Writer.TryWrite(work))
+                throw new InvalidOperationException("运行时写队列已满。");
+            return new ValueTask(work.Task);
         }
     }
 
-    /// <summary>
-    /// 幂等关闭协调者；关闭后查询与推进均被拒绝，但已取出的旧快照仍然有效。
-    /// </summary>
-    /// <returns>完成时表示协调者已进入关闭状态；重复调用不会抛出异常。</returns>
+    /// <summary>幂等关闭接纳并等待已接纳工作退出；不再返回新的查询快照。</summary>
+    /// <returns>写队列排空后完成。</returns>
+    /// <exception cref="InvalidOperationException">写回调不得关闭协调器并等待自身。</exception>
     public ValueTask DisposeAsync()
     {
+        if (InWriteCallback.Value)
+            throw new InvalidOperationException("事务回调不得关闭写队列。");
+
         lock (_sync)
         {
-            _disposed = true;
+            if (!_closed)
+            {
+                _closed = true;
+                _queue.Writer.TryComplete();
+            }
+            return new ValueTask(_writer);
         }
-
-        return ValueTask.CompletedTask;
     }
 
-    private void ThrowIfDisposed()
+    internal ValueTask<RuntimeCommandResult> SubmitCommand(NamespaceId owner, RuntimeCommand command,
+        CancellationToken cancellationToken)
     {
-        if (_disposed)
+        ArgumentNullException.ThrowIfNull(command);
+        lock (_sync)
         {
-            throw new ObjectDisposedException(nameof(RuntimeCoordinator));
+            ThrowIfClosed();
+            cancellationToken.ThrowIfCancellationRequested();
+            if (InWriteCallback.Value)
+                return ValueTask.FromResult(new RuntimeCommandResult(RuntimeCommandStatus.Rejected, _snapshot.Revision, "reentrant_write"));
+
+            var work = new Work<RuntimeCommandResult>(ct => ExecuteCommand(owner, command, ct), cancellationToken);
+            return _queue.Writer.TryWrite(work)
+                ? new ValueTask<RuntimeCommandResult>(work.Task)
+                : ValueTask.FromResult(new RuntimeCommandResult(RuntimeCommandStatus.Rejected, _snapshot.Revision, "queue_full"));
+        }
+    }
+
+    private RuntimeCommandResult ExecuteCommand(NamespaceId owner, RuntimeCommand command, CancellationToken ct)
+    {
+        var before = _snapshot;
+        var key = (owner, command.Id);
+        if (_processed.TryGetValue(key, out var processed))
+            return processed.Command.SameRequest(command) ? processed.Result : Conflicted("command_id_reused");
+        if (command.ExpectedRevision is { } expected && expected != before.Revision)
+            return Conflicted("revision_mismatch");
+        if (!_registrations.TryGetValue((owner, command.Name), out var registration))
+            return new(RuntimeCommandStatus.Rejected, before.Revision, "handler_missing");
+
+        RuntimeDraft draft;
+        try
+        {
+            draft = new RuntimeDraft(before, before.Now);
+            if (!RunHandler(registration, command, draft, ct))
+                return new(RuntimeCommandStatus.Rejected, before.Revision, "handler_rejected");
+            Publish(draft, ct);
+        }
+        catch (Exception)
+        {
+            ct.ThrowIfCancellationRequested();
+            return new(RuntimeCommandStatus.Fault, before.Revision, "handler_fault");
+        }
+
+        // 同一写队列在回执记入之前不处理下一项；提交之后不改报 Fault 或取消。
+        var result = new RuntimeCommandResult(RuntimeCommandStatus.Success, draft.Revision);
+        _processed.Add(key, (command, result));
+        _processedOrder.Enqueue(key);
+        if (_processedOrder.Count > _deduplicationCapacity)
+            _processed.Remove(_processedOrder.Dequeue());
+        return result;
+
+        RuntimeCommandResult Conflicted(string code) => new(RuntimeCommandStatus.Conflict, before.Revision, code);
+    }
+
+    private static bool RunHandler(RuntimeCommandRegistration registration, RuntimeCommand command,
+        RuntimeDraft draft, CancellationToken ct)
+    {
+        var previous = InWriteCallback.Value;
+        InWriteCallback.Value = true;
+        try
+        {
+            var vetoed = registration.Veto?.Invoke(draft.Before, command) == true;
+            ct.ThrowIfCancellationRequested();
+            if (vetoed)
+                return false;
+
+            var scope = new RuntimeTransaction(draft, registration.Owner);
+            try
+            {
+                var accepted = registration.Handle(scope, command);
+                ct.ThrowIfCancellationRequested();
+                return accepted;
+            }
+            finally
+            {
+                scope.End();
+            }
+        }
+        finally
+        {
+            InWriteCallback.Value = previous;
+        }
+    }
+
+    private bool AdvanceTime(DateTimeOffset target, CancellationToken ct)
+    {
+        var before = _snapshot;
+        var utc = target.ToUniversalTime();
+        if (utc < before.Now)
+            throw new ArgumentOutOfRangeException(nameof(target), "逻辑时间不得倒退。");
+        if (utc == before.Now)
+            ct.ThrowIfCancellationRequested();
+        else
+            Publish(new RuntimeDraft(before, utc), ct);
+        return true;
+    }
+
+    private void Publish(RuntimeDraft draft, CancellationToken ct)
+    {
+        var next = new RuntimeSnapshot(draft.Revision, draft.Now, draft.States);
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            _snapshot = next;
+        }
+    }
+
+    private async Task ProcessQueueAsync()
+    {
+        await foreach (var work in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
+            work.Run();
+    }
+
+    private void ThrowIfClosed() => ObjectDisposedException.ThrowIf(_closed, this);
+
+    private interface IWork { void Run(); }
+
+    private sealed class Work<T>(Func<CancellationToken, T> execute, CancellationToken token) : IWork
+    {
+        private readonly TaskCompletionSource<T> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal Task<T> Task => _completion.Task;
+
+        public void Run()
+        {
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                _completion.SetResult(execute(token));
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                _completion.SetCanceled(token);
+            }
+            catch (Exception e)
+            {
+                _completion.SetException(e);
+            }
         }
     }
 }

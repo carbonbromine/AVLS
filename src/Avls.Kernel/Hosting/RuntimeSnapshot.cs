@@ -4,6 +4,9 @@
 //           时间，取出后永不被协调器原地修改，供只读者无锁读取。
 // ============================================================================
 
+using System.Collections.Immutable;
+using Avls.Kernel.Common;
+
 namespace Avls.Kernel.Hosting;
 
 /// <summary>
@@ -25,7 +28,9 @@ public sealed record RuntimeSnapshot
     /// <param name="revision">已提交的逻辑版本号，必须为非负整数。</param>
     /// <param name="now">该版本的逻辑时间点；构造期会规范化为 UTC 偏移。</param>
     /// <exception cref="ArgumentOutOfRangeException">当 <paramref name="revision"/> 小于零时抛出。</exception>
-    internal RuntimeSnapshot(long revision, DateTimeOffset now)
+    /// <param name="states">不可变作用域状态；缺省为没有注册数据的空状态。</param>
+    internal RuntimeSnapshot(long revision, DateTimeOffset now,
+        ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry>? states = null)
     {
         if (revision < 0)
         {
@@ -34,6 +39,7 @@ public sealed record RuntimeSnapshot
 
         Revision = revision;
         Now = now.ToUniversalTime();
+        States = states ?? ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry>.Empty;
     }
 
     /// <summary>
@@ -52,4 +58,19 @@ public sealed record RuntimeSnapshot
     /// 该时间只表示逻辑瞬时，不含时区、流速、默认分钟或生活日历语义；推进失败、取消或关闭都不会修改已发布快照中的值。
     /// </remarks>
     public DateTimeOffset Now { get; }
+
+    internal ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry> States { get; }
+
+    /// <summary>通过显式命名空间读取已提交的状态项，不包含任何暂存更新。</summary>
+    /// <param name="owner">状态项所归属的命名空间。</param>
+    /// <param name="key">本地稳定状态键。</param>
+    /// <param name="entry">找到的不可变状态项；找不到时为空。</param>
+    /// <returns>键存在时为 true。</returns>
+    /// <exception cref="ArgumentException">命名空间未初始化或键不合法。</exception>
+    public bool TryReadState(NamespaceId owner, string key, out RuntimeStateEntry? entry)
+    {
+        if (!owner.IsValid)
+            throw new ArgumentException("状态的命名空间必须有效。", nameof(owner));
+        return States.TryGetValue(new RuntimeStateKey(owner, RuntimeCommand.RequireKey(key, nameof(key))), out entry);
+    }
 }

@@ -24,9 +24,9 @@ public sealed class RuntimeCoordinatorTests
     /// 初始快照必须为 revision 0，且时间规范化为 UTC 瞬时。
     /// </summary>
     [Fact]
-    public void Constructor_ExposesRevisionZeroUtcSnapshot()
+    public async Task Constructor_ExposesRevisionZeroUtcSnapshot()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
 
         var snapshot = coordinator.GetSnapshot();
 
@@ -41,7 +41,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task AdvanceTo_LaterInstant_IncrementsRevisionOnce()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
         var target = InitialTime.AddMinutes(30);
 
         await coordinator.AdvanceToAsync(target);
@@ -58,7 +58,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task AdvanceTo_SequentialInstants_IncrementRevisionPerCommit()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
 
         await coordinator.AdvanceToAsync(InitialTime.AddMinutes(1));
         await coordinator.AdvanceToAsync(InitialTime.AddMinutes(3));
@@ -74,7 +74,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task AdvanceTo_SameInstant_DoesNotPublishNewRevision()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
         var before = coordinator.GetSnapshot();
 
         await coordinator.AdvanceToAsync(InitialTime.ToUniversalTime());
@@ -92,7 +92,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task AdvanceTo_NonUtcTarget_NormalizesSnapshotToUtc()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
         var target = new DateTimeOffset(2026, 12, 4, 3, 0, 0, TimeSpan.FromHours(5));
 
         await coordinator.AdvanceToAsync(target);
@@ -108,7 +108,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task AdvanceTo_BackwardInstant_ThrowsAndKeepsSnapshot()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
         var before = coordinator.GetSnapshot();
 
         var exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
@@ -126,7 +126,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task AdvanceTo_CanceledBeforeCommit_ThrowsAndDoesNotAdvance()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -150,7 +150,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task DisposeAsync_IsIdempotent_AndClosesQueriesAndAdvance()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
 
         await coordinator.DisposeAsync();
         await coordinator.DisposeAsync();
@@ -166,7 +166,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task SnapshotTakenBeforeAdvanceAndDispose_RemainsValid()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
         var old = coordinator.GetSnapshot();
 
         await coordinator.AdvanceToAsync(InitialTime.AddHours(1));
@@ -183,7 +183,7 @@ public sealed class RuntimeCoordinatorTests
     [Fact]
     public async Task ConcurrentAdvanceToSameInstant_PublishesExactlyOneRevision()
     {
-        var coordinator = new RuntimeCoordinator(InitialTime);
+        await using var coordinator = new RuntimeCoordinator(InitialTime);
         var target = InitialTime.AddHours(1);
         var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -299,7 +299,7 @@ public sealed class RuntimeCoordinatorTests
     public async Task EmptyKernelHost_CanStartAdvanceAndClose_WithoutDomainOrModel()
     {
         var initialUtc = new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero);
-        var coordinator = new RuntimeCoordinator(initialUtc);
+        await using var coordinator = new RuntimeCoordinator(initialUtc);
 
         Assert.Equal(0, coordinator.GetSnapshot().Revision);
 

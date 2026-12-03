@@ -141,10 +141,10 @@ public sealed class DependencyBoundaryTests
     }
 
     /// <summary>
-    /// Kernel 对外公开类型必须精确等于 K0 冻结集合：纯标识值对象与最小运行时门面。
+    /// Kernel 对外公开类型必须精确等于 K1a 裁决后的集合，不暴露 Legacy 与领域接口。
     /// </summary>
     [Fact]
-    public void KernelAssembly_ExposesOnlyFrozenK0PublicTypes()
+    public void KernelAssembly_ExposesOnlyApprovedK1aPublicTypes()
     {
         var exportedTypeNames = typeof(RuntimeCoordinator).Assembly.GetExportedTypes()
             .Select(type => type.FullName)
@@ -155,14 +155,21 @@ public sealed class DependencyBoundaryTests
         Assert.Equal(
             [
                 "Avls.Kernel.Common.NamespaceId",
+                "Avls.Kernel.Hosting.RuntimeClient",
+                "Avls.Kernel.Hosting.RuntimeCommand",
+                "Avls.Kernel.Hosting.RuntimeCommandRegistration",
+                "Avls.Kernel.Hosting.RuntimeCommandResult",
+                "Avls.Kernel.Hosting.RuntimeCommandStatus",
                 "Avls.Kernel.Hosting.RuntimeCoordinator",
                 "Avls.Kernel.Hosting.RuntimeSnapshot",
+                "Avls.Kernel.Hosting.RuntimeStateEntry",
+                "Avls.Kernel.Hosting.RuntimeTransaction",
             ],
             exportedTypeNames);
     }
 
     /// <summary>
-    /// RuntimeCoordinator 的公开构造函数与方法必须精确匹配 D1 冻结签名。
+    /// K0 的调用签名仍符合 D1；K1a 允许额外的宿主注册和绑定入口。
     /// </summary>
     [Fact]
     public void RuntimeCoordinator_PublicSurface_MatchesFrozenD1Contract()
@@ -172,7 +179,7 @@ public sealed class DependencyBoundaryTests
         Assert.True(coordinatorType.IsSealed);
         Assert.True(typeof(IAsyncDisposable).IsAssignableFrom(coordinatorType));
 
-        var constructor = Assert.Single(coordinatorType.GetConstructors());
+        var constructor = Assert.Single(coordinatorType.GetConstructors(), ctor => ctor.GetParameters().Length == 1);
         var constructorParameter = Assert.Single(constructor.GetParameters());
         Assert.Equal(typeof(DateTimeOffset), constructorParameter.ParameterType);
 
@@ -182,7 +189,7 @@ public sealed class DependencyBoundaryTests
             .ToArray();
 
         Assert.Equal(
-            ["AdvanceToAsync", "DisposeAsync", "GetSnapshot"],
+            ["AdvanceToAsync", "Bind", "DisposeAsync", "GetSnapshot"],
             methods.Select(method => method.Name));
 
         var getSnapshot = Assert.Single(methods, method => method.Name == "GetSnapshot");
