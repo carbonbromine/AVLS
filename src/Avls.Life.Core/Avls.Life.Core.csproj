@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../Avls.Kernel/Avls.Kernel.csproj" />
+  </ItemGroup>
+
 </Project>

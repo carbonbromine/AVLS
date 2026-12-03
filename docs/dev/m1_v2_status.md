@@ -36,7 +36,8 @@
 | K1b / K1 | 验收通过 | [逻辑边界与提交后事实](m1_k1_runtime_dev_doc.md#k1b-验收与未决)：102 项（Runtime 41 / Life Core 27 / Legacy 34）。K04 的任务/资源部分待 K2 联测。 |
 | K2 | 验收通过 | [通用任务及资源账本](m1_k2_operations_dev_doc.md)：113 项通过（Runtime 52 / Life Core 27 / Legacy 34），包括 K04 的任务/资源联合回滚。 |
 | K3 | 验收通过 | [执行组与租约](m1_k3_execution_dev_doc.md)：123 项通过；慢执行期间可推进，迟到结果在最新状态重验。 |
-| A1 | 下一包 | Life Core 活动／情境与任务关联、分配、切换和恢复；保持唯一状态源。 |
+| A1a | 验收通过 | [活动与情境基础](m1_a1_activities_dev_doc.md#a1a-验收)：127 项通过；活动、任务与独立情境联测。 |
+| A1b | 下一包 | 原子切换、模式降级、显式失效和条件恢复。 |
 | K4 / A2–A4 | 待后续 | 按契约分别验收，不以旧通过数代替。 |
 
 主控复核：K0 快照并发测试要求全部读者验证第 32 步的中间快照和第 64 步的最终快照；失败也解除等待。A0 拒绝未开始或终态仍带前景模式的快照，暂停保留 Ongoing、活动 ID 和进度引用。最终集成运行 `dotnet build Avls.sln -warnaserror` 与 `dotnet test Avls.sln --no-build` 均退出 0，0 警告/错误，84 项通过，0 失败或跳过。
