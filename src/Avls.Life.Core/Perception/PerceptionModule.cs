@@ -176,19 +176,31 @@ public sealed class PerceptionModule
         return true;
     }
 
-    private bool Acknowledge(RuntimeTransaction tx, RuntimeCommand command)
+    internal bool IsActiveAt(RuntimeSnapshot snapshot, DateTimeOffset now, StimulusId stimulus, long version) =>
+        RowsAt(snapshot, now).Any(x => x.Id == stimulus.Value && x.Version == version);
+
+    internal PerceptionObservation? FindObservation(RuntimeTransaction tx, StimulusId stimulus, long version) =>
+        ObservedAt(tx).History.LastOrDefault(x => x.Id == stimulus.Value && x.Version == version)?.ToObservation();
+
+    internal bool TryAcknowledge(RuntimeTransaction tx, StimulusId stimulus, long version)
     {
-        var input = Input<ObservationInput>(command);
+        if (tx.Owner != Owner) return false;
         var state = ObservedAt(tx);
-        var entry = state.Live.SingleOrDefault(x => x.Id == input.Id && x.Version == input.Version);
-        var historical = state.History.SingleOrDefault(x => x.Id == input.Id && x.Version == input.Version);
+        var entry = state.Live.SingleOrDefault(x => x.Id == stimulus.Value && x.Version == version);
+        var historical = state.History.SingleOrDefault(x => x.Id == stimulus.Value && x.Version == version);
         if ((entry is null && historical is null) || entry?.State == AwarenessStatus.Acknowledged || historical?.Ack == true)
             return false;
         var awareness = entry is null ? state.Live : state.Live.Replace(entry, entry with { State = AwarenessStatus.Acknowledged });
         var history = historical is null ? state.History : state.History.Replace(historical, historical with { Ack = true });
         tx.SetState(ObservationKey, JsonSerializer.SerializeToElement(new Observed(awareness, history)));
-        Fact(tx, "observation.acknowledged", input.Id, input.Version);
+        Fact(tx, "observation.acknowledged", stimulus.Value, version);
         return true;
+    }
+
+    private bool Acknowledge(RuntimeTransaction tx, RuntimeCommand command)
+    {
+        var input = Input<ObservationInput>(command);
+        return TryAcknowledge(tx, new StimulusId(input.Id), input.Version);
     }
 
     private IEnumerable<StimulusRow> RowsAt(RuntimeSnapshot snapshot, DateTimeOffset now) => _sources

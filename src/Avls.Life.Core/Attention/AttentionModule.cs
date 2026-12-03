@@ -338,13 +338,25 @@ public sealed class AttentionModule
         return true;
     }
 
-    private bool RecordSwitch(RuntimeTransaction tx, RuntimeCommand command)
+    internal bool IsMotivationActive(RuntimeSnapshot snapshot, RuntimeTransaction? tx, DateTimeOffset now,
+        MotivationId id, long revision, out ActiveMotivation? motivation)
     {
+        var row = ActiveMotivations(ReadState(snapshot, tx), now)
+            .SingleOrDefault(x => x.Id == id.Value && x.Version == revision);
+        motivation = row?.ToActive();
+        return row is not null;
+    }
+
+    internal bool TryRecordFocusSwitch(RuntimeTransaction tx)
+    {
+        if (tx.Owner != Owner) return false;
         var state = ReadState(tx.BaseSnapshot, tx);
         SaveState(tx, state with { LastSwitchAt = tx.Now });
         Fact(tx, "focus.switch-recorded", Owner.Value, tx.BaseSnapshot.Revision + 1);
         return true;
     }
+
+    private bool RecordSwitch(RuntimeTransaction tx, RuntimeCommand command) => TryRecordFocusSwitch(tx);
 
     private bool RecordFeedback(RuntimeTransaction tx, RuntimeCommand command)
     {
@@ -419,7 +431,8 @@ public sealed class AttentionModule
         var modifiers = ReadActiveModifiers(snapshot, tx, now);
         var state = ReadState(snapshot, tx);
         var foreground = _activities?.Read(snapshot).Foreground;
-        var hasForeground = foreground is not null;
+        var hasForeground = foreground is not null ||
+            (_activities is not null && snapshot.GetResourceAllocations(_activities.ForegroundResource).Any(x => x.Amount.Ticks > 0));
 
         var barrierMod = BoundModifiers(modifiers, AttentionModifierScope.Barrier,
             Profile.MaxModifierPerSource, Profile.MaxTotalBarrierModifier);

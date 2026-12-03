@@ -166,10 +166,18 @@ public sealed partial class LifeActivityModule
         var changes = new List<OperationChange>();
         var allocations = new List<ResourceAllocationChange>();
         var facts = new List<ActivityRow>();
-        foreach (var row in scene.Activities.Where(x => x.Lifecycle == ActivityLifecycle.Ongoing &&
+        foreach (var row in scene.Activities.Where(x => x.Lifecycle is ActivityLifecycle.Ongoing or ActivityLifecycle.Created &&
                      !CanRun(scene, _definitions[x.Definition], x.Context, tx.Now)).OrderBy(x => x.Key, StringComparer.Ordinal))
         {
             var id = Operation(row.Key);
+            if (row.Lifecycle == ActivityLifecycle.Created)
+            {
+                tx.CancelTimer(PendingTimer(row.Key));
+                changes.Add(new(id, OperationTransition.Cancel, "location-invalidated"));
+                scene = Replace(scene, row with { Lifecycle = ActivityLifecycle.Abandoned, Mode = null });
+                facts.Add(row);
+                continue;
+            }
             if (!CanPause(row))
             {
                 changes.Add(new(id, OperationTransition.Fail, "location-invalidated"));

@@ -61,7 +61,10 @@ public sealed partial class LifeActivityModule
             new(owner, EndContextName, EndContext), new(owner, StartName, Start), new(owner, CompleteName, Complete),
             new(owner, SwitchName, Switch), new(owner, ResumeName, Resume), new(owner, MoveName, Move),
             new(owner, InvalidateName, Invalidate), new(owner, WithdrawResumeName, WithdrawResume),
-            new(owner, ExpireResumeName, ExpireResume), new(owner, CapacityName, ChangeCapacity)];
+            new(owner, ExpireResumeName, ExpireResume), new(owner, CapacityName, ChangeCapacity),
+            new(owner, AbandonName, Abandon), new(owner, StartPendingName, StartPending),
+            new(owner, ActivatePendingName, ActivatePending), new(owner, CancelPendingName, CancelPending),
+            new(owner, ExpirePendingName, ExpirePending)];
         Interval = new(owner, Advance);
     }
 
@@ -112,14 +115,17 @@ public sealed partial class LifeActivityModule
         var key = Input<KeyInput>(command).Key;
         var context = scene.Contexts.SingleOrDefault(x => x.Key == key);
         if (context is null || context.Ended is not null || tx.Now <= context.Start) return false;
-        var affected = scene.Activities.Where(x => x.Context == key && x.Lifecycle == ActivityLifecycle.Ongoing)
+        var affected = scene.Activities.Where(x => x.Context == key && x.Lifecycle is ActivityLifecycle.Ongoing or ActivityLifecycle.Created)
             .OrderBy(x => x.Key, StringComparer.Ordinal).ToArray();
-        if (!tx.ApplyPlan(new OperationPlan(changes:
-            affected.Select(x => new OperationChange(Operation(x.Key), OperationTransition.Cancel, "context-ended")))).IsApplied)
+        var cancels = affected
+            .Where(x => tx.FindOperation(Operation(x.Key))?.Status is OperationStatus.Pending or OperationStatus.Running or OperationStatus.Paused)
+            .Select(x => new OperationChange(Operation(x.Key), OperationTransition.Cancel, "context-ended")).ToArray();
+        if (cancels.Length > 0 && !tx.ApplyPlan(new OperationPlan(changes: cancels)).IsApplied)
             return false;
         tx.CancelTimer(ContextTimer(key));
         foreach (var item in affected)
         {
+            tx.CancelTimer(PendingTimer(item.Key));
             scene = Replace(scene, item with { Lifecycle = ActivityLifecycle.Abandoned, Mode = null });
             Fact(tx, "activity.ended-with-context", item.Key);
         }
@@ -252,7 +258,7 @@ public sealed partial class LifeActivityModule
     }
 
     private sealed record ActivityRow(string Key, string Definition, string? Context, ActivityLifecycle Lifecycle,
-        ExecutionMode? Mode, DateTimeOffset Started)
+        ExecutionMode? Mode, DateTimeOffset? Started)
     {
         internal ActivityState ToState() => new(new ActivityId(Key), Definition, Lifecycle, Mode,
             Context is { } context ? new ContextId(context) : null, Started, Key);

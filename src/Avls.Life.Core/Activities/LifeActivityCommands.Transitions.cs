@@ -119,6 +119,58 @@ public static partial class LifeActivityCommands
     public static RuntimeCommand SetCapacity(Guid id, LifeAttentionDimension dimension, int capacity, long? revision = null) =>
         Make(id, CapacityName, new CapacityInput(dimension, capacity), revision);
 
+    internal const string AbandonName = "a1.abandon";
+    internal const string StartPendingName = "a1.start-pending";
+    internal const string ActivatePendingName = "a1.activate-pending";
+    internal const string CancelPendingName = "a1.cancel-pending";
+    internal const string ExpirePendingName = "a1.expire-pending";
+
+    /// <summary>显式放弃一项进行中（含暂停）或等待中的活动并释放资源。</summary>
+    /// <param name="id">命令标识。</param>
+    /// <param name="activity">待放弃的活动标识。</param>
+    /// <param name="reason">非空原因键。</param>
+    /// <param name="revision">可选预期版本。</param>
+    /// <returns>供可信协调者提交的领域命令。</returns>
+    public static RuntimeCommand Abandon(Guid id, ActivityId activity, string reason, long? revision = null) =>
+        Make(id, AbandonName, new ReasonInput(Key(activity), ActivityDefinition.RequireLocalKey(reason, nameof(reason))), revision);
+
+    /// <summary>显式创建一项有界等待（Pending）活动；等待期不持有任何资源且不执行。</summary>
+    /// <param name="id">命令标识。</param>
+    /// <param name="activity">尚未创建的活动标识。</param>
+    /// <param name="definition">已注册的活动定义键。</param>
+    /// <param name="reason">非空等待理由。</param>
+    /// <param name="recheckKey">上层复核键。</param>
+    /// <param name="expiresAt">必须严格晚于当前边界的逻辑到期时刻。</param>
+    /// <param name="context">可选关联情境。</param>
+    /// <param name="revision">可选预期版本。</param>
+    /// <returns>供可信协调者提交的显式等待命令。</returns>
+    public static RuntimeCommand StartPending(Guid id, ActivityId activity, string definition, string reason,
+        string recheckKey, DateTimeOffset expiresAt, ContextId? context = null, long? revision = null) =>
+        Make(id, StartPendingName, new PendingInput(Key(activity), ActivityDefinition.RequireLocalKey(definition, nameof(definition)),
+            context is { } ctx ? Key(ctx) : null, ActivityDefinition.RequireLocalKey(reason, nameof(reason)),
+            ActivityDefinition.RequireLocalKey(recheckKey, nameof(recheckKey)), expiresAt.ToUniversalTime()), revision);
+
+    /// <summary>在最新快照复核前置与资源后，原子激活一项等待中的活动。</summary>
+    /// <param name="id">命令标识。</param>
+    /// <param name="activity">等待中的活动标识。</param>
+    /// <param name="mode">请求的执行模式。</param>
+    /// <param name="revision">可选预期版本。</param>
+    /// <returns>供可信协调者提交的激活命令。</returns>
+    public static RuntimeCommand ActivatePending(Guid id, ActivityId activity, ExecutionMode mode, long? revision = null) =>
+        Make(id, ActivatePendingName, new ActivateInput(Key(activity), mode), revision);
+
+    /// <summary>因前置失效或撤销决定取消一项等待中的活动。</summary>
+    /// <param name="id">命令标识。</param>
+    /// <param name="activity">等待中的活动标识。</param>
+    /// <param name="reason">非空取消理由。</param>
+    /// <param name="revision">可选预期版本。</param>
+    /// <returns>供可信协调者提交的取消等待命令。</returns>
+    public static RuntimeCommand CancelPending(Guid id, ActivityId activity, string reason, long? revision = null) =>
+        Make(id, CancelPendingName, new ReasonInput(Key(activity), ActivityDefinition.RequireLocalKey(reason, nameof(reason))), revision);
+
+    internal sealed record ReasonInput(string Key, string Reason);
+    internal sealed record PendingInput(string Key, string Definition, string? Context, string Reason, string RecheckKey, DateTimeOffset ExpiresAt);
+    internal sealed record ActivateInput(string Key, ExecutionMode Mode);
     internal sealed record CapacityInput(LifeAttentionDimension Dimension, int Capacity);
     internal sealed record SwitchInput(StartInput Next, string? Previous, ActivityDisplacement Displacement,
         string? Trigger, ResumePolicy Recovery, DateTimeOffset? ValidUntil);

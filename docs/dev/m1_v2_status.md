@@ -40,8 +40,8 @@
 | A1b / A1 | 验收通过 | [切换、降容、硬约束与恢复](m1_a1_activities_dev_doc.md#a1b-验收)：137 项通过，Life Core 仅单向引用 Kernel。 |
 | A2a | 验收通过 | [活跃刺激、水位与真实观察](m1_a2_perception_dev_doc.md#a2a-验收)：143 项通过，Kernel 零改动。 |
 | A2b / A2 | 验收通过 | [动态 Q/B/K、单源疲劳、修饰器与动机反馈](m1_a2_perception_dev_doc.md#a2b-验收)：152 项通过，Kernel 零改动。 |
-| A3 | 下一包 | K3 执行租约 + A1/A2 脚本化认知协调、原子前景转交与迟到/异常重验。 |
-| K4 / A4 | 待后续 | 完整验收 K01–K14/A01–A20/T01–T14、重放、多天快进与诊断轨迹。 |
+| A3 | 验收通过 | [脚本化认知协调、K3 租约与原子转交](m1_a3_cognition_dev_doc.md#a3-验收)：162 项通过，Kernel 零改动。 |
+| K4 / A4 | 下一包 | 完整验收 K01–K14/A01–A20/T01–T14、重放、多天快进与诊断轨迹。 |
 
 主控复核：K0 快照并发测试要求全部读者验证第 32 步的中间快照和第 64 步的最终快照；失败也解除等待。A0 拒绝未开始或终态仍带前景模式的快照，暂停保留 Ongoing、活动 ID 和进度引用。最终集成运行 `dotnet build Avls.sln -warnaserror` 与 `dotnet test Avls.sln --no-build` 均退出 0，0 警告/错误，84 项通过，0 失败或跳过。
 
