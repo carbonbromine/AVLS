@@ -23,6 +23,26 @@
 
 严格重建 `dotnet build Avls.sln -t:Rebuild -warnaserror`（0 警告、0 错误）与全量测试 `dotnet test Avls.sln --no-build` 实测 **143 项通过**（Runtime 62 / Life Core 47 / Legacy 34），0 失败/跳过。
 
-## A2b 待冻结
+## A2b 冻结契约
 
-按小数基准表实现 Q、动态 B 与 K；疲劳为同一领域输入的派生影响，分别调节屏障及外部响应；迟滞、作用域与生命周期可核对。疲劳/无聊等内部信号是候选，不产生活动或行为承诺。采用有界单次评分和计划提示；运行时状态与行为协调在 A3 连接。
+- **独立 `AttentionState` 与单写权威**：注意力状态属于个体而非任何 `Operation` 或 `Span`。权威生理/心理输入 `SubjectiveBaseline`（含单一 `Fatigue` 真值、投入 `E`、稳定性 `G`、基础响应性、无聊、目标压力、睡眠/不可响应标志）由宿主绑定的 `bodyOwner` 命名空间写入，注意力模块不另存一份冲突疲劳值；修饰器由各自注册的 `modifierSources` 在自有命名空间按 `(Owner, Key)` upsert，重复键覆盖而非无限叠加，带精确 TTL 定时器与按源/按维度/总和限幅。
+- **确定性 `decimal` 标尺（无 `.65` 固定前置死区）**：`StimulusIntensity` 按 `0 / 0.20 / 0.50 / 0.80 / 1.00` 映射。`Q_i = clip(w_u*U + w_s*S + w_r*Rel + w_a*Attr + w_n*N - w_h*H, 0, 1)`，正权重非负且精确之和为 `1`，缺失维度用显式默认值而不重新归一。外源响应增益 `R_ext = clip(baseR - slope*F + mod, minExt, 1)` 与内源增益 `R_int` 分离，`Q'_i = clip(R*Q_i, 0, 1)`；有焦点屏障 `B = clip(b0 + bE*E + bG*G - bF*F + mod, floor, ceiling)` 与空闲屏障独立。`D_i = Q'_i - B - K_i`。
+- **迟滞、驻留、冷却与预算**：初次进入竞争需 `D_i >= 0`，已在竞争中保留至 `D_i < -h`（默认 `h = 0.05`）；最短焦点驻留、单候选冷却、内部自主认知最小间隔、每源每轮上限、每轮总上限与滑动窗口认知预算联合防抖防风暴。可信紧急规则（由核心 `StimulusScoringRule` 声明，不能由业务上报载荷伪造）可绕过普通冷却、驻留与睡眠常规抑制；硬能力丧失仍走 A1 `Invalidate`。
+- **内部动机与满足反馈**：内部动机复用 A0 `MotivationSignal`，仅作竞争候选，绝不创建 `Activity`、`Operation`、`BehaviorIntention` 或 `Observation`，也不修改业务未读状态。提供 `RecordFeedback`（继续工作忽略、休息/行动满足、认知预算记账），避免未变化旧刺激每帧重复打断，同时允许更高强度/新版本真实重评。
+- **三层执行与可解释归因**：`NeedDecisionTier` 区分 `PreAttentive` / `AttentionSelection` / `ExplicitCognition`；`Evaluate` 与无副作用 `PreviewEvaluate` 产出完整 `Q` 分解、`B` 分解、修饰器明细、`K`、`D`、派生目标容量 `DerivedCapacities`（供 A1 原子 `SetCapacity` 使用）与淘汰/选中原因。
+
+## A2b 验收
+
+[标定配置与规则](../../src/Avls.Life.Core/Attention/AttentionProfile.cs)、[状态与归因契约](../../src/Avls.Life.Core/Attention/AttentionContracts.cs)、[注意力命令](../../src/Avls.Life.Core/Attention/AttentionCommands.cs)、[注意力竞争模块](../../src/Avls.Life.Core/Attention/AttentionModule.cs)、[A2b 验收测试](../../tests/Avls.Life.Core.Tests/AttentionModuleTests.cs)。Kernel 零改动，无模型 SDK 引用。
+
+| 预期 | 验证结果 |
+|---|---|
+| A09 / A12 动态屏障与迟滞 | 同一未读通知在 `Q = 0.52` 不变、屏障 `B` 由 `0.58` 降至 `0.44` 时跨界（`D = +0.02`）；2 分钟最短焦点驻留抑制普通通知，可信紧急警报绕行获选；`B` 轻微回升至 `-0.05 <= D < 0` 时迟滞维持竞争，跌破 `-0.05` 后退出竞争集合。 |
+| A13 空闲无 `.65` 死区 | 空闲基础屏障 `0.05` 独立于有焦点屏障；低紧迫高吸引刺激（`U = 0`、`Q = 0.340 < 0.65`）获选（`D = +0.290`）。缺失维度按显式默认值 `0` 计入（`0.25 * 0.50 = 0.125`），不重归一通胀。 |
+| A14 单源疲劳与硬约束 | 单一权威 `Fatigue` 从 `0.10` 升至 `0.90` 同步削弱屏障（`-bF*F`）、外源响应增益（`0.93 -> 0.37`）与派生目标容量（执行维度 `55`，可直接交给 A1 `SetCapacity` 原子降级），抑制普通外源通知；内源增益保持独立（`1.00`）；睡眠标志抑制常规候选；A1 `Invalidate` 硬约束不等待仲裁立即生效。 |
+| A15 内部自主机会与预算 | 无任何外部刺激时，内部动机可触发 `SelectedForCognition`；单轮与跨轮受 `InternalOpportunityInterval`（10 分）及滑动窗口预算（30 分内 2 次）约束，窗口滑出后恢复名额。 |
+| T01 80 分钟测试 profile | 精确 `decimal` 复现 `B=.80-.003t`、`Q=.22+.005t`、`K=.06`：`t=79` 得 `D=-0.008` 未跨界，`t=80` 得 `D=0.000` 跨界；全程无 `BrowsePhone` 任务、无 Pending 占位、无伪造观察。 |
+| T04 / T07 忽略与满足反馈 | `DismissedContinue` 增加习惯化并抑制未变化旧版本；`Satisfied` 抑制同级或更低强度的重采样而不立刻打断复工；更高强度（`Severe`）新版本真实突破抑制重新竞争。 |
+| 修饰器治理与防刷屏 | 重复 `(Owner, Key)` 覆盖不堆叠；单源限幅与跨源总限幅顺序无关生效；容量修饰拒绝小数；TTL 精确到期与自有键撤回有效。10 条低分通知独立评分不累计破障；单源每轮上限防止挤占他源；`PreAttentive` 与 `AttentionSelection` 均不消耗显式认知预算；基线与动机来源水位拒绝陈旧版本与跨源劫持。 |
+
+严格重建 `dotnet build Avls.sln -t:Rebuild -warnaserror`（0 警告、0 错误）与全量测试 `dotnet test Avls.sln --no-build` 实测 **152 项通过**（Runtime 62 / Life Core 56 / Legacy 34），0 失败/跳过。`AttentionProfile.Default` 与 80 分钟 profile 均为可替换原型标定，非人体实验常数。
