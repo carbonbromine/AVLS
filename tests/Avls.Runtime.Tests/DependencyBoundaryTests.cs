@@ -141,7 +141,7 @@ public sealed class DependencyBoundaryTests
     }
 
     /// <summary>
-    /// Kernel 对外公开类型必须精确等于 K1 裁决后的集合，不暴露 Legacy 与领域接口。
+    /// Kernel 对外公开类型必须精确等于 K2 裁决后的集合，不暴露 Legacy 与领域接口。
     /// </summary>
     [Fact]
     public void KernelAssembly_ExposesOnlyApprovedRuntimePublicTypes()
@@ -168,6 +168,27 @@ public sealed class DependencyBoundaryTests
                 "Avls.Kernel.Hosting.RuntimeSnapshot",
                 "Avls.Kernel.Hosting.RuntimeStateEntry",
                 "Avls.Kernel.Hosting.RuntimeTransaction",
+                "Avls.Kernel.Operations.OperationChange",
+                "Avls.Kernel.Operations.OperationId",
+                "Avls.Kernel.Operations.OperationPlan",
+                "Avls.Kernel.Operations.OperationPlanCode",
+                "Avls.Kernel.Operations.OperationPlanResult",
+                "Avls.Kernel.Operations.OperationProgress",
+                "Avls.Kernel.Operations.OperationSnapshot",
+                "Avls.Kernel.Operations.OperationStart",
+                "Avls.Kernel.Operations.OperationStatus",
+                "Avls.Kernel.Operations.OperationTransition",
+                "Avls.Kernel.Operations.OperationWait",
+                "Avls.Kernel.Operations.OperationWork",
+                "Avls.Kernel.Operations.ResourceAllocation",
+                "Avls.Kernel.Operations.ResourceAllocationChange",
+                "Avls.Kernel.Operations.ResourceCapacityChange",
+                "Avls.Kernel.Operations.ResourceId",
+                "Avls.Kernel.Operations.ResourceKind",
+                "Avls.Kernel.Operations.ResourceQuantity",
+                "Avls.Kernel.Operations.ResourceRegistration",
+                "Avls.Kernel.Operations.ResourceSnapshot",
+                "Avls.Kernel.Operations.RuntimePlanGrant",
             ],
             exportedTypeNames);
     }

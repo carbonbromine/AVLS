@@ -54,11 +54,13 @@ public sealed class RuntimeCommand
 
     internal static string RequireKey(string? value, string parameter)
     {
-        if (string.IsNullOrWhiteSpace(value) || value.Length > 128 ||
-            value != value.Trim() || value.Any(char.IsControl))
+        if (!IsKey(value))
             throw new ArgumentException("本地标识不能为空、带首尾空白或控制字符，且最长 128 字符。", parameter);
-        return value;
+        return value!;
     }
+
+    internal static bool IsKey(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= 128 && value == value.Trim() && !value.Any(char.IsControl);
 
     internal static JsonElement CloneJson(JsonElement element, string parameter) =>
         element.ValueKind != JsonValueKind.Undefined

@@ -198,7 +198,10 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
         try
         {
             draft = CreateDraft(before, before.Now, depth);
-            if (!RunHandler(registration, command, draft, ct))
+            var accepted = RunHandler(registration, command, draft, ct);
+            if (draft.RejectedPlan is { } rejected)
+                return new(RuntimeCommandStatus.Rejected, before.Revision, "plan_" + rejected.Code);
+            if (!accepted)
                 return new(RuntimeCommandStatus.Rejected, before.Revision, "handler_rejected");
             Publish(draft, ct);
         }
@@ -255,7 +258,7 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
     }
 
     private RuntimeDraft CreateDraft(RuntimeSnapshot before, DateTimeOffset now, int depth) =>
-        new(before, now, depth, _boundaries.OutboxCapacity, HasHandler);
+        new(before, now, depth, _boundaries.OutboxCapacity, HasHandler, _boundaries.PlanGrants);
 
     private bool HasHandler(NamespaceId owner, string name) => _registrations.ContainsKey((owner, name));
 
@@ -276,11 +279,12 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
 
             // 1. 只从已提交视图确定下一个边界；不允许新区间使用 t1 的决定回填 t0。
             var before = _snapshot;
-            var next = utc;
+            var next = before.Ledger.CutAtExpiry(utc);
             foreach (var timer in before.Timers.Values)
                 if (timer.DueAt < next)
                     next = timer.DueAt;
             var draft = CreateDraft(before, next, depth);
+            draft.Ledger = before.Ledger.Advance(before.Now, next, draft.Revision);
             RunIntervals(draft, ct);
 
             // 2. 到期处理器共享该草稿；前一个处理器可能取消同边界后续项。
@@ -295,6 +299,7 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
                 draft.Timers = draft.Timers.Remove(key);
                 if (!RunHandler(_registrations[(key.Owner, timer.Command.Name)], timer.Command, draft, ct))
                     throw new InvalidOperationException("定时处理被拒绝，当前边界未提交。");
+                CheckPlan(draft);
             }
 
             // 3. 时间、状态、计时器和事实一次生效；失败不会移动这个边界。
@@ -321,6 +326,7 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
                         ct.ThrowIfCancellationRequested();
                         throw new InvalidOperationException("区间推进被拒绝，当前边界未提交。");
                     }
+                    CheckPlan(draft);
                 }
                 finally
                 {
@@ -336,8 +342,15 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
 
     private void Publish(RuntimeDraft draft, CancellationToken ct)
     {
-        var next = new RuntimeSnapshot(draft.Revision, draft.Now, draft.States, draft.Timers, draft.TimerSequence);
+        CheckPlan(draft);
+        var next = new RuntimeSnapshot(draft.Revision, draft.Now, draft.States, draft.Timers, draft.TimerSequence, draft.Ledger);
         _outbox.Commit(draft.Facts, draft.Depth, ct, () => _snapshot = next);
+    }
+
+    private static void CheckPlan(RuntimeDraft draft)
+    {
+        if (draft.RejectedPlan is { } invalid)
+            throw new InvalidOperationException($"执行计划被拒绝，边界未提交：{invalid.Code}。");
     }
 
     private async Task ProcessQueueAsync()

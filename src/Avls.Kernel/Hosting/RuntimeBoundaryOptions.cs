@@ -5,6 +5,7 @@
 
 using System.Collections.Immutable;
 using Avls.Kernel.Common;
+using Avls.Kernel.Operations;
 
 namespace Avls.Kernel.Hosting;
 
@@ -63,17 +64,22 @@ public sealed class RuntimeBoundaryOptions
     /// <summary>监听器从首次事实触发后续命令或推进的最大深度；零表示禁止因果提交。</summary>
     public int MaxCausalDepth { get; }
 
+    /// <summary>显式允许跨所有者协调既有任务和资源的绑定关系，不包含领域状态写权限。</summary>
+    public ImmutableHashSet<RuntimePlanGrant> PlanGrants { get; }
+
     /// <summary>验证并冻结宿主配置，缺省不安装任何回调。</summary>
     /// <param name="intervals">区间处理器，模块不能重复；空表示没有区间处理。</param>
     /// <param name="observers">事实监听器；空表示不保留事实历史。</param>
     /// <param name="maxBoundariesPerAdvance">每条推进调用的非空边界数上限，必须为正。</param>
     /// <param name="outboxCapacity">等待和 in-flight 的事实条目容量，必须为正。</param>
     /// <param name="maxCausalDepth">监听器派生的命令深度上限，必须非负。</param>
+    /// <param name="planGrants">可信宿主可选的跨所有者计划授权。两端必须为非保留命名空间。</param>
     /// <exception cref="ArgumentException">注册项无效或区间模块重复。</exception>
     /// <exception cref="ArgumentOutOfRangeException">预算不合法。</exception>
     public RuntimeBoundaryOptions(IEnumerable<RuntimeIntervalRegistration>? intervals = null,
         IEnumerable<Func<RuntimeFact, ValueTask>>? observers = null,
-        int maxBoundariesPerAdvance = 1024, int outboxCapacity = 256, int maxCausalDepth = 8)
+        int maxBoundariesPerAdvance = 1024, int outboxCapacity = 256, int maxCausalDepth = 8,
+        IEnumerable<RuntimePlanGrant>? planGrants = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBoundariesPerAdvance);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outboxCapacity);
@@ -88,5 +94,8 @@ public sealed class RuntimeBoundaryOptions
         MaxBoundariesPerAdvance = maxBoundariesPerAdvance;
         OutboxCapacity = outboxCapacity;
         MaxCausalDepth = maxCausalDepth;
+        PlanGrants = planGrants?.ToImmutableHashSet() ?? ImmutableHashSet<RuntimePlanGrant>.Empty;
+        if (PlanGrants.Any(x => !x.Coordinator.IsValid || x.Coordinator.IsKernel || !x.Owner.IsValid || x.Owner.IsKernel))
+            throw new ArgumentException("计划授权的双方必须是有效且非保留的命名空间。", nameof(planGrants));
     }
 }

@@ -7,6 +7,7 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Text.Json;
 using Avls.Kernel.Common;
+using Avls.Kernel.Operations;
 
 namespace Avls.Kernel.Hosting;
 
@@ -20,7 +21,7 @@ internal readonly record struct RuntimeStateKey(NamespaceId Owner, string LocalK
 internal sealed record RuntimeTimer(long Sequence, DateTimeOffset DueAt, RuntimeCommand Command);
 
 internal sealed class RuntimeDraft(RuntimeSnapshot before, DateTimeOffset now, int depth, int factLimit,
-    Func<NamespaceId, string, bool> hasHandler)
+    Func<NamespaceId, string, bool> hasHandler, ImmutableHashSet<RuntimePlanGrant> grants)
 {
     internal RuntimeSnapshot Before { get; } = before;
     internal DateTimeOffset Now { get; } = now;
@@ -28,6 +29,9 @@ internal sealed class RuntimeDraft(RuntimeSnapshot before, DateTimeOffset now, i
     internal int Depth { get; } = depth;
     internal int FactLimit { get; } = factLimit;
     internal Func<NamespaceId, string, bool> HasHandler { get; } = hasHandler;
+    internal ImmutableHashSet<RuntimePlanGrant> Grants { get; } = grants;
+    internal OperationLedger Ledger { get; set; } = before.Ledger;
+    internal OperationPlanResult? RejectedPlan { get; set; }
     internal ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry> States { get; set; } = before.States;
     internal ImmutableDictionary<RuntimeStateKey, RuntimeTimer> Timers { get; set; } = before.Timers;
     internal long TimerSequence { get; set; } = before.TimerSequence;
@@ -36,7 +40,7 @@ internal sealed class RuntimeDraft(RuntimeSnapshot before, DateTimeOffset now, i
 
 /// <summary>仅在同步命令处理回调内有效的写入视图。</summary>
 /// <remarks>先读自己的草稿；其他模块可经 BaseSnapshot 读取，但不能写入。草稿未获提交时全部写入丢弃。</remarks>
-public sealed class RuntimeTransaction
+public sealed partial class RuntimeTransaction
 {
     private readonly RuntimeDraft _draft;
     private readonly Guid? _commandId;

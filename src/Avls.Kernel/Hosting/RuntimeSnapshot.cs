@@ -6,6 +6,7 @@
 
 using System.Collections.Immutable;
 using Avls.Kernel.Common;
+using Avls.Kernel.Operations;
 
 namespace Avls.Kernel.Hosting;
 
@@ -31,9 +32,10 @@ public sealed record RuntimeSnapshot
     /// <param name="states">不可变作用域状态；缺省没有模块状态。</param>
     /// <param name="timers">不可变一次性定时器；缺省为空。</param>
     /// <param name="timerSequence">最近一次合法注册序号，用于后续确定性排序。</param>
+    /// <param name="ledger">与此边界共同提交的任务与资源账本。</param>
     internal RuntimeSnapshot(long revision, DateTimeOffset now,
         ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry>? states = null,
-        ImmutableDictionary<RuntimeStateKey, RuntimeTimer>? timers = null, long timerSequence = 0)
+        ImmutableDictionary<RuntimeStateKey, RuntimeTimer>? timers = null, long timerSequence = 0, OperationLedger? ledger = null)
     {
         if (revision < 0)
         {
@@ -45,13 +47,14 @@ public sealed record RuntimeSnapshot
         States = states ?? ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry>.Empty;
         Timers = timers ?? ImmutableDictionary<RuntimeStateKey, RuntimeTimer>.Empty;
         TimerSequence = timerSequence;
+        Ledger = ledger ?? OperationLedger.Empty;
     }
 
     /// <summary>
     /// 获取该快照对应的已提交逻辑版本号。
     /// </summary>
     /// <remarks>
-    /// 初始快照为 <c>0</c>；每一次成功的逻辑时间推进恰好原子递增 <c>1</c>，同一 instant 的无操作推进不改变该值。
+    /// 初始快照为 <c>0</c>；每次成功提交的逻辑边界或命令递增 <c>1</c>，同一 instant 的无操作推进不改变该值。
     /// 该字段只用于版本比较与线性化校验，内核不赋予其任何领域含义。
     /// </remarks>
     public long Revision { get; }
@@ -67,6 +70,7 @@ public sealed record RuntimeSnapshot
     internal ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry> States { get; }
     internal ImmutableDictionary<RuntimeStateKey, RuntimeTimer> Timers { get; }
     internal long TimerSequence { get; }
+    internal OperationLedger Ledger { get; }
 
     /// <summary>通过显式命名空间读取已提交的状态项，不包含任何暂存更新。</summary>
     /// <param name="owner">状态项所归属的命名空间。</param>
@@ -80,4 +84,29 @@ public sealed record RuntimeSnapshot
             throw new ArgumentException("状态的命名空间必须有效。", nameof(owner));
         return States.TryGetValue(new RuntimeStateKey(owner, RuntimeCommand.RequireKey(key, nameof(key))), out entry);
     }
+
+    /// <summary>读取指定任务与其最近生命周期及进度状态。</summary>
+    /// <param name="id">任务标识。</param>
+    /// <returns>已提交任务；不存在时为空。</returns>
+    public OperationSnapshot? FindOperation(OperationId id) => Ledger.Operations.GetValueOrDefault(id);
+
+    /// <summary>读取已登记的资源类型、单位和当前容量。</summary>
+    /// <param name="id">资源标识。</param>
+    /// <returns>已提交资源；不存在时为空。</returns>
+    public ResourceSnapshot? FindResource(ResourceId id) => Ledger.Resources.GetValueOrDefault(id);
+
+    /// <summary>列出任务真实持有的资源，按资源 ID 排序。</summary>
+    /// <param name="id">任务标识。</param>
+    /// <returns>不可变分配集合，没有分配时为空集合。</returns>
+    public ImmutableArray<ResourceAllocation> GetAllocations(OperationId id) => Ledger.GetAllocations(id);
+
+    /// <summary>计算从实际启动到当前或终结边界的自然逻辑时长，暂停也占自然时长。</summary>
+    /// <param name="id">任务标识。</param>
+    /// <returns>历史不明的任务返回空；已知但未曾开始的任务返回零。</returns>
+    public TimeSpan? GetWallDuration(OperationId id) => FindOperation(id) switch
+    {
+        null => null,
+        { StartedAt: { } startedAt } operation => (operation.EndedAt ?? Now) - startedAt,
+        _ => TimeSpan.Zero
+    };
 }
