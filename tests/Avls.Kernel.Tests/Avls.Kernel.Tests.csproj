@@ -25,7 +25,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Avls.Kernel\Avls.Kernel.csproj" />
+    <!-- K0：旧 34 个回归用例原样保留，仅改为引用历史隔离工程；Kernel 由 Legacy 单向引用。 -->
+    <ProjectReference Include="..\..\src\Avls.Legacy.M1\Avls.Legacy.M1.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,7 @@
 # AVLS 微内核事件系统与持续进程控制权威开发手册（v2.2 C# / .NET 9）
 
-> **所属工程**：`Avls.Kernel` (`src/Avls.Kernel/Common` & `src/Avls.Kernel/Events`)  
+> **历史参考**：本文描述旧 M1；K0 已将事件组件与旧时钟原样移至 [Avls.Legacy.M1](../../src/Avls.Legacy.M1/Avls.Legacy.M1.csproj)。以下路径保留历史含义；V2 开发以 [当前契约](m1_v2_contract.md) 为准。
+> **所属工程（旧基线）**：`Avls.Kernel` (`src/Avls.Kernel/Common` & `src/Avls.Kernel/Events`) <br>
 > **配套测试**：`Avls.Kernel.Tests` (`tests/Avls.Kernel.Tests`)  
 > **目标框架**：`.NET 9.0` (`C# 13`, `Nullable=enable`, `TreatWarningsAsErrors=true`, `GenerateDocumentationFile=true`)  
 > **架构基线**：100% 业务语义失明（Semantic Blindness）、不可变冻结盲盒契约、单插件故障沙箱隔离、软硬双轨四分类中断状态机、无死锁锁外广播与单飞认知租约自动恢复闭环  

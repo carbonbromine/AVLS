@@ -5,6 +5,8 @@
 > **架构定位**：面向单 AI 深度模拟与 1:1 真实时间流速的 **极简纯枢纽微内核（Pure Hub Microkernel） + 唯一命名空间高自由插件架构**  
 > **开源协议**：[MIT License](./LICENSE)
 
+> **M1 V2 正在重构**：请先看 [当前状态](./docs/dev/m1_v2_status.md) 与 [架构契约](./docs/dev/m1_v2_contract.md)。下文旧内核架构、目录和里程碑保留为历史参考。
+
 ---
 
 ## 1. 项目愿景与核心架构定位
@@ -152,6 +154,8 @@ dotnet publish -c Release -r linux-x64 --self-contained -o ./publish/linux-x64
 ## 6. 核心文档导航索引与里程碑进度表
 
 ### 6.1 核心架构与开发文档导航
+
+**M1 V2 重构入口**：[当前状态与测试证据](./docs/dev/m1_v2_status.md) · [本轮架构契约](./docs/dev/m1_v2_contract.md) · [内核设计](./docs/kernel_runtime_v2_proposal.md) · [Life Core 注意力设计](./docs/life_attention_design_proposal.md)。其余架构描述和里程碑表记录重构前基线；发生冲突以本轮契约为准。
 
 | 文档路径 | 类别与版本 | 核心内容导览 |
 | :--- | :---: | :--- |

@@ -17,7 +17,7 @@
 ## 建议 1：将 `TickWorldAsync` 从 `EventKernelSubsystem` 剥离为独立世界时间推进驱动器
 
 ### 1.1 现状问题
-在当前 [`EventKernelSubsystem.cs`](../../src/Avls.Kernel/Events/EventKernelSubsystem.cs) 中：
+在当前 [`EventKernelSubsystem.cs`](../../src/Avls.Legacy.M1/Events/EventKernelSubsystem.cs) 中：
 - 约 90% 的代码为构造/工厂装配、组件属性暴露、故障队列查询与 `Dispose()` 资源托管；
 - 唯独末尾包含运行期核心驱动方法 `TickWorldAsync(double deltaMinutes, CancellationToken)`（负责拨动 `ManualSimulationClock` -> 发布 `kernel.world.tick` -> 推进 `SpanManager.AdvanceTimeAsync`）。
 - 将“静态装配容器”与“动态世界推进编排引擎”混在同一个类里，违背单一职责原则（SRP）；未来接入持久化定时闹钟表（`Storage`）与停机时间缺口恢复（`GapRecoveryPolicy`）时，还会进一步把 `EventKernelSubsystem` 推向上帝类（God Class）。
@@ -45,7 +45,7 @@
 ## 建议 2：大幅简化 `EventKernelSubsystem` 的构造函数与静态工厂重载
 
 ### 2.1 现状问题
-当前 [`EventKernelSubsystem.cs`](../../src/Avls.Kernel/Events/EventKernelSubsystem.cs) 共存在 **3 个构造函数 + 3 个静态工厂 = 6 个创建入口**：
+当前 [`EventKernelSubsystem.cs`](../../src/Avls.Legacy.M1/Events/EventKernelSubsystem.cs) 共存在 **3 个构造函数 + 3 个静态工厂 = 6 个创建入口**：
 1. 8 参公开全显式构造函数；
 2. 3 必填 + 4 可选参数的半自动装配构造函数；
 3. 9 参 `private` 内部构造函数（多一个 `recordedFaults` 参数）；
