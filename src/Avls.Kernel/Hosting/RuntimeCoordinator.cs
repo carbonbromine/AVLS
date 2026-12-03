@@ -19,6 +19,8 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
     private readonly object _sync = new();
     private readonly Channel<IWork> _queue;
     private readonly Task _writer;
+    private readonly RuntimeBoundaryOptions _boundaries;
+    private readonly RuntimeFactOutbox _outbox;
     private readonly Dictionary<(NamespaceId Owner, string Name), RuntimeCommandRegistration> _registrations = [];
     private readonly HashSet<NamespaceId> _registeredOwners = [];
     private readonly Dictionary<(NamespaceId Owner, Guid Id), (RuntimeCommand Command, RuntimeCommandResult Result)> _processed = [];
@@ -41,8 +43,22 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
     /// <exception cref="ArgumentException">注册键重复。</exception>
     public RuntimeCoordinator(DateTimeOffset initialTime, IEnumerable<RuntimeCommandRegistration> registrations,
         int queueCapacity = 256, int deduplicationCapacity = 4096)
+        : this(initialTime, registrations, new RuntimeBoundaryOptions(), queueCapacity, deduplicationCapacity) { }
+
+    /// <summary>初始化固定命令、逻辑区间、事实监听和预算。</summary>
+    /// <param name="initialTime">显式初始逻辑时刻。</param>
+    /// <param name="registrations">固定可信命令注册。</param>
+    /// <param name="boundaries">宿主冻结的区间、事实与预算配置。</param>
+    /// <param name="queueCapacity">等待工作的最大数量，必须为正。</param>
+    /// <param name="deduplicationCapacity">保留的成功命令回执上限，必须为正。</param>
+    /// <exception cref="ArgumentNullException">注册、配置或集合项为空。</exception>
+    /// <exception cref="ArgumentOutOfRangeException">容量不是正数。</exception>
+    /// <exception cref="ArgumentException">注册键重复。</exception>
+    public RuntimeCoordinator(DateTimeOffset initialTime, IEnumerable<RuntimeCommandRegistration> registrations,
+        RuntimeBoundaryOptions boundaries, int queueCapacity = 256, int deduplicationCapacity = 4096)
     {
         ArgumentNullException.ThrowIfNull(registrations);
+        ArgumentNullException.ThrowIfNull(boundaries);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(queueCapacity);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(deduplicationCapacity);
         foreach (var registration in registrations)
@@ -55,6 +71,10 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
 
         _snapshot = new RuntimeSnapshot(0, initialTime);
         _deduplicationCapacity = deduplicationCapacity;
+        _boundaries = boundaries;
+        foreach (var registration in boundaries.Intervals)
+            _registeredOwners.Add(registration.Owner);
+        _outbox = new RuntimeFactOutbox(_sync, boundaries);
         _queue = Channel.CreateBounded<IWork>(new BoundedChannelOptions(queueCapacity)
         {
             SingleReader = true,
@@ -63,6 +83,9 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
         });
         _writer = Task.Run(ProcessQueueAsync);
     }
+
+    /// <summary>累计失败的事实监听回调次数；计数不修改运行时数据 revision。</summary>
+    public long FactDeliveryFailureCount => _outbox.FailureCount;
 
     /// <summary>由宿主取得一个绑定到既有模块的调用入口；不要将协调器本身交给模块。</summary>
     /// <param name="owner">启动时已登记的模块标识。</param>
@@ -99,7 +122,8 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
     /// <exception cref="ObjectDisposedException">运行时已关闭。</exception>
     /// <exception cref="OperationCanceledException">提交前取消。</exception>
     /// <exception cref="ArgumentOutOfRangeException">目标早于当前逻辑时刻。</exception>
-    /// <exception cref="InvalidOperationException">写回调重入或队列已满。</exception>
+    /// <exception cref="InvalidOperationException">重入、队列饱和、预算耗尽或边界无法提交。</exception>
+    /// <remarks>途中每个一次性定时器边界独立提交；若后续边界失败，早先已提交边界不会回滚。</remarks>
     public ValueTask AdvanceToAsync(DateTimeOffset target, CancellationToken cancellationToken = default)
     {
         lock (_sync)
@@ -109,20 +133,23 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
             if (InWriteCallback.Value)
                 throw new InvalidOperationException("事务回调不得等待写队列。");
 
-            var work = new Work<bool>(ct => AdvanceTime(target, ct), cancellationToken);
+            var depth = RuntimeFactOutbox.ChildDepth;
+            if (depth > _boundaries.MaxCausalDepth)
+                throw new InvalidOperationException("已达到事实因果深度上限。");
+            var work = new Work<bool>(ct => AdvanceTime(target, depth, ct), cancellationToken);
             if (!_queue.Writer.TryWrite(work))
                 throw new InvalidOperationException("运行时写队列已满。");
             return new ValueTask(work.Task);
         }
     }
 
-    /// <summary>幂等关闭接纳并等待已接纳工作退出；不再返回新的查询快照。</summary>
-    /// <returns>写队列排空后完成。</returns>
-    /// <exception cref="InvalidOperationException">写回调不得关闭协调器并等待自身。</exception>
+    /// <summary>幂等关闭接纳并等待已接纳工作及事实投递退出，不再返回新快照。</summary>
+    /// <returns>写队列和事实投递排空后完成。</returns>
+    /// <exception cref="InvalidOperationException">写入或事实回调不得等待关闭自身所在的队列。</exception>
     public ValueTask DisposeAsync()
     {
-        if (InWriteCallback.Value)
-            throw new InvalidOperationException("事务回调不得关闭写队列。");
+        if (InWriteCallback.Value || RuntimeFactOutbox.IsInsideObserver)
+            throw new InvalidOperationException("运行时回调不得等待关闭队列。");
 
         lock (_sync)
         {
@@ -146,14 +173,17 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
             if (InWriteCallback.Value)
                 return ValueTask.FromResult(new RuntimeCommandResult(RuntimeCommandStatus.Rejected, _snapshot.Revision, "reentrant_write"));
 
-            var work = new Work<RuntimeCommandResult>(ct => ExecuteCommand(owner, command, ct), cancellationToken);
+            var depth = RuntimeFactOutbox.ChildDepth;
+            if (depth > _boundaries.MaxCausalDepth)
+                return ValueTask.FromResult(new RuntimeCommandResult(RuntimeCommandStatus.Rejected, _snapshot.Revision, "causality_limit"));
+            var work = new Work<RuntimeCommandResult>(ct => ExecuteCommand(owner, command, depth, ct), cancellationToken);
             return _queue.Writer.TryWrite(work)
                 ? new ValueTask<RuntimeCommandResult>(work.Task)
                 : ValueTask.FromResult(new RuntimeCommandResult(RuntimeCommandStatus.Rejected, _snapshot.Revision, "queue_full"));
         }
     }
 
-    private RuntimeCommandResult ExecuteCommand(NamespaceId owner, RuntimeCommand command, CancellationToken ct)
+    private RuntimeCommandResult ExecuteCommand(NamespaceId owner, RuntimeCommand command, int depth, CancellationToken ct)
     {
         var before = _snapshot;
         var key = (owner, command.Id);
@@ -167,10 +197,15 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
         RuntimeDraft draft;
         try
         {
-            draft = new RuntimeDraft(before, before.Now);
+            draft = CreateDraft(before, before.Now, depth);
             if (!RunHandler(registration, command, draft, ct))
                 return new(RuntimeCommandStatus.Rejected, before.Revision, "handler_rejected");
             Publish(draft, ct);
+        }
+        catch (RuntimeOutboxFullException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return new(RuntimeCommandStatus.Rejected, before.Revision, "outbox_full");
         }
         catch (Exception)
         {
@@ -201,7 +236,7 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
             if (vetoed)
                 return false;
 
-            var scope = new RuntimeTransaction(draft, registration.Owner);
+            var scope = new RuntimeTransaction(draft, registration.Owner, command.Id);
             try
             {
                 var accepted = registration.Handle(scope, command);
@@ -219,33 +254,103 @@ public sealed class RuntimeCoordinator : IAsyncDisposable
         }
     }
 
-    private bool AdvanceTime(DateTimeOffset target, CancellationToken ct)
+    private RuntimeDraft CreateDraft(RuntimeSnapshot before, DateTimeOffset now, int depth) =>
+        new(before, now, depth, _boundaries.OutboxCapacity, HasHandler);
+
+    private bool HasHandler(NamespaceId owner, string name) => _registrations.ContainsKey((owner, name));
+
+    private bool AdvanceTime(DateTimeOffset target, int depth, CancellationToken ct)
     {
-        var before = _snapshot;
         var utc = target.ToUniversalTime();
-        if (utc < before.Now)
+        if (utc < _snapshot.Now)
             throw new ArgumentOutOfRangeException(nameof(target), "逻辑时间不得倒退。");
-        if (utc == before.Now)
+        ct.ThrowIfCancellationRequested();
+
+        var segments = 0;
+        while (_snapshot.Now < utc)
+        {
             ct.ThrowIfCancellationRequested();
-        else
-            Publish(new RuntimeDraft(before, utc), ct);
+            if (segments == _boundaries.MaxBoundariesPerAdvance)
+                throw new InvalidOperationException("单次推进已达到边界预算，早先边界已保留。");
+            segments++;
+
+            // 1. 只从已提交视图确定下一个边界；不允许新区间使用 t1 的决定回填 t0。
+            var before = _snapshot;
+            var next = utc;
+            foreach (var timer in before.Timers.Values)
+                if (timer.DueAt < next)
+                    next = timer.DueAt;
+            var draft = CreateDraft(before, next, depth);
+            RunIntervals(draft, ct);
+
+            // 2. 到期处理器共享该草稿；前一个处理器可能取消同边界后续项。
+            var due = draft.Timers.Where(item => item.Value.DueAt == next)
+                .OrderBy(item => item.Value.Sequence).ToArray();
+            foreach (var (key, timer) in due)
+            {
+                ct.ThrowIfCancellationRequested();
+                // 同一键可能已被取消并为未来重新注册；不能把替换项当作原到期项。
+                if (!draft.Timers.TryGetValue(key, out var current) || current.Sequence != timer.Sequence)
+                    continue;
+                draft.Timers = draft.Timers.Remove(key);
+                if (!RunHandler(_registrations[(key.Owner, timer.Command.Name)], timer.Command, draft, ct))
+                    throw new InvalidOperationException("定时处理被拒绝，当前边界未提交。");
+            }
+
+            // 3. 时间、状态、计时器和事实一次生效；失败不会移动这个边界。
+            Publish(draft, ct);
+        }
         return true;
+    }
+
+    private void RunIntervals(RuntimeDraft draft, CancellationToken ct)
+    {
+        var interval = new RuntimeInterval(draft.Before.Now, draft.Now);
+        var previous = InWriteCallback.Value;
+        InWriteCallback.Value = true;
+        try
+        {
+            foreach (var registration in _boundaries.Intervals)
+            {
+                ct.ThrowIfCancellationRequested();
+                var scope = new RuntimeTransaction(draft, registration.Owner);
+                try
+                {
+                    if (!registration.Handle(scope, interval))
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        throw new InvalidOperationException("区间推进被拒绝，当前边界未提交。");
+                    }
+                }
+                finally
+                {
+                    scope.End();
+                }
+            }
+        }
+        finally
+        {
+            InWriteCallback.Value = previous;
+        }
     }
 
     private void Publish(RuntimeDraft draft, CancellationToken ct)
     {
-        var next = new RuntimeSnapshot(draft.Revision, draft.Now, draft.States);
-        lock (_sync)
-        {
-            ct.ThrowIfCancellationRequested();
-            _snapshot = next;
-        }
+        var next = new RuntimeSnapshot(draft.Revision, draft.Now, draft.States, draft.Timers, draft.TimerSequence);
+        _outbox.Commit(draft.Facts, draft.Depth, ct, () => _snapshot = next);
     }
 
     private async Task ProcessQueueAsync()
     {
-        await foreach (var work in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
-            work.Run();
+        try
+        {
+            await foreach (var work in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
+                work.Run();
+        }
+        finally
+        {
+            await _outbox.CompleteAsync().ConfigureAwait(false);
+        }
     }
 
     private void ThrowIfClosed() => ObjectDisposedException.ThrowIf(_closed, this);

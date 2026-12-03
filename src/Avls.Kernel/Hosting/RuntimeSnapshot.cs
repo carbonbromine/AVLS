@@ -28,9 +28,12 @@ public sealed record RuntimeSnapshot
     /// <param name="revision">已提交的逻辑版本号，必须为非负整数。</param>
     /// <param name="now">该版本的逻辑时间点；构造期会规范化为 UTC 偏移。</param>
     /// <exception cref="ArgumentOutOfRangeException">当 <paramref name="revision"/> 小于零时抛出。</exception>
-    /// <param name="states">不可变作用域状态；缺省为没有注册数据的空状态。</param>
+    /// <param name="states">不可变作用域状态；缺省没有模块状态。</param>
+    /// <param name="timers">不可变一次性定时器；缺省为空。</param>
+    /// <param name="timerSequence">最近一次合法注册序号，用于后续确定性排序。</param>
     internal RuntimeSnapshot(long revision, DateTimeOffset now,
-        ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry>? states = null)
+        ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry>? states = null,
+        ImmutableDictionary<RuntimeStateKey, RuntimeTimer>? timers = null, long timerSequence = 0)
     {
         if (revision < 0)
         {
@@ -40,6 +43,8 @@ public sealed record RuntimeSnapshot
         Revision = revision;
         Now = now.ToUniversalTime();
         States = states ?? ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry>.Empty;
+        Timers = timers ?? ImmutableDictionary<RuntimeStateKey, RuntimeTimer>.Empty;
+        TimerSequence = timerSequence;
     }
 
     /// <summary>
@@ -60,6 +65,8 @@ public sealed record RuntimeSnapshot
     public DateTimeOffset Now { get; }
 
     internal ImmutableDictionary<RuntimeStateKey, RuntimeStateEntry> States { get; }
+    internal ImmutableDictionary<RuntimeStateKey, RuntimeTimer> Timers { get; }
+    internal long TimerSequence { get; }
 
     /// <summary>通过显式命名空间读取已提交的状态项，不包含任何暂存更新。</summary>
     /// <param name="owner">状态项所归属的命名空间。</param>

@@ -141,10 +141,10 @@ public sealed class DependencyBoundaryTests
     }
 
     /// <summary>
-    /// Kernel 对外公开类型必须精确等于 K1a 裁决后的集合，不暴露 Legacy 与领域接口。
+    /// Kernel 对外公开类型必须精确等于 K1 裁决后的集合，不暴露 Legacy 与领域接口。
     /// </summary>
     [Fact]
-    public void KernelAssembly_ExposesOnlyApprovedK1aPublicTypes()
+    public void KernelAssembly_ExposesOnlyApprovedRuntimePublicTypes()
     {
         var exportedTypeNames = typeof(RuntimeCoordinator).Assembly.GetExportedTypes()
             .Select(type => type.FullName)
@@ -155,12 +155,16 @@ public sealed class DependencyBoundaryTests
         Assert.Equal(
             [
                 "Avls.Kernel.Common.NamespaceId",
+                "Avls.Kernel.Hosting.RuntimeBoundaryOptions",
                 "Avls.Kernel.Hosting.RuntimeClient",
                 "Avls.Kernel.Hosting.RuntimeCommand",
                 "Avls.Kernel.Hosting.RuntimeCommandRegistration",
                 "Avls.Kernel.Hosting.RuntimeCommandResult",
                 "Avls.Kernel.Hosting.RuntimeCommandStatus",
                 "Avls.Kernel.Hosting.RuntimeCoordinator",
+                "Avls.Kernel.Hosting.RuntimeFact",
+                "Avls.Kernel.Hosting.RuntimeInterval",
+                "Avls.Kernel.Hosting.RuntimeIntervalRegistration",
                 "Avls.Kernel.Hosting.RuntimeSnapshot",
                 "Avls.Kernel.Hosting.RuntimeStateEntry",
                 "Avls.Kernel.Hosting.RuntimeTransaction",
@@ -169,7 +173,7 @@ public sealed class DependencyBoundaryTests
     }
 
     /// <summary>
-    /// K0 的调用签名仍符合 D1；K1a 允许额外的宿主注册和绑定入口。
+    /// K0 的调用签名仍符合 D1；K1 允许额外的宿主注册、绑定入口和投递故障计数。
     /// </summary>
     [Fact]
     public void RuntimeCoordinator_PublicSurface_MatchesFrozenD1Contract()
@@ -189,7 +193,7 @@ public sealed class DependencyBoundaryTests
             .ToArray();
 
         Assert.Equal(
-            ["AdvanceToAsync", "Bind", "DisposeAsync", "GetSnapshot"],
+            ["AdvanceToAsync", "Bind", "DisposeAsync", "GetSnapshot", "get_FactDeliveryFailureCount"],
             methods.Select(method => method.Name));
 
         var getSnapshot = Assert.Single(methods, method => method.Name == "GetSnapshot");
