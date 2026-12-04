@@ -40,6 +40,8 @@ jobs:
         run: dotnet build Avls.sln -c Release --no-restore -warnaserror
       - name: Tests
         run: dotnet test Avls.sln -c Release --no-build --no-restore --logger "console;verbosity=normal" --logger "trx" --results-directory "${{ runner.temp }}/avls-test-results"
+      - name: Run independent device reference application
+        run: dotnet run --project samples/Avls.Kernel.DeviceDemo/Avls.Kernel.DeviceDemo.csproj -c Release --no-build --no-restore
       - name: Compile and dependency inventory
         run: dotnet msbuild src/Avls.Kernel/Avls.Kernel.csproj -nologo -p:Configuration=Release -getItem:Compile -getItem:ProjectReference -getItem:PackageReference
       - name: Verify diff and primitive source stability
