@@ -12,7 +12,7 @@ public sealed class StateTransactionSpikeTests
     [Fact]
     public void JointCommitAndScopedIdentity()
     {
-        var catalog = new StateCatalog();
+        var catalog = new RuntimeConfiguration();
         var a = catalog.RegisterOwner(new NamespaceId("module"));
         var b = catalog.RegisterOwner(new NamespaceId("module"));
         var x = catalog.Register(a, new SymbolName("value"), 1);
@@ -42,7 +42,7 @@ public sealed class StateTransactionSpikeTests
     [Fact]
     public void CaughtPermissionViolationPoisonsDraft()
     {
-        var catalog = new StateCatalog();
+        var catalog = new RuntimeConfiguration();
         var a = catalog.RegisterOwner(new NamespaceId("module"));
         var b = catalog.RegisterOwner(new NamespaceId("module"));
         var x = catalog.Register(a, new SymbolName("value"), 1);
@@ -64,7 +64,7 @@ public sealed class StateTransactionSpikeTests
     [Fact]
     public void CandidateRollbackAndConstraint()
     {
-        var catalog = new StateCatalog();
+        var catalog = new RuntimeConfiguration();
         var a = catalog.RegisterOwner(new NamespaceId("a"));
         var b = catalog.RegisterOwner(new NamespaceId("b"));
         var x = catalog.Register(a, new SymbolName("value"), 1);
@@ -103,7 +103,7 @@ public sealed class StateTransactionSpikeTests
     [Fact]
     public void MutableAggregateIsIsolated()
     {
-        var catalog = new StateCatalog();
+        var catalog = new RuntimeConfiguration();
         var owner = catalog.RegisterOwner(new NamespaceId("a"));
         var initial = new List<List<int>> { new() { 1 } };
         var key = catalog.Register(owner, new SymbolName("nested"), initial);
