@@ -73,4 +73,24 @@ public sealed class DeviceScenarioTests
         Assert.Equal(0, result.PendingFinal);
         Assert.True(result.Batches > 1);
     }
+
+    /// <summary>F14: independent wear module changes the autonomous trajectory without Kernel modifications.</summary>
+    [Fact]
+    public void WearModuleChangesTrajectoryThroughPublicExtensions()
+    {
+        var baseline = DeviceScenario.Run();
+        var extension = DeviceScenario.Run(extend: WearExtension.Register);
+        Assert.Equal(0, baseline.MaintenanceCount);
+        Assert.Equal(2, extension.MaintenanceCount);
+        Assert.Equal(38, extension.Temperature);
+        Assert.Equal(42, extension.Output);
+        Assert.Equal(DeviceMode.Processing, extension.Mode);
+        Assert.Equal(80, extension.Allocation);
+        Assert.Equal(100, extension.Capacity);
+        Assert.Equal(new Decision[] {
+            new(6, DeviceMode.Idle), new(8, DeviceMode.Processing), new(12, DeviceMode.Cooling),
+            new(17, DeviceMode.Idle), new(18, DeviceMode.Processing),
+            new(20, DeviceMode.Idle), new(22, DeviceMode.Processing)
+        }, extension.Decisions);
+    }
 }
