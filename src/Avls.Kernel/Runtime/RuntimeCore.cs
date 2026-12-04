@@ -197,8 +197,9 @@ public sealed record AdmissionResult(AdmissionOutcome Outcome, WorkId? Work = nu
 /// <param name="Revision">Observed root revision after the attempt.</param>
 /// <param name="Cause">Direct causal work.</param>
 /// <param name="Operation">Registered operation name.</param>
+/// <param name="PendingCount">Committed pending work count after this attempt.</param>
 public sealed record ProcessedWork(WorkId Id, TransactionResult Result, bool Settled, LogicalInstant At,
-    Revision Revision, WorkId? Cause, SymbolName Operation);
+    Revision Revision, WorkId? Cause, SymbolName Operation, int PendingCount);
 
 /// <summary>Outcome of one bounded explicit advance batch.</summary>
 public enum AdvanceOutcome
@@ -223,7 +224,8 @@ public enum AdvanceOutcome
 /// <param name="Interval">Proposed interval and reasons.</param>
 /// <param name="Result">Transaction result.</param>
 /// <param name="Revision">Observed root revision after the attempt.</param>
-public sealed record BoundaryReceipt(BoundaryInterval Interval, TransactionResult Result, Revision Revision);
+/// <param name="PendingCount">Committed pending work count after the attempt.</param>
+public sealed record BoundaryReceipt(BoundaryInterval Interval, TransactionResult Result, Revision Revision, int PendingCount);
 
 /// <summary>Bounded trace and actual logical progress of an advance call.</summary>
 /// <param name="Outcome">Advance outcome.</param>
@@ -534,7 +536,7 @@ public sealed class RuntimeCore
         catch (Exception ex) { result = new(TransactionOutcome.Faulted, ex); }
         if (!settled) Volatile.Write(ref _block, new RuntimeBlock(work.Id, null, result.Outcome, result.Error));
         return new ProcessedWork(work.Id, result, settled, _root.State.Now, _root.State.Revision,
-            work.Cause, work.Operation.Name);
+            work.Cause, work.Operation.Name, _root.Pending.Count);
     }
 
     private void Settle(WorkRecord work, TransactionOutcome outcome, string reason, bool consumeAtCurrentStep)
@@ -674,7 +676,7 @@ public sealed class RuntimeCore
                 finally { _callbackScope.Value = null; _planning = false; _planningFault = null; }
 
                 var result = ExecuteBoundary(interval);
-                boundaries.Add(new BoundaryReceipt(interval, result, _root.State.Revision));
+                boundaries.Add(new BoundaryReceipt(interval, result, _root.State.Revision, _root.Pending.Count));
                 if (result.Outcome != TransactionOutcome.Committed)
                 {
                     Volatile.Write(ref _block, new RuntimeBlock(null, interval, result.Outcome, result.Error));

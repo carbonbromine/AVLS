@@ -24,12 +24,15 @@ public enum TransactionOutcome
 public sealed record TransactionResult
 {
     internal TransactionResult(TransactionOutcome Outcome, Exception? Error = null,
-        ImmutableArray<FactRecord> Facts = default, ImmutableArray<StateKey> Written = default)
+        ImmutableArray<FactRecord> Facts = default, ImmutableArray<StateKey> Written = default,
+        ImmutableArray<WorkId> Scheduled = default, ImmutableArray<WorkId> Cancelled = default)
     {
         this.Outcome = Outcome;
         this.Error = Error;
         this.Facts = Facts.IsDefault ? [] : Facts;
         this.Written = Written.IsDefault ? [] : Written;
+        this.Scheduled = Scheduled.IsDefault ? [] : Scheduled;
+        this.Cancelled = Cancelled.IsDefault ? [] : Cancelled;
     }
 
     /// <summary>Execution outcome.</summary>
@@ -40,6 +43,10 @@ public sealed record TransactionResult
     public ImmutableArray<FactRecord> Facts { get; }
     /// <summary>Explicitly written state addresses in stable first-write order.</summary>
     public ImmutableArray<StateKey> Written { get; }
+    /// <summary>Work identities allocated in this committed transaction.</summary>
+    public ImmutableArray<WorkId> Scheduled { get; }
+    /// <summary>Pending work explicitly cancelled by its issuer in this committed transaction.</summary>
+    public ImmutableArray<WorkId> Cancelled { get; }
 }
 
 internal sealed class StateDraft
@@ -53,6 +60,8 @@ internal sealed class StateDraft
         Now = root.State.Now;
         Facts = [];
         Written = [];
+        Scheduled = [];
+        Cancelled = [];
     }
 
     internal StateDraft(StateDraft parent)
@@ -64,6 +73,8 @@ internal sealed class StateDraft
         Now = parent.Now;
         Facts = parent.Facts;
         Written = parent.Written;
+        Scheduled = parent.Scheduled;
+        Cancelled = parent.Cancelled;
     }
 
     internal ImmutableDictionary<StateKey, StateCell> Cells { get; set; }
@@ -73,6 +84,8 @@ internal sealed class StateDraft
     internal LogicalInstant Now { get; set; }
     internal ImmutableArray<FactRecord> Facts { get; set; }
     internal ImmutableArray<StateKey> Written { get; set; }
+    internal ImmutableArray<WorkId> Scheduled { get; set; }
+    internal ImmutableArray<WorkId> Cancelled { get; set; }
     internal bool Rejected { get; set; }
 
     internal void Merge(StateDraft child)
@@ -84,6 +97,8 @@ internal sealed class StateDraft
         Now = child.Now;
         Facts = child.Facts;
         Written = child.Written;
+        Scheduled = child.Scheduled;
+        Cancelled = child.Cancelled;
     }
 }
 
@@ -190,7 +205,8 @@ internal sealed class TransactionSession
                 };
                 next = new CommitRoot(state, _root.Pending, _root.Sequence, _root.Microstep, _root.Facts, _before.LastSettlement);
             }
-            return new(TransactionOutcome.Committed, Facts: _root.Facts, Written: _root.Written);
+            return new(TransactionOutcome.Committed, Facts: _root.Facts, Written: _root.Written,
+                Scheduled: _root.Scheduled, Cancelled: _root.Cancelled);
         }
         catch (Exception ex)
         {
@@ -316,6 +332,7 @@ internal sealed class TransactionSession
             var work = new WorkRecord(id, operation, operation.Freeze(value), time, microstep, _cause, frame.Participant);
             frame.Draft.Pending = frame.Draft.Pending.Add(id, work);
             frame.Draft.Sequence = sequence;
+            frame.Draft.Scheduled = frame.Draft.Scheduled.Add(id);
             return id;
         }
         catch (Exception ex) { Poison(ex); throw; }
@@ -332,6 +349,7 @@ internal sealed class TransactionSession
             if (!ReferenceEquals(work.Issuer, frame.Participant))
                 throw new InvalidOperationException("Only the issuing participant may cancel this work.");
             frame.Draft.Pending = frame.Draft.Pending.Remove(id);
+            frame.Draft.Cancelled = frame.Draft.Cancelled.Add(id);
             return true;
         }
         catch (Exception ex) { Poison(ex); throw; }
