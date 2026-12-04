@@ -4,7 +4,8 @@
 - Initial HEAD / branch / dirty state: `4d5338943afdf84cb31803637bc5caf0347a69ed` on `main` (tracking `origin/main`), working tree clean (no tracked modifications, no staged changes, no untracked non-ignored files).
 - Final HEAD / branch: `kernel-redesign/layer0` (`main` untouched at `4d5338943afdf84cb31803637bc5caf0347a69ed`).
   - Commit 1 (Phase 0 legacy cleanup): `2de63ab2cbb937b33d20f58470be431068d8b142` (`chore(cleanup): remove legacy M1/M1 V2 sources, tests, and docs`)
-  - Commit 2 (Phase 1–4 Layer 0 implementation, tests & docs): tip of `kernel-redesign/layer0` (created immediately after writing this report; exact SHA reported in handoff summary and visible via `git log -n 2 --oneline`).
+  - Commit 2 (Phase 1–4 Layer 0 implementation, tests & docs): `c5a4569e29f1c937aa37efbefc5d7ae89d9611a4` (`feat(kernel): implement Layer 0 primitives, tests, and documentation`)
+  - Commit 3 (README trailing-whitespace cleanup & SHA record): tip of `kernel-redesign/layer0` (no history rewrite).
 - SDK / OS / solution:
   - `.NET SDK`: `9.0.311` (MSBuild `17.14.41+6f6d310b`, also `8.0.413` installed; no `global.json`)
   - OS: `Windows 10.0.22631` (`win-x64`)
@@ -84,7 +85,7 @@ All 123 removed tracked files belong to legacy M1 / M1 V2 and remain completely 
 | `dotnet msbuild src\Avls.Kernel\Avls.Kernel.csproj -nologo -p:Configuration=Release -getItem:Compile -getItem:ProjectReference -getItem:PackageReference` | `0` | `Compile`: exact 5 files under `Primitives\`; `ProjectReference`: 0; `PackageReference`: 0. |
 | `dotnet msbuild tests\Avls.Kernel.Tests\Avls.Kernel.Tests.csproj -nologo -p:Configuration=Release -getItem:Compile -getItem:ProjectReference -getItem:PackageReference` | `0` | `Compile`: exact 5 files under `Primitives\`; `ProjectReference`: `..\..\src\Avls.Kernel\Avls.Kernel.csproj`; `PackageReference`: 4 xUnit/test packages. |
 | XML doc inspection of `src\Avls.Kernel\bin\Release\net9.0\Avls.Kernel.xml` (UTF-8) | `0` | Valid XML with 45 documented type/member entries matching the exact minimal Layer 0 contract. |
-| `git diff --check` | `0` | Verified after finalizing docs (final check re-run prior to commit; reported in handoff). |
+| `git diff --check 4d53389..HEAD` | `0` | Initial check flagged 3 Markdown trailing-space line breaks in `README.md` lines 3–5 (exit `2`); fixed without rewriting history so full-range diff check passes cleanly with exit `0`. |
 
 ## Acceptance matrix
 

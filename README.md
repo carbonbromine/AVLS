@@ -1,9 +1,9 @@
 # AVLS — AI Virtual Life System（新内核重构 · Layer 0 阶段）
 
-> **当前状态**：`Kernel Redesign · Layer 0 (Primitives)` 已完成首次实现与独立验收测试。  
-> **重要说明**：**当前仓库尚无可启动的 Runtime、L1–L3 内核服务、Life Core、插件宿主或任何人生模拟业务功能。**  
-> **技术栈基线**：`.NET 9.0 (net9.0)` · `C# latest` · `Nullable=enable` · `TreatWarningsAsErrors=true` · `GenerateDocumentationFile=true`  
-> **开源协议**：[MIT License](./LICENSE)
+- **当前状态**：`Kernel Redesign · Layer 0 (Primitives)` 已完成首次实现与独立验收测试。
+- **重要说明**：**当前仓库尚无可启动的 Runtime、L1–L3 内核服务、Life Core、插件宿主或任何人生模拟业务功能。**
+- **技术栈基线**：`.NET 9.0 (net9.0)` · `C# latest` · `Nullable=enable` · `TreatWarningsAsErrors=true` · `GenerateDocumentationFile=true`
+- **开源协议**：[MIT License](./LICENSE)
 
 ---
 
