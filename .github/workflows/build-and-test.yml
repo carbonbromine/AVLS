@@ -1,0 +1,62 @@
+name: AVLS Kernel CI
+
+on:
+  push:
+    branches:
+      - 'kernel-redesign/**'
+  pull_request:
+    branches:
+      - 'kernel-redesign/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Baseline and environment
+        run: |
+          git status --short --branch
+          git rev-parse HEAD
+          git branch --show-current
+          git ls-files
+          git diff --stat
+          git diff --cached --stat
+          dotnet --info
+          dotnet sln Avls.sln list
+      - name: Restore
+        run: dotnet restore Avls.sln
+      - name: Release build (zero warnings)
+        run: dotnet build Avls.sln -c Release --no-restore -warnaserror
+      - name: Tests
+        run: dotnet test Avls.sln -c Release --no-build --no-restore --logger "console;verbosity=normal" --logger "trx" --results-directory "${{ runner.temp }}/avls-test-results"
+      - name: Run independent device reference application
+        run: dotnet run --project samples/Avls.Kernel.DeviceDemo/Avls.Kernel.DeviceDemo.csproj -c Release --no-build --no-restore
+      - name: Compile and dependency inventory
+        run: dotnet msbuild src/Avls.Kernel/Avls.Kernel.csproj -nologo -p:Configuration=Release -getItem:Compile -getItem:ProjectReference -getItem:PackageReference
+      - name: Verify diff and Layer 0 primitive source stability
+        run: |
+          base=ec68cdc71b9e8bde583e106a5e995133041b5613
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check
+          git diff --stat "$base"..HEAD
+          git diff --check "$base"..HEAD
+          git diff --exit-code "$base"..HEAD -- 'src/Avls.Kernel/Primitives/*.cs'
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: avls-test-results
+          path: ${{ runner.temp }}/avls-test-results
+          if-no-files-found: warn
+          retention-days: 14
