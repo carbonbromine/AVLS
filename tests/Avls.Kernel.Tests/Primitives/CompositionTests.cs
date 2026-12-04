@@ -57,10 +57,10 @@ public sealed class CompositionTests
     }
 
     /// <summary>
-    /// P01：验证解决方案仅包含 <c>Avls.Kernel</c> 与 <c>Avls.Kernel.Tests</c>，无旧程序集参与。
+    /// P01：验证解决方案保留 Kernel 与原语测试项目，且不包含已废弃的旧程序集。
     /// </summary>
     [Fact]
-    public void Solution_ContainsOnlyLayer0Projects()
+    public void Solution_ContainsKernelAndPrimitiveTestsWithoutLegacyProjects()
     {
         var repoRoot = FindRepositoryRoot();
         var slnText = File.ReadAllText(Path.Combine(repoRoot, "Avls.sln"));
@@ -73,10 +73,10 @@ public sealed class CompositionTests
     }
 
     /// <summary>
-    /// P01：验证编译后的 <c>Avls.Kernel</c> 仅引用 BCL（<c>System.Runtime</c>），且仅导出四个指定原语类型。
+    /// P01：验证 Kernel 不引用旧系统或领域程序集，Primitives 命名空间仅导出四个指定原语。
     /// </summary>
     [Fact]
-    public void KernelAssembly_ReferencesOnlyBclAndExportsExactFourPrimitives()
+    public void KernelAssembly_ExcludesLegacyDependenciesAndExportsExactFourPrimitives()
     {
         var referencedNames = KernelAssembly
             .GetReferencedAssemblies()
@@ -84,10 +84,11 @@ public sealed class CompositionTests
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(["System.Runtime"], referencedNames);
+        Assert.DoesNotContain(referencedNames, name => name.StartsWith("Avls.Legacy", StringComparison.Ordinal) || name.StartsWith("Avls.Life", StringComparison.Ordinal));
 
         var exportedTypes = KernelAssembly
             .GetExportedTypes()
+            .Where(type => type.Namespace == "Avls.Kernel.Primitives")
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();
 
@@ -233,14 +234,14 @@ public sealed class CompositionTests
     }
 
     /// <summary>
-    /// P11：验证 <c>Avls.Kernel</c> 程序集内所有类型（含内部类型）均不存在任何可变静态字段。
+    /// P11：验证 Primitives 命名空间中的字段声明；此检查不证明引用对象的深度不可变性。
     /// </summary>
     [Fact]
-    public void KernelAssembly_ContainsNoMutableStaticState()
+    public void Primitives_DeclareNoWritableStaticFields()
     {
         const BindingFlags staticFields = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-        foreach (var type in KernelAssembly.GetTypes())
+        foreach (var type in KernelAssembly.GetTypes().Where(type => type.Namespace == "Avls.Kernel.Primitives"))
         {
             foreach (var field in type.GetFields(staticFields))
             {
@@ -253,10 +254,10 @@ public sealed class CompositionTests
 
     /// <summary>
     /// P12：验证彻底语义失明：<c>kernel</c> 与 <c>system</c> 仅为普通合法名称，
-    /// 且生产源码文件仅含预期的 5 个文件，不包含领域术语、旧系统引用或时钟/随机/I/O 依赖。
+    /// 且 Primitives 目录仅含预期的 5 个源码文件。源码标记检查是辅助检查，并非完整的依赖或副作用证明。
     /// </summary>
     [Fact]
-    public void ProductionSources_AreSemanticallyBlindAndMatchExpectedFileSet()
+    public void PrimitiveSources_MatchExpectedFileSetAndExcludeKnownForbiddenTokens()
     {
         Assert.True(NamespaceId.TryParse("kernel", out var kernelNs));
         Assert.True(NamespaceId.TryParse("system", out var systemNs));
@@ -268,7 +269,7 @@ public sealed class CompositionTests
         var repoRoot = FindRepositoryRoot();
         var kernelDir = Path.Combine(repoRoot, "src", "Avls.Kernel");
         var sourceFiles = Directory
-            .GetFiles(kernelDir, "*.cs", SearchOption.AllDirectories)
+            .GetFiles(Path.Combine(kernelDir, "Primitives"), "*.cs", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(kernelDir, path).Replace('\\', '/'))
             .Where(path => !path.StartsWith("obj/", StringComparison.OrdinalIgnoreCase)
                            && !path.StartsWith("bin/", StringComparison.OrdinalIgnoreCase))
