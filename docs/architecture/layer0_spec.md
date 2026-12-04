@@ -4,9 +4,9 @@
 - **程序集 / 命名空间**：`Avls.Kernel` / `Avls.Kernel.Primitives`
 - **目标框架**：`net9.0`（仅依赖 .NET BCL `System.Runtime`，无项目引用与第三方 NuGet 依赖）
 - **参考依据**：
-  - 执行契约：`AVLS_Layer0_Development_Guide.md`（v0.1，外部任务书路径 `c:\Users\cyr05\Downloads\AVLS_Layer0_Development_Guide.md`）
-  - 架构基线：`AVLS_Kernel_Architecture_Baseline.md`（任务书引用；*注：该文件当前未存在于本仓库工作区中*）
-  - 历史参考：`AVLS_Kernel_Redesign_Handoff.md`（外部交接文档，非冻结 API 规格）
+  - 执行契约：[Layer 0 开发指导](../dev/layer0_development_guide.md)（v0.1，原任务书已归档）
+  - 架构基线：[原总体架构](kernel_architecture_baseline.md) 与 [L1 R2 增补](kernel_architecture_addendum_l1_r2.md)（原文件已恢复）
+  - 历史参考：[原始交接](../history/AVLS_Kernel_Redesign_Handoff.md)（非冻结 API 规格）
 
 > 本文仅描述当前 Layer 0 已实际落地的公开契约、边界行为与明确非目标；不代表 L1–L3 或整个 Kernel 的最终 API 规格。
 
