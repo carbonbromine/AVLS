@@ -50,7 +50,7 @@ jobs:
           git merge-base --is-ancestor "$base" HEAD
           git diff --check
           git diff --stat "$base"..HEAD
-          git diff --check "$base"..HEAD
+          git diff --check "$base"..HEAD -- . ':(exclude)docs/history/**'
           git diff --exit-code "$base"..HEAD -- 'src/Avls.Kernel/Primitives/*.cs'
       - name: Upload test evidence
         if: always()

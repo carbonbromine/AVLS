@@ -1,7 +1,7 @@
-# AVLS — AI Virtual Life System（新内核重构 · Layer 0 阶段）
+# AVLS — AI Virtual Life System（新内核重构 · Layer 0 + Layer 1 R2）
 
-- **当前状态**：`Kernel Redesign · Layer 0 (Primitives)` 已完成首次实现与独立验收测试。
-- **重要说明**：**当前仓库尚无可启动的 Runtime、L1–L3 内核服务、Life Core、插件宿主或任何人生模拟业务功能。**
+- **当前状态**：`Kernel Redesign · Layer 0 (Primitives)` 已冻结验收；**`Layer 1 (Runtime Foundation, D2-L1-R2)` 已完成第二轮独立重开发与全量自测验证**（待主架构独立复审）。
+- **重要说明**：**当前仓库不包含 L2（Operations / Resources / Execution / Notifications）、完整 L3 Hosting、Life Core 人生模拟插件或旧 M1/M1 V2 兼容层。** `Avls.Kernel` 保持彻底语义失明。
 - **技术栈基线**：`.NET 9.0 (net9.0)` · `C# latest` · `Nullable=enable` · `TreatWarningsAsErrors=true` · `GenerateDocumentationFile=true`
 - **开源协议**：[MIT License](./LICENSE)
 
@@ -9,33 +9,26 @@
 
 ## 1. 当前架构分层与进度
 
-新内核按单向依赖分层建设，彻底保持语义失明（删除全部领域与业务模块后仅剩通用交互式运行时机制）：
-
 ```text
-Application / Life Core / Content   [未开发] 不属于 Kernel
+Application / Life Core / Content   [未开发] 内核外（领域规则与协调）
                   ↓
-L3 Runtime Hosting                  [未开发] 装配与生命周期
+L3 Runtime Hosting                  [未开发] 完整装配与宿主生命周期
                   ↓
 L2 Runtime Services                 [未开发] 任务、资源、外部执行、通知
                   ↓
-L1 Runtime Foundation               [未开发] 状态、事务、通信、调度
+L1 Runtime Foundation               [已实现 · R2] 状态、事务、通信、调度、运行协调
+  ├── Avls.Kernel.Runtime           单逻辑写者、有界 FIFO 接纳与让渡、推进循环、恢复与最小静态装配
+  ├── Avls.Kernel.Messaging         五类消息语义、强类型参与返回、R06 选择性状态变化路由
+  ├── Avls.Kernel.Scheduling        半开区间、Int128 固定采样网格、预测源、R05 选择性边界触发
+  ├── Avls.Kernel.Transactions      私有草稿、有界嵌套候选、局部/最终约束分离、防 ABA WorkId、有序工作索引、CommitRoot
+  └── Avls.Kernel.State             运行实例作用域句柄、Direct/Codec 双路径深度隔离、持久化存储与快照
                   ↓
-L0 Primitives                       [已实现] 纯基础不可变值对象（本阶段）
+L0 Primitives                       [已冻结] LogicalInstant / NamespaceId / Revision / SymbolName
                   ↓
 .NET Base Class Library (BCL)
 ```
 
-本阶段（**D2-L0**）仅在 `Avls.Kernel.Primitives` 命名空间中提供四个独立、不可变、零第三方依赖的公开值对象，以及一个内部校验辅助类：
-
-| 类型 | 可见性 | 简要职责 |
-|---|---|---|
-| `NamespaceId` | `public readonly record struct` | 分段 ASCII 命名空间值对象（仅组织名称，不表达身份、权限或归属权） |
-| `SymbolName` | `public readonly record struct` | 机器可读分段 ASCII 符号名值对象（与 `NamespaceId` 类型独立，无隐式转换） |
-| `LogicalInstant` | `public readonly record struct` | 逻辑时间轴有符号 100ns 刻度坐标，内部显式 `checked` 算术，不含时钟服务 |
-| `Revision` | `public readonly record struct` | 非负整数提交版本号（`0..long.MaxValue`），不含递增算术或全局计数器 |
-| `SymbolRules` | `internal static class` | `NamespaceId` 与 `SymbolName` 共享的纯 ASCII 字符扫描校验 |
-
-完整公开契约、默认值语义、异常边界与明确非目标请见 [Layer 0 规格说明](./docs/architecture/layer0_spec.md)。
+模块依赖严格无环：`State -> Primitives`；`Transactions -> State, Primitives`（零引用 `Messaging`/`Scheduling`/`Runtime`）；`Messaging` 与 `Scheduling` 彼此独立且仅依赖 `Transactions, State, Primitives`；`Runtime -> 四模块 + Primitives`。
 
 ---
 
@@ -43,72 +36,87 @@ L0 Primitives                       [已实现] 纯基础不可变值对象（�
 
 ```text
 AIVirtualLifeSystem/
-├── Avls.sln                                    # 仅包含 Avls.Kernel 与 Avls.Kernel.Tests
+├── .github/workflows/build-and-test.yml        # CI 构建、测试、参考应用与 L0 原语冻结检查
+├── Avls.sln                                    # 包含 Avls.Kernel、Avls.Kernel.Tests 与 Avls.Kernel.DeviceDemo
 ├── Directory.Build.props                       # 全局构建约束（net9.0、Nullable、WarningsAsErrors、XML 文档）
 ├── LICENSE                                     # MIT 开源许可证
 ├── README.md                                   # 活跃入口说明（本文档）
 ├── docs/
 │   ├── architecture/
-│   │   └── layer0_spec.md                      # Layer 0 实际公开契约与非目标
-│   └── dev/
-│       └── layer0_execution_report.md          # Phase 0 清理与 D2-L0 验收执行报告
+│   │   ├── kernel_architecture_baseline.md     # 原始总体架构基线（v0.1 原文）
+│   │   ├── kernel_architecture_addendum_l1_r2.md # L1 五职责域增补说明
+│   │   ├── layer0_spec.md                      # Layer 0 规格说明
+│   │   ├── layer1_spec.md                      # Layer 1 实际公开契约与时序规格
+│   │   └── layer1_decisions.md                 # Layer 1 ADR 决策与指导细节修正（FIX-01..10）
+│   ├── dev/
+│   │   ├── coding_and_comment_standards.md     # 现行中文代码注释与活体手册规范（v0.2）
+│   │   ├── layer0_development_guide.md         # Layer 0 开发指导原文
+│   │   ├── layer0_execution_report.md          # Layer 0 验收执行报告
+│   │   ├── layer1_development_guide.md         # Layer 1 R2 开发指导与验收任务书（v0.2）
+│   │   ├── layer1_execution_report.md          # Layer 1 R2 执行报告（F01–F16 / G01–G12 / 负载证据）
+│   │   ├── state_dev_doc.md                    # State 模块八要素开发手册
+│   │   ├── transactions_dev_doc.md             # Transactions 模块八要素开发手册
+│   │   ├── messaging_dev_doc.md                # Messaging 模块八要素开发手册
+│   │   ├── scheduling_dev_doc.md               # Scheduling 模块八要素开发手册
+│   │   └── runtime_dev_doc.md                  # Runtime Coordination 模块八要素开发手册
+│   └── history/                                # 非权威历史参考资料（handoff、L1 v0.1）
 ├── src/
-│   └── Avls.Kernel/
-│       ├── Avls.Kernel.csproj                  # 零 ProjectReference、零 PackageReference
-│       └── Primitives/
-│           ├── NamespaceId.cs
-│           ├── SymbolName.cs
-│           ├── SymbolRules.cs                  # internal
-│           ├── LogicalInstant.cs
-│           └── Revision.cs
+│   └── Avls.Kernel/                            # 单一生产程序集（零 ProjectReference / 零 PackageReference）
+│       ├── Properties/AssemblyInfo.cs          # 仅向 Avls.Kernel.Tests 开放 internal 极值测试钩子
+│       ├── Primitives/                         # Layer 0（5 个 .cs 文件保持 ec68cdc 逐字节冻结）
+│       ├── State/                              # Layer 1（7 个 .cs 文件）
+│       ├── Transactions/                       # Layer 1（8 个 .cs 文件）
+│       ├── Messaging/                          # Layer 1（5 个 .cs 文件）
+│       ├── Scheduling/                         # Layer 1（5 个 .cs 文件）
+│       └── Runtime/                            # Layer 1（7 个 .cs 文件）
+├── samples/
+│   └── Avls.Kernel.DeviceDemo/                 # 独立非人生设备控制参考控制台应用（仅引用 Avls.Kernel）
 └── tests/
-    └── Avls.Kernel.Tests/
-        ├── Avls.Kernel.Tests.csproj            # xUnit 测试工程，仅引用 Avls.Kernel
-        └── Primitives/
-            ├── NamespaceIdTests.cs
-            ├── SymbolNameTests.cs
-            ├── LogicalInstantTests.cs
-            ├── RevisionTests.cs
-            └── CompositionTests.cs
+    └── Avls.Kernel.Tests/                      # xUnit 验收测试（L0 回归 + F01–F16 + G01–G12 + 负载实测）
+        ├── Primitives/
+        ├── State/
+        ├── Transactions/
+        ├── Messaging/
+        ├── Scheduling/
+        ├── Runtime/
+        └── Scenarios/
 ```
 
 ---
 
-## 3. 构建与测试
+## 3. 构建、测试与运行参考应用
 
-环境要求：`.NET 9.0 SDK`（当前验证版本 `9.0.311`）。
-
-在仓库根目录执行：
+环境要求：`.NET 9.0 SDK`（验证版本 `9.0.311`）。在仓库根目录执行：
 
 ```bash
 dotnet restore Avls.sln
 dotnet build Avls.sln -c Release --no-restore -warnaserror
-dotnet test Avls.sln -c Release --no-build --no-restore
+dotnet test Avls.sln -c Release --no-build --no-restore --logger "console;verbosity=normal"
+dotnet run --project samples/Avls.Kernel.DeviceDemo/Avls.Kernel.DeviceDemo.csproj -c Release --no-build --no-restore
 ```
 
-查看当前解决方案包含的工程：
+查看解决方案工程与生产编译清单：
 
 ```bash
 dotnet sln Avls.sln list
+dotnet msbuild src/Avls.Kernel/Avls.Kernel.csproj -nologo -p:Configuration=Release -getItem:Compile -getItem:ProjectReference -getItem:PackageReference
 ```
 
 ---
 
 ## 4. 活跃文档与历史基线
 
-- **活跃规格**：[docs/architecture/layer0_spec.md](./docs/architecture/layer0_spec.md)
-- **执行与验收报告**：[docs/dev/layer0_execution_report.md](./docs/dev/layer0_execution_report.md)
-- **历史基线说明**：旧版 M1 / M1 V2 源码、测试与规格文档已从当前重构分支活跃工作区移除，不再参与编译、测试或作为活跃开发依据；其完整历史状态保留在 Git 提交 `main@4d5338943afdf84cb31803637bc5caf0347a69ed`，可通过 `git show 4d5338943afdf84cb31803637bc5caf0347a69ed:<path>` 或独立 worktree 随时查阅恢复。
+- **Layer 1 规格与决策**：[layer1_spec.md](./docs/architecture/layer1_spec.md) · [layer1_decisions.md](./docs/architecture/layer1_decisions.md)
+- **Layer 1 执行与验收报告**：[layer1_execution_report.md](./docs/dev/layer1_execution_report.md)
+- **中文注释与手册规范**：[coding_and_comment_standards.md](./docs/dev/coding_and_comment_standards.md)
+- **模块活体开发手册**：[State](./docs/dev/state_dev_doc.md) · [Transactions](./docs/dev/transactions_dev_doc.md) · [Messaging](./docs/dev/messaging_dev_doc.md) · [Scheduling](./docs/dev/scheduling_dev_doc.md) · [Runtime](./docs/dev/runtime_dev_doc.md)
+- **历史基线说明**：
+  - Layer 0 验收基线：`kernel-redesign/layer0@ec68cdc71b9e8bde583e106a5e995133041b5613`（`src/Avls.Kernel/Primitives/*.cs` 零修改）
+  - Layer 1 第一轮历史提交：`17724e12c588556b271a0ca4519e4b3401b31eba`（仅用于审阅风险与 R01 前提，未作为本轮生产起点）
+  - 旧版 M1 / M1 V2 历史基线：`main@4d5338943afdf84cb31803637bc5caf0347a69ed`（已移出活跃工作区）
 
 ---
 
-## 5. 开发与贡献约束
-
-- **零警告门禁**：仓库通过 [`Directory.Build.props`](./Directory.Build.props) 强制启用 `Nullable=enable`、`TreatWarningsAsErrors=true` 与 `GenerateDocumentationFile=true`，所有公开类型及成员必须提供完整 XML 文档注释。
-- **语义失明与最小契约**：`Avls.Kernel` 禁止引入人生模拟领域概念、隐式全局可变状态或未经批准的跨层抽象。后续层（L1–L3）须在主架构审查通过当前 Layer 0 交付后按阶段设计实现。
-
----
-
-## 6. 开源许可证
+## 5. 开源许可证
 
 本项目采用 [MIT License](./LICENSE) 授权开源。Copyright (c) 2026 carbonbromine.
