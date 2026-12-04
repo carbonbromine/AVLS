@@ -144,4 +144,53 @@ public sealed class MessagingSpikeTests
         Assert.Equal(admission.Work, Assert.Single(after.Pending).Id);
         Assert.Empty(after.Facts);
     }
+
+    /// <summary>F05/F10: queries use fixed read-only views and never publish a new revision.</summary>
+    [Fact]
+    public void QueriesDistinguishBeforeCurrentAndCommitted()
+    {
+        var config = new RuntimeConfiguration();
+        var p = config.RegisterParticipant(new NamespaceId("a"));
+        var owner = config.RegisterOwner(p, new NamespaceId("a"));
+        var key = config.RegisterJson(owner, new SymbolName("value"), 1);
+        var query = config.RegisterJsonQuery<int, int>(p, new SymbolName("read"), true,
+            (view, offset) => view.Read(key) + offset);
+        var command = config.RegisterJsonOperation<int>(p, new SymbolName("change"), OperationUse.External,
+            (ctx, value) =>
+            {
+                ctx.Write(key, value);
+                Assert.Equal(2, ctx.QueryBefore(query, 1));
+                Assert.Equal(value + 1, ctx.QueryCurrent(query, 1));
+                return true;
+            });
+        var runtime = new RuntimeCore(config, LogicalInstant.Zero);
+        Assert.Equal(2, runtime.Query(query, 1));
+        Assert.Equal(Revision.Zero, runtime.Snapshot.Revision);
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(command, 5).Outcome);
+        Assert.Equal(2, runtime.Query(query, 1));
+        Assert.Equal(TransactionOutcome.Committed, runtime.ProcessOne()!.Result.Outcome);
+        var revision = runtime.Snapshot.Revision;
+        Assert.Equal(6, runtime.Query(query, 1));
+        Assert.Equal(revision, runtime.Snapshot.Revision);
+    }
+
+    /// <summary>F05: a query cannot use a captured runtime to admit mutating work.</summary>
+    [Fact]
+    public void ExternalQueryCannotReenterWriter()
+    {
+        var config = new RuntimeConfiguration();
+        var p = config.RegisterParticipant(new NamespaceId("a"));
+        var command = config.RegisterJsonOperation<int>(p, new SymbolName("write"), OperationUse.External,
+            (_, _) => true);
+        RuntimeCore? runtime = null;
+        var query = config.RegisterJsonQuery<int, int>(p, new SymbolName("bad-query"), true, (_, v) =>
+        {
+            Assert.Throws<InvalidOperationException>(() => runtime!.Admit(command, v));
+            return v;
+        });
+        runtime = new RuntimeCore(config, LogicalInstant.Zero);
+        Assert.Throws<InvalidOperationException>(() => runtime.Query(query, 1));
+        Assert.Empty(runtime.View.Pending);
+        Assert.Equal(Revision.Zero, runtime.Snapshot.Revision);
+    }
 }
