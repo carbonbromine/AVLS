@@ -328,12 +328,13 @@ public sealed class StateTransactionSpikeTests
         Assert.Equal(new Revision(1), runtime.Snapshot.Revision);
         Assert.Equal(new Revision(1), runtime.Snapshot.LastWrite(x));
 
-        var catalog = new StateCatalog();
-        var owner = catalog.RegisterOwner(new NamespaceId("limit"));
-        var key = catalog.RegisterJson(owner, new SymbolName("value"), 1);
-        var root = catalog.Seal(LogicalInstant.Zero) with { Revision = new Revision(long.MaxValue) };
-        var session = new TransactionSession(root, (_, _) => false, [], 1);
-        var result = session.Execute(owner, ctx => { ctx.Write(key, 2); return true; }, out var next);
+        var limit = new RuntimeConfiguration();
+        var owner = limit.RegisterOwner(new NamespaceId("limit"));
+        var key = limit.RegisterJson(owner, new SymbolName("value"), 1);
+        var root = CommitRoot.Initial(limit.Seal(LogicalInstant.Zero) with { Revision = new Revision(long.MaxValue) });
+        var session = new TransactionSession(root, limit.CanWrite, limit.IsAuthorized,
+            limit.ParticipantOf, limit.Messages, [], 1, 10, 10);
+        var result = session.Execute(limit.ParticipantOf(owner), ctx => { ctx.Write(key, 2); return true; }, out var next);
         Assert.Equal(TransactionOutcome.Faulted, result.Outcome);
         Assert.IsType<OverflowException>(result.Error);
         Assert.Same(root, next);

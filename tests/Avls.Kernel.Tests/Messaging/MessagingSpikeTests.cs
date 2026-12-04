@@ -76,16 +76,17 @@ public sealed class MessagingSpikeTests
         var key = config.RegisterJson(owner, new SymbolName("value"), 0);
         var timer = config.RegisterJsonOperation<int>(participant, new SymbolName("timer"), OperationUse.Deferred,
             (ctx, v) => { ctx.Write(key, v); return true; });
-        WorkId old = default;
+        var timerId = config.Register(owner, new SymbolName("timer-id"), new WorkId(owner.Runtime, 0),
+            id => BitConverter.GetBytes(id.Sequence), bytes => new WorkId(owner.Runtime, BitConverter.ToInt64(bytes)));
         var seed = config.RegisterJsonOperation<int>(participant, new SymbolName("seed"), OperationUse.External,
-            (ctx, v) => { old = ctx.Defer(timer, v, new LogicalInstant(20)); return true; });
+            (ctx, v) => { ctx.Write(timerId, ctx.Defer(timer, v, new LogicalInstant(20))); return true; });
         var probe = config.RegisterJsonOperation<int>(participant, new SymbolName("probe"), OperationUse.External,
             (ctx, v) =>
             {
                 Assert.False(ctx.TryCandidate(child =>
                 {
                     child.Write(key, 99);
-                    Assert.True(child.Cancel(old));
+                    Assert.True(child.Cancel(child.ReadCurrent(timerId)));
                     child.Defer(timer, 99, new LogicalInstant(30));
                     child.RecordJsonFact(new SymbolName("rejected"), 99);
                     return false;
@@ -108,7 +109,7 @@ public sealed class MessagingSpikeTests
         var view = runtime.View;
         Assert.Equal(2, view.State.Read(key));
         Assert.Equal(2, view.Pending.Length);
-        Assert.Equal(old, view.Pending[0].Id);
+        Assert.Equal(view.State.Read(timerId), view.Pending[0].Id);
         Assert.Equal(admitted.Work!.Value.Sequence + 1, view.Pending[1].Id.Sequence);
         Assert.Equal(new LogicalInstant(40), view.Pending[1].At);
         Assert.Equal(new SymbolName("accepted"), Assert.Single(view.Facts).Name);

@@ -55,6 +55,8 @@ internal sealed class StateCatalog
     private ImmutableDictionary<StateKey, StateCell> _initial = ImmutableDictionary<StateKey, StateCell>.Empty;
     private bool _sealed;
 
+    internal RuntimeIdentity Identity => _identity;
+
     internal bool Contains(Owner? owner) => owner is not null && _owners.Contains(owner);
 
     internal Owner RegisterOwner(NamespaceId name)

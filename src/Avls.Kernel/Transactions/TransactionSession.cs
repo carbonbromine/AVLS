@@ -1,4 +1,4 @@
-// Layer 1 Transactions: private workspaces, scoped frames, explicit candidate boundaries.
+// Layer 1 Transactions: private complete workspaces, scoped frames and candidate boundaries.
 using System.Collections.Immutable;
 using Avls.Kernel.Primitives;
 using Avls.Kernel.State;
@@ -7,34 +7,103 @@ namespace Avls.Kernel.Transactions;
 
 internal enum TransactionOutcome { Committed, Rejected, Faulted }
 
-internal sealed record TransactionResult(TransactionOutcome Outcome, Exception? Error = null);
+internal sealed record TransactionResult(TransactionOutcome Outcome, Exception? Error = null,
+    ImmutableArray<FactRecord> Facts = default);
 
-internal sealed class StateDraft(ImmutableDictionary<StateKey, StateCell> cells)
+internal sealed class StateDraft
 {
-    internal ImmutableDictionary<StateKey, StateCell> Cells { get; set; } = cells;
+    internal StateDraft(CommitRoot root)
+    {
+        Cells = root.State.Cells;
+        Pending = root.Pending;
+        Sequence = root.Sequence;
+        Microstep = root.Microstep;
+        Now = root.State.Now;
+        Facts = [];
+    }
+
+    internal StateDraft(StateDraft parent)
+    {
+        Cells = parent.Cells;
+        Pending = parent.Pending;
+        Sequence = parent.Sequence;
+        Microstep = parent.Microstep;
+        Now = parent.Now;
+        Facts = parent.Facts;
+    }
+
+    internal ImmutableDictionary<StateKey, StateCell> Cells { get; set; }
+    internal ImmutableDictionary<WorkId, WorkRecord> Pending { get; set; }
+    internal long Sequence { get; set; }
+    internal long Microstep { get; set; }
+    internal LogicalInstant Now { get; set; }
+    internal ImmutableArray<FactRecord> Facts { get; set; }
     internal bool Rejected { get; set; }
+
+    internal void Merge(StateDraft child)
+    {
+        Cells = child.Cells;
+        Pending = child.Pending;
+        Sequence = child.Sequence;
+        Microstep = child.Microstep;
+        Now = child.Now;
+        Facts = child.Facts;
+    }
 }
 
-internal sealed class TransactionFrame(Owner owner, StateDraft draft, int depth)
+internal sealed class TransactionFrame(Participant participant, StateDraft draft, int depth)
 {
-    internal Owner Owner { get; } = owner;
+    internal Participant Participant { get; } = participant;
     internal StateDraft Draft { get; } = draft;
     internal int Depth { get; } = depth;
 }
 
-internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bool> authorized,
-    Func<ConstraintView, bool>[] constraints, int maxDepth)
+internal sealed class TransactionSession
 {
+    private readonly CommitRoot _before;
+    private readonly Func<Participant, Owner, bool> _canWrite;
+    private readonly Func<Participant, Participant, bool> _authorized;
+    private readonly Func<Owner, Participant> _participantOf;
+    private readonly IMessageDispatch _dispatch;
+    private readonly Func<ConstraintView, bool>[] _constraints;
+    private readonly int _maxDepth;
+    private readonly int _maxPending;
+    private readonly int _maxFacts;
+    private readonly WorkId? _cause;
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private TransactionFrame? _active;
     private ConstraintView? _activeConstraint;
     private bool _inCandidate;
     private Exception? _fault;
-    private readonly StateDraft _root = new(before.Cells);
+    private readonly StateDraft _root;
 
-    internal StateRoot Before => before;
+    internal TransactionSession(CommitRoot before, Func<Participant, Owner, bool> canWrite,
+        Func<Participant, Participant, bool> authorized, Func<Owner, Participant> participantOf,
+        IMessageDispatch dispatch, Func<ConstraintView, bool>[] constraints, int maxDepth,
+        int maxPending, int maxFacts, WorkRecord? consume = null)
+    {
+        _before = before;
+        _canWrite = canWrite;
+        _authorized = authorized;
+        _participantOf = participantOf;
+        _dispatch = dispatch;
+        _constraints = constraints;
+        _maxDepth = maxDepth;
+        _maxPending = maxPending;
+        _maxFacts = maxFacts;
+        _root = new StateDraft(before);
+        if (consume is not null)
+        {
+            if (!before.Pending.TryGetValue(consume.Id, out var registered) || !ReferenceEquals(registered, consume)
+                || consume.At != before.State.Now || consume.Microstep < before.Microstep)
+                throw new InvalidOperationException("Invalid work consumption.");
+            _root.Pending = _root.Pending.Remove(consume.Id);
+            _root.Microstep = consume.Microstep;
+            _cause = consume.Id;
+        }
+    }
+
     internal Exception? Fault => Volatile.Read(ref _fault);
-
     internal void Poison(Exception error) => Interlocked.CompareExchange(ref _fault, error, null);
 
     internal void CheckInitial()
@@ -43,19 +112,29 @@ internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bo
             throw new InvalidOperationException("Initial state violates a registered constraint.", Fault);
     }
 
-    internal TransactionResult Execute(Owner owner, Func<TransactionContext, bool> action, out StateRoot next)
+    internal TransactionResult Execute(Participant participant, Func<TransactionContext, bool> action, out CommitRoot next)
     {
-        next = before;
+        next = _before;
         try
         {
-            RunFrame(owner, _root, 1, action);
+            RunFrame(participant, _root, 1, action);
             if (Fault is not null) return new(TransactionOutcome.Faulted, Fault);
             var valid = !_root.Rejected && Validate(_root);
             if (Fault is not null) return new(TransactionOutcome.Faulted, Fault);
             if (!valid) return new(TransactionOutcome.Rejected);
-            if (!ReferenceEquals(_root.Cells, before.Cells))
-                next = before with { Cells = _root.Cells, Revision = new Revision(checked(before.Revision.Value + 1)) };
-            return new(TransactionOutcome.Committed);
+            if (!ReferenceEquals(_root.Cells, _before.State.Cells)
+                || !ReferenceEquals(_root.Pending, _before.Pending)
+                || _root.Sequence != _before.Sequence || _root.Microstep != _before.Microstep
+                || _root.Now != _before.State.Now || !_root.Facts.IsEmpty)
+            {
+                var state = _before.State with
+                {
+                    Cells = _root.Cells, Now = _root.Now,
+                    Revision = new Revision(checked(_before.State.Revision.Value + 1))
+                };
+                next = new CommitRoot(state, _root.Pending, _root.Sequence, _root.Microstep, _root.Facts);
+            }
+            return new(TransactionOutcome.Committed, Facts: _root.Facts);
         }
         catch (Exception ex)
         {
@@ -69,22 +148,18 @@ internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bo
         }
     }
 
-    private bool RunFrame(Owner owner, StateDraft draft, int depth, Func<TransactionContext, bool> action)
+    private bool RunFrame(Participant participant, StateDraft draft, int depth, Func<TransactionContext, bool> action)
     {
         var old = _active;
-        var frame = new TransactionFrame(owner, draft, depth);
+        var frame = new TransactionFrame(participant, draft, depth);
         _active = frame;
         try
         {
-            if (depth > maxDepth) throw new InvalidOperationException("Participant depth exceeded.");
+            if (depth > _maxDepth) throw new InvalidOperationException("Participant depth exceeded.");
             if (!action(new TransactionContext(this, frame))) draft.Rejected = true;
             return !draft.Rejected;
         }
-        catch (Exception ex)
-        {
-            Poison(ex);
-            throw;
-        }
+        catch (Exception ex) { Poison(ex); throw; }
         finally { _active = old; }
     }
 
@@ -103,10 +178,7 @@ internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bo
     internal T Read<T>(TransactionFrame frame, StateKey<T> key, bool initial)
     {
         Guard(frame);
-        try
-        {
-            return key.Materialize(StateSnapshot.GetCell(initial ? before.Cells : frame.Draft.Cells, key));
-        }
+        try { return key.Materialize(StateSnapshot.GetCell(initial ? _before.State.Cells : frame.Draft.Cells, key)); }
         catch (Exception ex) { Poison(ex); throw; }
     }
 
@@ -116,22 +188,91 @@ internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bo
         try
         {
             _ = StateSnapshot.GetCell(frame.Draft.Cells, key);
-            if (!ReferenceEquals(key.Owner, frame.Owner))
+            if (!_canWrite(frame.Participant, key.Owner))
                 throw new InvalidOperationException("State write requires the owning participant.");
-            var cell = key.Freeze(value, new Revision(checked(before.Revision.Value + 1)));
+            var cell = key.Freeze(value, new Revision(checked(_before.State.Revision.Value + 1)));
             _ = key.Materialize(cell);
             frame.Draft.Cells = frame.Draft.Cells.SetItem(key, cell);
         }
         catch (Exception ex) { Poison(ex); throw; }
     }
 
-    internal void Invoke(TransactionFrame frame, Owner target, Func<TransactionContext, bool> action)
+    private void CheckOperation(TransactionFrame frame, OperationKey? operation, OperationUse use)
+    {
+        if (operation is null || !_dispatch.Contains(operation) || (operation.Use & use) == 0
+            || !_authorized(frame.Participant, operation.Target))
+            throw new InvalidOperationException("Operation unknown, not permitted for this use, or unauthorized.");
+    }
+
+    internal void Invoke<T>(TransactionFrame frame, OperationKey<T> operation, T value)
     {
         Guard(frame);
         try
         {
-            if (!authorized(frame.Owner, target)) throw new InvalidOperationException("Participant invocation is not authorized.");
-            RunFrame(target, frame.Draft, checked(frame.Depth + 1), action);
+            CheckOperation(frame, operation, OperationUse.Participant);
+            var payload = operation.Freeze(value);
+            RunFrame(operation.Target, frame.Draft, checked(frame.Depth + 1),
+                context => _dispatch.Dispatch(operation, payload, context));
+        }
+        catch (Exception ex) { Poison(ex); throw; }
+    }
+
+    // Internal L1.1 test-only entry, never to be exposed as a public participant API.
+    internal void InvokeSpike(TransactionFrame frame, Owner target, Func<TransactionContext, bool> action)
+    {
+        Guard(frame);
+        try
+        {
+            var participant = _participantOf(target);
+            if (!_authorized(frame.Participant, participant)) throw new InvalidOperationException("Participant invocation is not authorized.");
+            RunFrame(participant, frame.Draft, checked(frame.Depth + 1), action);
+        }
+        catch (Exception ex) { Poison(ex); throw; }
+    }
+
+    internal WorkId Defer<T>(TransactionFrame frame, OperationKey<T> operation, T value, LogicalInstant? at)
+    {
+        Guard(frame);
+        try
+        {
+            CheckOperation(frame, operation, OperationUse.Deferred);
+            var time = at ?? frame.Draft.Now;
+            if (time < frame.Draft.Now) throw new InvalidOperationException("Cannot schedule in the past.");
+            if (frame.Draft.Pending.Count >= _maxPending) throw new InvalidOperationException("Pending work capacity exceeded.");
+            var sequence = checked(frame.Draft.Sequence + 1);
+            var microstep = time == frame.Draft.Now ? checked(frame.Draft.Microstep + 1) : 0;
+            var id = new WorkId(_before.State.Identity, sequence);
+            var work = new WorkRecord(id, operation, operation.Freeze(value), time, microstep, _cause, frame.Participant);
+            frame.Draft.Pending = frame.Draft.Pending.Add(id, work);
+            frame.Draft.Sequence = sequence;
+            return id;
+        }
+        catch (Exception ex) { Poison(ex); throw; }
+    }
+
+    internal bool Cancel(TransactionFrame frame, WorkId id)
+    {
+        Guard(frame);
+        try
+        {
+            if (!ReferenceEquals(id.Scope, _before.State.Identity) || id.Sequence <= 0)
+                throw new InvalidOperationException("Unknown or foreign work handle.");
+            if (!frame.Draft.Pending.TryGetValue(id, out var work)) return false;
+            if (!ReferenceEquals(work.Issuer, frame.Participant))
+                throw new InvalidOperationException("Only the issuing participant may cancel this work.");
+            frame.Draft.Pending = frame.Draft.Pending.Remove(id);
+            return true;
+        }
+        catch (Exception ex) { Poison(ex); throw; }
+    }
+
+    internal void RecordJsonFact<T>(TransactionFrame frame, SymbolName name, T value)
+    {
+        Guard(frame);
+        try
+        {
+            if (frame.Draft.Facts.Length >= _maxFacts) throw new InvalidOperationException("Commit fact capacity exceeded.");
+            frame.Draft.Facts = frame.Draft.Facts.Add(FactRecord.Json(name, value));
         }
         catch (Exception ex) { Poison(ex); throw; }
     }
@@ -146,15 +287,15 @@ internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bo
             throw error;
         }
         if (frame.Draft.Rejected) return false;
-        var child = new StateDraft(frame.Draft.Cells);
+        var child = new StateDraft(frame.Draft);
         _inCandidate = true;
         try
         {
-            var accepted = RunFrame(frame.Owner, child, frame.Depth, action)
+            var accepted = RunFrame(frame.Participant, child, frame.Depth, action)
                 && Fault is null && Validate(child);
             if (Fault is not null) throw new InvalidOperationException("Candidate faulted.", Fault);
             if (!accepted) return false;
-            frame.Draft.Cells = child.Cells;
+            frame.Draft.Merge(child);
             return true;
         }
         catch (Exception ex) { Poison(ex); throw; }
@@ -169,16 +310,12 @@ internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bo
         _activeConstraint = view;
         try
         {
-            foreach (var constraint in constraints)
+            foreach (var constraint in _constraints)
                 if (!constraint(view)) return false;
             return true;
         }
         catch (Exception ex) { Poison(ex); throw; }
-        finally
-        {
-            _activeConstraint = null;
-            _active = previous;
-        }
+        finally { _activeConstraint = null; _active = previous; }
     }
 
     internal T ReadConstraint<T>(ConstraintView view, StateDraft draft, StateKey<T> key, bool initial)
@@ -187,7 +324,7 @@ internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bo
         {
             if (Environment.CurrentManagedThreadId != _thread || !ReferenceEquals(view, _activeConstraint))
                 throw new InvalidOperationException("Constraint view is no longer active.");
-            return key.Materialize(StateSnapshot.GetCell(initial ? before.Cells : draft.Cells, key));
+            return key.Materialize(StateSnapshot.GetCell(initial ? _before.State.Cells : draft.Cells, key));
         }
         catch (Exception ex) { Poison(ex); throw; }
     }
@@ -198,9 +335,11 @@ internal sealed class TransactionContext(TransactionSession session, Transaction
     internal T ReadBefore<T>(StateKey<T> key) => session.Read(frame, key, true);
     internal T ReadCurrent<T>(StateKey<T> key) => session.Read(frame, key, false);
     internal void Write<T>(StateKey<T> key, T value) => session.Write(frame, key, value);
-
-    // Internal spike-only trusted entry; L1.2 must resolve registered handlers, not accept caller-provided code.
-    internal void Invoke(Owner target, Func<TransactionContext, bool> action) => session.Invoke(frame, target, action);
+    internal void Invoke<T>(OperationKey<T> operation, T value) => session.Invoke(frame, operation, value);
+    internal void Invoke(Owner target, Func<TransactionContext, bool> action) => session.InvokeSpike(frame, target, action);
+    internal WorkId Defer<T>(OperationKey<T> operation, T value, LogicalInstant? at = null) => session.Defer(frame, operation, value, at);
+    internal bool Cancel(WorkId id) => session.Cancel(frame, id);
+    internal void RecordJsonFact<T>(SymbolName name, T value) => session.RecordJsonFact(frame, name, value);
     internal bool TryCandidate(Func<TransactionContext, bool> action) => session.TryCandidate(frame, action);
 }
 
