@@ -14,8 +14,11 @@ internal sealed class RuntimeConfiguration
 
     internal Owner RegisterOwner(NamespaceId name) => _state.RegisterOwner(name);
     internal StateKey<T> Register<T>(Owner owner, SymbolName name, T initial,
-        Func<T, byte[]>? encode = null, Func<byte[], T>? decode = null) =>
+        Func<T, byte[]> encode, Func<byte[], T> decode) =>
         _state.Register(owner, name, initial, encode, decode);
+
+    internal StateKey<T> RegisterJson<T>(Owner owner, SymbolName name, T initial) =>
+        _state.RegisterJson(owner, name, initial);
 
     internal void Allow(Owner caller, Owner target)
     {
@@ -66,6 +69,7 @@ internal sealed class RuntimeCore
         _constraints = configuration.Constraints();
         _maxDepth = maxDepth;
         _root = configuration.Seal(initialTime);
+        new TransactionSession(_root, _configuration.IsAuthorized, _constraints, _maxDepth).CheckInitial();
     }
 
     internal StateSnapshot Snapshot => new(Volatile.Read(ref _root));

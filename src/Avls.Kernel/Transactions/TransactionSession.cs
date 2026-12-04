@@ -37,6 +37,12 @@ internal sealed class TransactionSession(StateRoot before, Func<Owner, Owner, bo
 
     internal void Poison(Exception error) => Interlocked.CompareExchange(ref _fault, error, null);
 
+    internal void CheckInitial()
+    {
+        if (!Validate(_root) || Fault is not null)
+            throw new InvalidOperationException("Initial state violates a registered constraint.", Fault);
+    }
+
     internal TransactionResult Execute(Owner owner, Func<TransactionContext, bool> action, out StateRoot next)
     {
         next = before;

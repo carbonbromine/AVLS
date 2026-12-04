@@ -5,7 +5,7 @@ using Avls.Kernel.Primitives;
 
 namespace Avls.Kernel.State;
 
-internal sealed class RuntimeIdentity;
+internal sealed class RuntimeIdentity { }
 
 internal sealed class Owner(RuntimeIdentity runtime, int ordinal, NamespaceId name)
 {
@@ -67,17 +67,15 @@ internal sealed class StateCatalog
     }
 
     internal StateKey<T> Register<T>(Owner owner, SymbolName name, T initial,
-        Func<T, byte[]>? encode = null, Func<byte[], T>? decode = null)
+        Func<T, byte[]> encode, Func<byte[], T> decode)
     {
         EnsureOpen();
         if (!Contains(owner)) throw new InvalidOperationException("Unknown or foreign owner.");
         if (!name.IsValid) throw new ArgumentException("Invalid state name.", nameof(name));
         if (_addresses.Contains((owner, name))) throw new InvalidOperationException("Duplicate state address.");
-        if ((encode is null) != (decode is null)) throw new ArgumentException("A codec requires both operations.");
-        var key = new StateKey<T>(owner, name,
-            encode ?? (value => JsonSerializer.SerializeToUtf8Bytes(value)),
-            decode ?? (bytes => JsonSerializer.Deserialize<T>(bytes)
-                is T value ? value : throw new InvalidOperationException("Codec returned null.")));
+        ArgumentNullException.ThrowIfNull(encode);
+        ArgumentNullException.ThrowIfNull(decode);
+        var key = new StateKey<T>(owner, name, encode, decode);
         var cell = key.Freeze(initial, Revision.Zero);
         // Verify that the initial value is materializable before registration.
         _ = key.Materialize(cell);
@@ -85,6 +83,13 @@ internal sealed class StateCatalog
         _addresses.Add((owner, name));
         return key;
     }
+
+    // JSON is opt-in: the registering module must choose a lossless, deterministic codec
+    // for its own data. This is not a general-purpose object graph cloning service.
+    internal StateKey<T> RegisterJson<T>(Owner owner, SymbolName name, T initial) =>
+        Register(owner, name, initial, value => JsonSerializer.SerializeToUtf8Bytes(value),
+            bytes => JsonSerializer.Deserialize<T>(bytes)
+                is T value ? value : throw new InvalidOperationException("Codec returned null."));
 
     internal StateRoot Seal(LogicalInstant initialTime)
     {
