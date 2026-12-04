@@ -315,4 +315,62 @@ public sealed class FinalCounterexampleTests
         Assert.Equal(before.State.Revision, runtime.Snapshot.Revision);
         Assert.Equal(accepted.Work, Assert.Single(runtime.View.Pending).Id);
     }
+
+    /// <summary>F16: necessary internal timers block at their due instant, retain identity, and settle or retry explicitly.</summary>
+    [Fact]
+    public void NecessaryTimerFailureBlocksTimeAndPreservesWork()
+    {
+        var config = new RuntimeConfiguration();
+        var p = config.RegisterParticipant(new NamespaceId("test"));
+        var key = config.RegisterJson(config.RegisterOwner(p, new NamespaceId("test")), new SymbolName("value"), 0);
+        var injectFault = true;
+        var reject = config.RegisterJsonOperation<int>(p, new SymbolName("reject"), OperationUse.Deferred, (ctx, n) =>
+        {
+            ctx.Write(key, n);
+            ctx.RecordJsonFact(new SymbolName("rejected"), n);
+            return false;
+        });
+        var retry = config.RegisterJsonOperation<int>(p, new SymbolName("retry"), OperationUse.Deferred, (ctx, n) =>
+        {
+            ctx.Write(key, n);
+            if (injectFault) throw new InvalidOperationException("injected timer failure");
+            return true;
+        });
+        var seed = config.RegisterJsonOperation<int>(p, new SymbolName("seed"), OperationUse.External, (ctx, _) =>
+        {
+            ctx.Defer(reject, 10, new LogicalInstant(5));
+            ctx.Defer(retry, 20, new LogicalInstant(6));
+            return true;
+        });
+        var runtime = new RuntimeCore(config, LogicalInstant.Zero);
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(seed, 0).Outcome);
+        Assert.Equal(AdvanceOutcome.Reached, runtime.AdvanceTo(LogicalInstant.Zero).Outcome);
+        var firstId = runtime.View.Pending[0].Id;
+        var secondId = runtime.View.Pending[1].Id;
+        var target = new LogicalInstant(10);
+        var rejected = runtime.AdvanceTo(target);
+        Assert.Equal(AdvanceOutcome.Blocked, rejected.Outcome);
+        Assert.Equal(new LogicalInstant(5), rejected.Now);
+        Assert.Equal(firstId, runtime.Block!.Work);
+        Assert.Equal(TransactionOutcome.Rejected, Assert.Single(rejected.Work).Result.Outcome);
+        Assert.Equal(0, runtime.Snapshot.Read(key));
+        Assert.Empty(runtime.View.Facts);
+        Assert.Equal(2, runtime.View.Pending.Length);
+        Assert.False(runtime.CancelPending(firstId));
+        Assert.Equal(AdvanceOutcome.Blocked, runtime.AdvanceTo(target).Outcome);
+        Assert.True(runtime.SettleBlocked(firstId, "explicit test disposition"));
+        var faulted = runtime.AdvanceTo(target);
+        Assert.Equal(AdvanceOutcome.Faulted, faulted.Outcome);
+        Assert.Equal(new LogicalInstant(6), faulted.Now);
+        Assert.Equal(secondId, runtime.Block!.Work);
+        Assert.Equal(secondId, Assert.Single(runtime.View.Pending).Id);
+        Assert.Equal(0, runtime.Snapshot.Read(key));
+        injectFault = false;
+        Assert.True(runtime.RetryBlocked());
+        var completed = runtime.AdvanceTo(target);
+        Assert.Equal(AdvanceOutcome.Reached, completed.Outcome);
+        Assert.Equal(secondId, Assert.Single(completed.Work).Id);
+        Assert.Equal(20, runtime.Snapshot.Read(key));
+        Assert.Empty(runtime.View.Pending);
+    }
 }
