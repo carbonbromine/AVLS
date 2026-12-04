@@ -1,6 +1,7 @@
 # AVLS Kernel — 基础架构设计
 
-- 版本：v0.1（架构基线草案）
+- 版本：v0.1（架构基线草案，原始正文保留）
+- 阅读提示：L1 四职责域已由 [R2 五职责增补](kernel_architecture_addendum_l1_r2.md) 更新；新研究入口见 [架构连续性交接 v3](architecture_continuity_handoff.md)。
 - 阶段：D1，内核总体结构设计
 - 范围：基本层级、职责与依赖边界，不涉及具体实现机制或 API 规格。
 - 参考：`AVLS_Kernel_Redesign_Handoff.md` 及新内核 D0/D1 架构研究；旧 M1 V2 仅作为参考基线，不要求兼容。
