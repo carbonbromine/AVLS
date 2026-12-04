@@ -109,6 +109,8 @@ internal sealed class StateCatalog
 internal sealed record StateRoot(RuntimeIdentity Identity, LogicalInstant Now, Revision Revision,
     ImmutableDictionary<StateKey, StateCell> Cells);
 
+internal readonly record struct StateVersionToken(RuntimeIdentity? Scope, StateKey? Key, Revision Revision);
+
 internal interface IStateReader
 {
     T Read<T>(StateKey<T> key);
@@ -122,6 +124,7 @@ internal sealed class StateSnapshot(StateRoot root) : IStateReader
 
     public T Read<T>(StateKey<T> key) => key.Materialize(GetCell(root.Cells, key));
     internal Revision LastWrite<T>(StateKey<T> key) => GetCell(root.Cells, key).LastWrite;
+    internal StateVersionToken VersionOf<T>(StateKey<T> key) => new(root.Identity, key, LastWrite(key));
 
     internal static StateCell GetCell(ImmutableDictionary<StateKey, StateCell> cells, StateKey? key)
     {

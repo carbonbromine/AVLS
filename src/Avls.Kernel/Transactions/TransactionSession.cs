@@ -5,21 +5,23 @@ using Avls.Kernel.State;
 
 namespace Avls.Kernel.Transactions;
 
-internal enum TransactionOutcome { Committed, Rejected, Faulted }
+internal enum TransactionOutcome { Committed, Rejected, Conflict, Cancelled, Faulted }
 
 internal sealed record TransactionResult
 {
     internal TransactionResult(TransactionOutcome Outcome, Exception? Error = null,
-        ImmutableArray<FactRecord> Facts = default)
+        ImmutableArray<FactRecord> Facts = default, ImmutableArray<StateKey> Written = default)
     {
         this.Outcome = Outcome;
         this.Error = Error;
         this.Facts = Facts.IsDefault ? [] : Facts;
+        this.Written = Written.IsDefault ? [] : Written;
     }
 
     internal TransactionOutcome Outcome { get; }
     internal Exception? Error { get; }
     internal ImmutableArray<FactRecord> Facts { get; }
+    internal ImmutableArray<StateKey> Written { get; }
 }
 
 internal sealed class StateDraft
@@ -32,6 +34,7 @@ internal sealed class StateDraft
         Microstep = root.Microstep;
         Now = root.State.Now;
         Facts = [];
+        Written = [];
     }
 
     internal StateDraft(StateDraft parent)
@@ -42,6 +45,7 @@ internal sealed class StateDraft
         Microstep = parent.Microstep;
         Now = parent.Now;
         Facts = parent.Facts;
+        Written = parent.Written;
     }
 
     internal ImmutableDictionary<StateKey, StateCell> Cells { get; set; }
@@ -50,6 +54,7 @@ internal sealed class StateDraft
     internal long Microstep { get; set; }
     internal LogicalInstant Now { get; set; }
     internal ImmutableArray<FactRecord> Facts { get; set; }
+    internal ImmutableArray<StateKey> Written { get; set; }
     internal bool Rejected { get; set; }
 
     internal void Merge(StateDraft child)
@@ -60,6 +65,7 @@ internal sealed class StateDraft
         Microstep = child.Microstep;
         Now = child.Now;
         Facts = child.Facts;
+        Written = child.Written;
     }
 }
 
@@ -164,9 +170,9 @@ internal sealed class TransactionSession
                     Cells = _root.Cells, Now = _root.Now,
                     Revision = new Revision(checked(_before.State.Revision.Value + 1))
                 };
-                next = new CommitRoot(state, _root.Pending, _root.Sequence, _root.Microstep, _root.Facts);
+                next = new CommitRoot(state, _root.Pending, _root.Sequence, _root.Microstep, _root.Facts, _before.LastSettlement);
             }
-            return new(TransactionOutcome.Committed, Facts: _root.Facts);
+            return new(TransactionOutcome.Committed, Facts: _root.Facts, Written: _root.Written);
         }
         catch (Exception ex)
         {
@@ -208,6 +214,19 @@ internal sealed class TransactionSession
         if (Fault is not null) throw new InvalidOperationException("Transaction already faulted.", Fault);
     }
 
+    internal LogicalInstant Time(TransactionFrame frame, bool initial)
+    {
+        Guard(frame);
+        return initial ? _before.State.Now : frame.Draft.Now;
+    }
+
+    internal Revision LastWrite<T>(TransactionFrame frame, StateKey<T> key, bool initial)
+    {
+        Guard(frame);
+        try { return StateSnapshot.GetCell(initial ? _before.State.Cells : frame.Draft.Cells, key).LastWrite; }
+        catch (Exception ex) { Poison(ex); throw; }
+    }
+
     internal T Read<T>(TransactionFrame frame, StateKey<T> key, bool initial)
     {
         Guard(frame);
@@ -226,6 +245,7 @@ internal sealed class TransactionSession
             var cell = key.Freeze(value, new Revision(checked(_before.State.Revision.Value + 1)));
             _ = key.Materialize(cell);
             frame.Draft.Cells = frame.Draft.Cells.SetItem(key, cell);
+            if (!frame.Draft.Written.Contains(key)) frame.Draft.Written = frame.Draft.Written.Add(key);
         }
         catch (Exception ex) { Poison(ex); throw; }
     }
@@ -378,6 +398,17 @@ internal sealed class TransactionSession
         finally { _activeConstraint = null; _active = previous; }
     }
 
+    internal LogicalInstant ConstraintTime(ConstraintView view, StateDraft draft, bool initial)
+    {
+        if (Environment.CurrentManagedThreadId != _thread || !ReferenceEquals(view, _activeConstraint))
+        {
+            var error = new InvalidOperationException("Constraint view is no longer active.");
+            Poison(error);
+            throw error;
+        }
+        return initial ? _before.State.Now : draft.Now;
+    }
+
     internal T ReadConstraint<T>(ConstraintView view, StateDraft draft, StateKey<T> key, bool initial)
     {
         try
@@ -392,6 +423,10 @@ internal sealed class TransactionSession
 
 internal sealed class TransactionContext(TransactionSession session, TransactionFrame frame)
 {
+    internal LogicalInstant BeforeTime => session.Time(frame, true);
+    internal LogicalInstant Now => session.Time(frame, false);
+    internal Revision LastWriteBefore<T>(StateKey<T> key) => session.LastWrite(frame, key, true);
+    internal Revision LastWriteCurrent<T>(StateKey<T> key) => session.LastWrite(frame, key, false);
     internal T ReadBefore<T>(StateKey<T> key) => session.Read(frame, key, true);
     internal T ReadCurrent<T>(StateKey<T> key) => session.Read(frame, key, false);
     internal void Write<T>(StateKey<T> key, T value) => session.Write(frame, key, value);
@@ -409,6 +444,8 @@ internal sealed class TransactionContext(TransactionSession session, Transaction
 
 internal sealed class ConstraintView(TransactionSession session, StateDraft draft)
 {
+    internal LogicalInstant BeforeTime => session.ConstraintTime(this, draft, true);
+    internal LogicalInstant Now => session.ConstraintTime(this, draft, false);
     internal T ReadBefore<T>(StateKey<T> key) => session.ReadConstraint(this, draft, key, true);
     internal T ReadCurrent<T>(StateKey<T> key) => session.ReadConstraint(this, draft, key, false);
 }

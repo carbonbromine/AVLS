@@ -17,15 +17,16 @@ internal sealed class Participant(RuntimeIdentity runtime, int ordinal, Namespac
 [Flags]
 internal enum OperationUse { External = 1, Participant = 2, Deferred = 4 }
 
-internal abstract class OperationKey(Participant target, SymbolName name, OperationUse use)
+internal abstract class OperationKey(Participant target, SymbolName name, OperationUse use, bool rejectIsTerminal)
 {
     internal Participant Target { get; } = target;
     internal SymbolName Name { get; } = name;
     internal OperationUse Use { get; } = use;
+    internal bool RejectIsTerminal { get; } = rejectIsTerminal;
 }
 
 internal sealed class OperationKey<T>(Participant target, SymbolName name, OperationUse use,
-    Func<T, byte[]> encode, Func<byte[], T> decode) : OperationKey(target, name, use)
+    Func<T, byte[]> encode, Func<byte[], T> decode, bool rejectIsTerminal) : OperationKey(target, name, use, rejectIsTerminal)
 {
     internal FrozenPayload Freeze(T value)
     {
@@ -67,7 +68,11 @@ internal interface IMessageDispatch
 internal readonly record struct WorkId(RuntimeIdentity? Scope, long Sequence);
 
 internal sealed record WorkRecord(WorkId Id, OperationKey Operation, FrozenPayload Payload,
-    LogicalInstant At, long Microstep, WorkId? Cause, Participant? Issuer);
+    LogicalInstant At, long Microstep, WorkId? Cause, Participant? Issuer,
+    ImmutableArray<StateVersionToken> Preconditions = default);
+
+internal sealed record SettlementRecord(WorkId Work, TransactionOutcome Outcome, string Reason,
+    LogicalInstant At, Revision Revision, WorkId? Cause);
 
 internal sealed class FactRecord(SymbolName name, Type payloadType, FrozenPayload payload)
 {
@@ -91,7 +96,7 @@ internal sealed class FactRecord(SymbolName name, Type payloadType, FrozenPayloa
 }
 
 internal sealed record CommitRoot(StateRoot State, ImmutableDictionary<WorkId, WorkRecord> Pending,
-    long Sequence, long Microstep, ImmutableArray<FactRecord> Facts)
+    long Sequence, long Microstep, ImmutableArray<FactRecord> Facts, SettlementRecord? LastSettlement = null)
 {
     internal static CommitRoot Initial(StateRoot state) =>
         new(state, ImmutableDictionary<WorkId, WorkRecord>.Empty, 0, 0, []);

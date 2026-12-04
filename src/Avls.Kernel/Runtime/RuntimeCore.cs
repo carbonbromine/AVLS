@@ -53,19 +53,20 @@ internal sealed class RuntimeConfiguration
     internal StateKey<T> RegisterJson<T>(Owner owner, SymbolName name, T initial) => _state.RegisterJson(owner, name, initial);
 
     internal OperationKey<T> RegisterJsonOperation<T>(Participant participant, SymbolName name, OperationUse use,
-        Func<TransactionContext, T, bool> handler)
+        Func<TransactionContext, T, bool> handler, bool rejectIsTerminal = false)
     {
         EnsureOpen();
         if (!_participants.Contains(participant)) throw new InvalidOperationException("Unknown or foreign participant.");
-        return _messages.RegisterJson(participant, name, use, handler);
+        return _messages.RegisterJson(participant, name, use, handler, rejectIsTerminal);
     }
 
     internal OperationKey<T> RegisterOperation<T>(Participant participant, SymbolName name, OperationUse use,
-        Func<TransactionContext, T, bool> handler, Func<T, byte[]> encode, Func<byte[], T> decode)
+        Func<TransactionContext, T, bool> handler, Func<T, byte[]> encode, Func<byte[], T> decode,
+        bool rejectIsTerminal = false)
     {
         EnsureOpen();
         if (!_participants.Contains(participant)) throw new InvalidOperationException("Unknown or foreign participant.");
-        return _messages.Register(participant, name, use, handler, encode, decode);
+        return _messages.Register(participant, name, use, handler, encode, decode, rejectIsTerminal);
     }
 
     internal QueryKey<TRequest, TResult> RegisterJsonQuery<TRequest, TResult>(Participant participant,
@@ -148,20 +149,24 @@ internal sealed class RuntimeConfiguration
     }
 }
 
-internal enum AdmissionOutcome { Accepted, Rejected, Faulted, Backpressure }
-internal sealed record AdmissionResult(AdmissionOutcome Outcome, WorkId? Work = null, Exception? Error = null);
-internal sealed record ProcessedWork(WorkId Id, TransactionResult Result);
-internal enum AdvanceOutcome { Reached, Rejected, Blocked, Faulted, BudgetExhausted }
-internal sealed record BoundaryReceipt(BoundaryInterval Interval, TransactionResult Result);
+internal enum AdmissionOutcome { Accepted, Rejected, Faulted, Backpressure, Cancelled, Closed }
+internal sealed record AdmissionResult(AdmissionOutcome Outcome, WorkId? Work = null, Exception? Error = null,
+    LogicalInstant? At = null, Revision? Revision = null);
+internal sealed record ProcessedWork(WorkId Id, TransactionResult Result, bool Settled, LogicalInstant At,
+    Revision Revision, WorkId? Cause, SymbolName Operation);
+internal enum AdvanceOutcome { Reached, Rejected, Blocked, Faulted, BudgetExhausted, Cancelled, Closed }
+internal sealed record BoundaryReceipt(BoundaryInterval Interval, TransactionResult Result, Revision Revision);
 internal sealed record AdvanceResult(AdvanceOutcome Outcome, LogicalInstant Now,
     ImmutableArray<BoundaryReceipt> Boundaries, ImmutableArray<ProcessedWork> Work, Exception? Error = null);
 internal sealed record RuntimeBlock(WorkId? Work, BoundaryInterval? Interval, TransactionOutcome Outcome, Exception? Error);
+internal sealed record RecoveryRecord(WorkId? Work, LogicalInstant At, Revision Revision, string Action, string Reason);
 
 internal sealed class RuntimeView(CommitRoot root)
 {
     internal StateSnapshot State { get; } = new(root.State);
     internal ImmutableArray<WorkRecord> Pending => root.OrderedWork().ToImmutableArray();
     internal ImmutableArray<FactRecord> Facts => root.Facts;
+    internal SettlementRecord? LastSettlement => root.LastSettlement;
 }
 
 internal sealed class RuntimeCore
@@ -175,6 +180,10 @@ internal sealed class RuntimeCore
     private readonly int _maxWorkPerInstant;
     private readonly int _maxWorkPerBatch;
     private readonly int _maxMicrosteps;
+    private readonly int _maxIngress;
+    private int _ingress;
+    private bool _closed;
+    private RecoveryRecord? _lastRecovery;
     private readonly BoundaryAction[] _evolution;
     private readonly BoundaryAction[] _coordination;
     private readonly object _gate = new();
@@ -186,6 +195,8 @@ internal sealed class RuntimeCore
     private Exception? _planningFault;
     private RuntimeBlock? _block;
     private readonly AsyncLocal<QueryScope?> _queryScope = new();
+    private readonly AsyncLocal<CallbackScope?> _callbackScope = new();
+    private sealed record CallbackScope(Action<Exception> Poison);
 
     private sealed class QueryScope
     {
@@ -194,7 +205,7 @@ internal sealed class RuntimeCore
 
     internal RuntimeCore(RuntimeConfiguration configuration, LogicalInstant initialTime, int maxDepth = 32,
         int maxPending = 1024, int maxFacts = 1024, int maxBoundaries = 128,
-        int maxWorkPerInstant = 1024, int maxWorkPerBatch = 4096, int maxMicrosteps = 256)
+        int maxWorkPerInstant = 1024, int maxWorkPerBatch = 4096, int maxMicrosteps = 256, int maxIngress = 64)
     {
         if (maxDepth <= 0) throw new ArgumentOutOfRangeException(nameof(maxDepth));
         if (maxPending <= 0) throw new ArgumentOutOfRangeException(nameof(maxPending));
@@ -203,6 +214,8 @@ internal sealed class RuntimeCore
         if (maxWorkPerInstant <= 0) throw new ArgumentOutOfRangeException(nameof(maxWorkPerInstant));
         if (maxWorkPerBatch <= 0) throw new ArgumentOutOfRangeException(nameof(maxWorkPerBatch));
         if (maxMicrosteps <= 0) throw new ArgumentOutOfRangeException(nameof(maxMicrosteps));
+        if (maxIngress <= 0) throw new ArgumentOutOfRangeException(nameof(maxIngress));
+        _maxIngress = maxIngress;
         _configuration = configuration;
         _maxBoundaries = maxBoundaries;
         _maxWorkPerInstant = maxWorkPerInstant;
@@ -221,13 +234,23 @@ internal sealed class RuntimeCore
     internal StateSnapshot Snapshot => new(Volatile.Read(ref _root).State);
     internal RuntimeView View => new(Volatile.Read(ref _root));
     internal RuntimeBlock? Block => Volatile.Read(ref _block);
+    internal RecoveryRecord? LastRecovery => Volatile.Read(ref _lastRecovery);
+    internal bool IsClosed => Volatile.Read(ref _closed);
 
     private void GuardQueryMutation()
     {
-        if (_queryScope.Value is not QueryScope scope) return;
-        var error = new InvalidOperationException("A query cannot mutate the runtime.");
-        Interlocked.CompareExchange(ref scope.Fault, error, null);
-        throw error;
+        if (_queryScope.Value is QueryScope scope)
+        {
+            var error = new InvalidOperationException("A query cannot mutate the runtime.");
+            Interlocked.CompareExchange(ref scope.Fault, error, null);
+            throw error;
+        }
+        if (_callbackScope.Value is CallbackScope callback)
+        {
+            var error = new InvalidOperationException("A runtime callback cannot enter the writer.");
+            callback.Poison(error);
+            throw error;
+        }
     }
 
     internal TResult Query<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request)
@@ -256,40 +279,67 @@ internal sealed class RuntimeCore
         return error;
     }
 
-    internal AdmissionResult Admit<T>(OperationKey<T> operation, T payload, LogicalInstant? at = null)
+    private bool TryEnterIngress()
+    {
+        while (true)
+        {
+            var current = Volatile.Read(ref _ingress);
+            if (current >= _maxIngress) return false;
+            if (Interlocked.CompareExchange(ref _ingress, current + 1, current) == current) return true;
+        }
+    }
+
+    internal AdmissionResult Admit<T>(OperationKey<T> operation, T payload, LogicalInstant? at = null,
+        IReadOnlyList<StateVersionToken>? preconditions = null, CancellationToken cancellationToken = default)
     {
         GuardQueryMutation();
-        lock (_gate)
+        if (cancellationToken.IsCancellationRequested) return new(AdmissionOutcome.Cancelled);
+        if (!TryEnterIngress()) return new(AdmissionOutcome.Backpressure);
+        try
         {
-            if (Reentry() is Exception reentry) return new(AdmissionOutcome.Faulted, Error: reentry);
-            if (!_configuration.Messages.Contains(operation) || (operation.Use & OperationUse.External) == 0)
-                return new(AdmissionOutcome.Rejected);
-            var time = at ?? _root.State.Now;
-            if (time < _root.State.Now) return new(AdmissionOutcome.Rejected);
-            if (_root.Pending.Count >= _maxPending) return new(AdmissionOutcome.Backpressure);
-            _admitting = true;
-            _admissionFault = null;
-            try
+            lock (_gate)
             {
-                var sequence = checked(_root.Sequence + 1);
-                var revision = new Revision(checked(_root.State.Revision.Value + 1));
-                var id = new WorkId(_root.State.Identity, sequence);
-                var work = new WorkRecord(id, operation, operation.Freeze(payload), time,
-                    time == _root.State.Now ? _root.Microstep : 0, null, null);
-                if (_admissionFault is not null) return new(AdmissionOutcome.Faulted, Error: _admissionFault);
-                var next = _root with
+                if (Reentry() is Exception reentry) return new(AdmissionOutcome.Faulted, Error: reentry);
+                if (_closed) return new(AdmissionOutcome.Closed);
+                if (cancellationToken.IsCancellationRequested) return new(AdmissionOutcome.Cancelled);
+                if (!_configuration.Messages.Contains(operation) || (operation.Use & OperationUse.External) == 0)
+                    return new(AdmissionOutcome.Rejected);
+                var time = at ?? _root.State.Now;
+                if (time < _root.State.Now) return new(AdmissionOutcome.Rejected);
+                if (_root.Pending.Count >= _maxPending) return new(AdmissionOutcome.Backpressure);
+                _admitting = true;
+                _admissionFault = null;
+                _callbackScope.Value = new CallbackScope(error => Interlocked.CompareExchange(ref _admissionFault, error, null));
+                try
                 {
-                    State = _root.State with { Revision = revision },
-                    Pending = _root.Pending.Add(id, work),
-                    Sequence = sequence,
-                    Facts = []
-                };
-                Volatile.Write(ref _root, next);
-                return new(AdmissionOutcome.Accepted, id);
+                    if (preconditions?.Count > 1024) return new(AdmissionOutcome.Rejected);
+                    var tokens = preconditions?.ToImmutableArray() ?? [];
+                    foreach (var token in tokens)
+                        if (!ReferenceEquals(token.Scope, _root.State.Identity) || token.Key is null
+                            || !_root.State.Cells.ContainsKey(token.Key))
+                            return new(AdmissionOutcome.Rejected);
+                    var sequence = checked(_root.Sequence + 1);
+                    var revision = new Revision(checked(_root.State.Revision.Value + 1));
+                    var id = new WorkId(_root.State.Identity, sequence);
+                    var work = new WorkRecord(id, operation, operation.Freeze(payload), time,
+                        time == _root.State.Now ? _root.Microstep : 0, null, null, tokens);
+                    if (_admissionFault is not null) return new(AdmissionOutcome.Faulted, Error: _admissionFault);
+                    if (cancellationToken.IsCancellationRequested) return new(AdmissionOutcome.Cancelled);
+                    var next = _root with
+                    {
+                        State = _root.State with { Revision = revision },
+                        Pending = _root.Pending.Add(id, work),
+                        Sequence = sequence,
+                        Facts = []
+                    };
+                    Volatile.Write(ref _root, next);
+                    return new(AdmissionOutcome.Accepted, id, At: time, Revision: revision);
+                }
+                catch (Exception ex) { return new(AdmissionOutcome.Faulted, Error: ex); }
+                finally { _callbackScope.Value = null; _admitting = false; _admissionFault = null; }
             }
-            catch (Exception ex) { return new(AdmissionOutcome.Faulted, Error: ex); }
-            finally { _admitting = false; _admissionFault = null; }
         }
+        finally { Interlocked.Decrement(ref _ingress); }
     }
 
     // Single-step spike entry; uses the same processing path as AdvanceTo.
@@ -299,6 +349,7 @@ internal sealed class RuntimeCore
         lock (_gate)
         {
             if (Reentry() is Exception error) throw error;
+            if (_closed) throw new InvalidOperationException("Runtime is closed.");
             if (_block is not null) throw new InvalidOperationException("Runtime is blocked; explicit retry is required.");
             var work = _root.OrderedWork().FirstOrDefault();
             if (work is null || work.At != _root.State.Now) return null;
@@ -308,27 +359,106 @@ internal sealed class RuntimeCore
 
     private ProcessedWork Process(WorkRecord work)
     {
-        var result = Execute(work.Operation.Target,
-            ctx => _configuration.Messages.Dispatch(work.Operation, work.Payload, ctx), work);
-        if (result.Outcome != TransactionOutcome.Committed)
-            Volatile.Write(ref _block, new RuntimeBlock(work.Id, null, result.Outcome, result.Error));
-        return new ProcessedWork(work.Id, result);
+        TransactionResult result;
+        var settled = false;
+        try
+        {
+            if (!work.Preconditions.IsDefaultOrEmpty && work.Preconditions.Any(token =>
+                token.Key is null || !ReferenceEquals(token.Scope, _root.State.Identity)
+                || !_root.State.Cells.TryGetValue(token.Key, out var cell) || cell.LastWrite != token.Revision))
+            {
+                result = new(TransactionOutcome.Conflict);
+                Settle(work, TransactionOutcome.Conflict, "Local state precondition changed.", true);
+                settled = true;
+            }
+            else
+            {
+                result = Execute(work.Operation.Target,
+                    ctx => _configuration.Messages.Dispatch(work.Operation, work.Payload, ctx), work);
+                settled = result.Outcome == TransactionOutcome.Committed;
+                if (result.Outcome == TransactionOutcome.Rejected && work.Operation.RejectIsTerminal)
+                {
+                    Settle(work, TransactionOutcome.Rejected, "Registered terminal rejection.", true);
+                    settled = true;
+                }
+            }
+        }
+        catch (Exception ex) { result = new(TransactionOutcome.Faulted, ex); }
+        if (!settled) Volatile.Write(ref _block, new RuntimeBlock(work.Id, null, result.Outcome, result.Error));
+        return new ProcessedWork(work.Id, result, settled, _root.State.Now, _root.State.Revision,
+            work.Cause, work.Operation.Name);
     }
 
-    // Explicit caller retry resets the block, never consumes or changes the failed work.
+    private void Settle(WorkRecord work, TransactionOutcome outcome, string reason, bool consumeAtCurrentStep)
+    {
+        var revision = new Revision(checked(_root.State.Revision.Value + 1));
+        var next = _root with
+        {
+            State = _root.State with { Revision = revision },
+            Pending = _root.Pending.Remove(work.Id),
+            Microstep = consumeAtCurrentStep ? work.Microstep : _root.Microstep,
+            Facts = [],
+            LastSettlement = new SettlementRecord(work.Id, outcome, reason, _root.State.Now, revision, work.Cause)
+        };
+        Volatile.Write(ref _root, next);
+    }
+
+    // Explicit trusted operator recovery. A retry never consumes the failed work.
     internal bool RetryBlocked()
     {
         GuardQueryMutation();
         lock (_gate)
         {
             if (Reentry() is Exception error) throw error;
-            if (_block is null) return false;
+            if (_closed || _block is null) return false;
+            Volatile.Write(ref _lastRecovery, new RecoveryRecord(_block.Work, _root.State.Now,
+                _root.State.Revision, "retry", "Explicit operator retry."));
             Volatile.Write(ref _block, null);
             return true;
         }
     }
 
-    internal AdvanceResult AdvanceTo(LogicalInstant target)
+    internal bool SettleBlocked(WorkId id, string reason)
+    {
+        GuardQueryMutation();
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        lock (_gate)
+        {
+            if (Reentry() is Exception error) throw error;
+            if (_closed || _block?.Work != id || !_root.Pending.TryGetValue(id, out var work)) return false;
+            Settle(work, _block.Outcome, reason, true);
+            Volatile.Write(ref _lastRecovery, new RecoveryRecord(id, _root.State.Now,
+                _root.State.Revision, "settle", reason));
+            Volatile.Write(ref _block, null);
+            return true;
+        }
+    }
+
+    internal bool CancelPending(WorkId id)
+    {
+        GuardQueryMutation();
+        lock (_gate)
+        {
+            if (Reentry() is Exception error) throw error;
+            if (_closed || _block?.Work == id || !_root.Pending.TryGetValue(id, out var work) || work.Issuer is not null)
+                return false;
+            Settle(work, TransactionOutcome.Cancelled, "Explicit external cancellation.", false);
+            return true;
+        }
+    }
+
+    internal RuntimeView Close()
+    {
+        GuardQueryMutation();
+        lock (_gate)
+        {
+            if (Reentry() is Exception error) throw error;
+            Volatile.Write(ref _closed, true);
+            return new RuntimeView(_root);
+        }
+    }
+
+    internal AdvanceResult AdvanceTo(LogicalInstant target, CancellationToken cancellationToken = default)
     {
         GuardQueryMutation();
         lock (_gate)
@@ -339,6 +469,8 @@ internal sealed class RuntimeCore
                 new(outcome, _root.State.Now, boundaries.ToImmutable(), processed.ToImmutable(), error);
 
             if (Reentry() is Exception reentry) return Finish(AdvanceOutcome.Faulted, reentry);
+            if (_closed) return Finish(AdvanceOutcome.Closed);
+            if (cancellationToken.IsCancellationRequested) return Finish(AdvanceOutcome.Cancelled);
             if (target < _root.State.Now) return Finish(AdvanceOutcome.Rejected);
             try { _ = target - _root.State.Now; }
             catch (OverflowException ex) { return Finish(AdvanceOutcome.Rejected, ex); }
@@ -350,6 +482,7 @@ internal sealed class RuntimeCore
             long? previousMicrostep = null;
             while (true)
             {
+                if (cancellationToken.IsCancellationRequested) return Finish(AdvanceOutcome.Cancelled);
                 var work = _root.OrderedWork().FirstOrDefault();
                 if (work is not null && work.At == _root.State.Now)
                 {
@@ -361,18 +494,20 @@ internal sealed class RuntimeCore
                     var receipt = Process(work);
                     processed.Add(receipt);
                     workAtInstant++;
-                    if (receipt.Result.Outcome != TransactionOutcome.Committed)
+                    if (!receipt.Settled)
                         return Finish(receipt.Result.Outcome == TransactionOutcome.Faulted
                             ? AdvanceOutcome.Faulted : AdvanceOutcome.Blocked, receipt.Result.Error);
                     continue;
                 }
 
                 if (_root.State.Now == target) return Finish(AdvanceOutcome.Reached);
-                if (boundaries.Count >= _maxBoundaries) return Finish(AdvanceOutcome.BudgetExhausted);
+                if (boundaries.Count >= _maxBoundaries || processed.Count >= _maxWorkPerBatch)
+                    return Finish(AdvanceOutcome.BudgetExhausted);
 
                 BoundaryInterval interval;
                 _planning = true;
                 _planningFault = null;
+                _callbackScope.Value = new CallbackScope(error => Interlocked.CompareExchange(ref _planningFault, error, null));
                 try
                 {
                     interval = _configuration.Planner.Plan(new StateSnapshot(_root.State), target, work?.At);
@@ -383,10 +518,10 @@ internal sealed class RuntimeCore
                     Volatile.Write(ref _block, new RuntimeBlock(null, null, TransactionOutcome.Faulted, ex));
                     return Finish(AdvanceOutcome.Faulted, ex);
                 }
-                finally { _planning = false; _planningFault = null; }
+                finally { _callbackScope.Value = null; _planning = false; _planningFault = null; }
 
                 var result = ExecuteBoundary(interval);
-                boundaries.Add(new BoundaryReceipt(interval, result));
+                boundaries.Add(new BoundaryReceipt(interval, result, _root.State.Revision));
                 if (result.Outcome != TransactionOutcome.Committed)
                 {
                     Volatile.Write(ref _block, new RuntimeBlock(null, interval, result.Outcome, result.Error));
@@ -405,13 +540,14 @@ internal sealed class RuntimeCore
     {
         var session = NewSession();
         _executing = session;
+        _callbackScope.Value = new CallbackScope(session.Poison);
         try
         {
             var result = session.ExecuteBoundary(interval, _evolution, _coordination, out var next);
             if (result.Outcome == TransactionOutcome.Committed) Volatile.Write(ref _root, next);
             return result;
         }
-        finally { _executing = null; }
+        finally { _callbackScope.Value = null; _executing = null; }
     }
 
     // L1.1 trusted spike-only entry; uses exactly the same root and session as registered work.
@@ -421,6 +557,7 @@ internal sealed class RuntimeCore
         lock (_gate)
         {
             if (Reentry() is Exception reentry) return new(TransactionOutcome.Faulted, reentry);
+            if (_closed || _block is not null) return new(TransactionOutcome.Rejected);
             Participant participant;
             try { participant = _configuration.ParticipantOf(owner); }
             catch (Exception ex) { return new(TransactionOutcome.Faulted, ex); }
@@ -436,12 +573,13 @@ internal sealed class RuntimeCore
     {
         var session = NewSession(work);
         _executing = session;
+        _callbackScope.Value = new CallbackScope(session.Poison);
         try
         {
             var result = session.Execute(participant, action, out var next);
             if (result.Outcome == TransactionOutcome.Committed) Volatile.Write(ref _root, next);
             return result;
         }
-        finally { _executing = null; }
+        finally { _callbackScope.Value = null; _executing = null; }
     }
 }

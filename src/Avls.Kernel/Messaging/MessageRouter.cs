@@ -14,7 +14,7 @@ internal sealed class MessageRouter : IMessageDispatch
     private bool _sealed;
 
     internal OperationKey<T> Register<T>(Participant target, SymbolName name, OperationUse use,
-        Func<TransactionContext, T, bool> handler, Func<T, byte[]> encode, Func<byte[], T> decode)
+        Func<TransactionContext, T, bool> handler, Func<T, byte[]> encode, Func<byte[], T> decode, bool rejectIsTerminal = false)
     {
         if (_sealed) throw new InvalidOperationException("Message configuration is frozen.");
         ArgumentNullException.ThrowIfNull(target);
@@ -25,16 +25,16 @@ internal sealed class MessageRouter : IMessageDispatch
         if (use == 0 || (use & ~(OperationUse.External | OperationUse.Participant | OperationUse.Deferred)) != 0)
             throw new ArgumentException("Invalid operation use.", nameof(use));
         if (!_addresses.Add((target, name))) throw new InvalidOperationException("Duplicate operation address.");
-        var key = new OperationKey<T>(target, name, use, encode, decode);
+        var key = new OperationKey<T>(target, name, use, encode, decode, rejectIsTerminal);
         _handlers.Add(key, (context, payload) => handler(context, key.Materialize(payload)));
         return key;
     }
 
     internal OperationKey<T> RegisterJson<T>(Participant target, SymbolName name, OperationUse use,
-        Func<TransactionContext, T, bool> handler) =>
+        Func<TransactionContext, T, bool> handler, bool rejectIsTerminal = false) =>
         Register(target, name, use, handler, value => JsonSerializer.SerializeToUtf8Bytes(value),
             bytes => JsonSerializer.Deserialize<T>(bytes)
-                is T value ? value : throw new InvalidOperationException("Null payload."));
+                is T value ? value : throw new InvalidOperationException("Null payload."), rejectIsTerminal);
 
     internal QueryKey<TRequest, TResult> RegisterJsonQuery<TRequest, TResult>(Participant target,
         SymbolName name, bool external, Func<IStateReader, TRequest, TResult> handler)
