@@ -7,8 +7,20 @@ namespace Avls.Kernel.Transactions;
 
 internal enum TransactionOutcome { Committed, Rejected, Faulted }
 
-internal sealed record TransactionResult(TransactionOutcome Outcome, Exception? Error = null,
-    ImmutableArray<FactRecord> Facts = default);
+internal sealed record TransactionResult
+{
+    internal TransactionResult(TransactionOutcome Outcome, Exception? Error = null,
+        ImmutableArray<FactRecord> Facts = default)
+    {
+        this.Outcome = Outcome;
+        this.Error = Error;
+        this.Facts = Facts.IsDefault ? [] : Facts;
+    }
+
+    internal TransactionOutcome Outcome { get; }
+    internal Exception? Error { get; }
+    internal ImmutableArray<FactRecord> Facts { get; }
+}
 
 internal sealed class StateDraft
 {
@@ -113,12 +125,31 @@ internal sealed class TransactionSession
             throw new InvalidOperationException("Initial state violates a registered constraint.", Fault);
     }
 
-    internal TransactionResult Execute(Participant participant, Func<TransactionContext, bool> action, out CommitRoot next)
+    internal TransactionResult Execute(Participant participant, Func<TransactionContext, bool> action, out CommitRoot next) =>
+        ExecuteCore(() => RunFrame(participant, _root, 1, action), out next);
+
+    internal TransactionResult ExecuteBoundary(BoundaryInterval interval, BoundaryAction[] evolution,
+        BoundaryAction[] coordination, out CommitRoot next) =>
+        ExecuteCore(() =>
+        {
+            if (interval.Start != _before.State.Now || interval.End <= interval.Start)
+                throw new InvalidOperationException("Invalid interval.");
+            _ = interval.Duration;
+            _root.Now = interval.End;
+            _root.Microstep = 0;
+            foreach (var action in evolution)
+                if (!RunFrame(action.Participant, _root, 1, ctx => action.Handler(ctx, interval))) return false;
+            foreach (var action in coordination)
+                if (!RunFrame(action.Participant, _root, 1, ctx => action.Handler(ctx, interval))) return false;
+            return true;
+        }, out next);
+
+    private TransactionResult ExecuteCore(Func<bool> action, out CommitRoot next)
     {
         next = _before;
         try
         {
-            RunFrame(participant, _root, 1, action);
+            if (!action()) _root.Rejected = true;
             if (Fault is not null) return new(TransactionOutcome.Faulted, Fault);
             var valid = !_root.Rejected && Validate(_root);
             if (Fault is not null) return new(TransactionOutcome.Faulted, Fault);

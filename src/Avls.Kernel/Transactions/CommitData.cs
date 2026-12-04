@@ -99,3 +99,15 @@ internal sealed record CommitRoot(StateRoot State, ImmutableDictionary<WorkId, W
     internal IEnumerable<WorkRecord> OrderedWork() => Pending.Values
         .OrderBy(work => work.At).ThenBy(work => work.Microstep).ThenBy(work => work.Id.Sequence);
 }
+
+// Data contract shared by Scheduling and Transactions, not a scheduler implementation.
+[Flags]
+internal enum BoundaryReason { Target = 1, ScheduledWork = 2, Prediction = 4, Grid = 8 }
+
+internal sealed record BoundaryInterval(LogicalInstant Start, LogicalInstant End, BoundaryReason Reason)
+{
+    internal TimeSpan Duration => End - Start;
+    internal bool IsSemantic => (Reason & ~BoundaryReason.Target) != 0;
+}
+
+internal sealed record BoundaryAction(Participant Participant, Func<TransactionContext, BoundaryInterval, bool> Handler);
