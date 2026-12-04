@@ -117,4 +117,127 @@ public sealed class FinalCounterexampleTests
         Assert.Equal(0, runtime.Snapshot.Read(value));
         Assert.Equal(accepted.Work, Assert.Single(runtime.View.Pending).Id);
     }
+
+    /// <summary>F03/F04: a constraint-rejected joint candidate leaves no state, work or fact effects.</summary>
+    [Fact]
+    public void JointConstraintCandidateAndCancellationAreAtomic()
+    {
+        var config = new RuntimeConfiguration();
+        var a = config.RegisterParticipant(new NamespaceId("same"));
+        var b = config.RegisterParticipant(new NamespaceId("same"));
+        var x = config.RegisterJson(config.RegisterOwner(a, new NamespaceId("same")), new SymbolName("value"), 0);
+        var y = config.RegisterJson(config.RegisterOwner(b, new NamespaceId("same")), new SymbolName("value"), 0);
+        config.Allow(a, b);
+        config.Constrain(view => view.ReadCurrent(x) + view.ReadCurrent(y) <= 10);
+        var setB = config.RegisterJsonOperation<int>(b, new SymbolName("set"), OperationUse.Participant,
+            (ctx, n) => { ctx.Write(y, n); return true; });
+        var timer = config.RegisterJsonOperation<int>(a, new SymbolName("timer"), OperationUse.Deferred,
+            (ctx, n) => { ctx.Write(x, n); return true; });
+        var command = config.RegisterJsonOperation<int>(a, new SymbolName("command"), OperationUse.External, (ctx, _) =>
+        {
+            var original = ctx.Defer(timer, 99, new LogicalInstant(2));
+            Assert.False(ctx.TryCandidate(child =>
+            {
+                child.Write(x, 8);
+                child.Invoke(setB, 8);
+                Assert.True(child.Cancel(original));
+                child.Defer(timer, 99, new LogicalInstant(3));
+                child.RecordJsonFact(new SymbolName("rejected"), 1);
+                return true;
+            }));
+            Assert.Equal(0, ctx.ReadCurrent(x));
+            Assert.Equal(0, ctx.ReadCurrent(y));
+            Assert.True(ctx.TryCandidate(child =>
+            {
+                child.Write(x, 6);
+                child.Invoke(setB, 4);
+                Assert.True(child.Cancel(original));
+                child.RecordJsonFact(new SymbolName("accepted"), 1);
+                return true;
+            }));
+            return true;
+        });
+        var runtime = new RuntimeCore(config, LogicalInstant.Zero);
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(command, 0).Outcome);
+        var result = runtime.AdvanceTo(new LogicalInstant(5));
+        Assert.Equal(AdvanceOutcome.Reached, result.Outcome);
+        var receipt = Assert.Single(result.Work);
+        Assert.Equal(TransactionOutcome.Committed, receipt.Result.Outcome);
+        Assert.Equal(new SymbolName("accepted"), Assert.Single(receipt.Result.Facts).Name);
+        Assert.Single(receipt.Result.Scheduled);
+        Assert.Single(receipt.Result.Cancelled);
+        Assert.Equal(6, runtime.Snapshot.Read(x));
+        Assert.Equal(4, runtime.Snapshot.Read(y));
+        Assert.Empty(runtime.View.Pending);
+    }
+
+    /// <summary>F04/F09: normal final-constraint rejection preserves the whole prior time root.</summary>
+    [Fact]
+    public void FinalConstraintRejectionDoesNotAdvanceTime()
+    {
+        var config = new RuntimeConfiguration();
+        var p = config.RegisterParticipant(new NamespaceId("test"));
+        var key = config.RegisterJson(config.RegisterOwner(p, new NamespaceId("test")), new SymbolName("value"), 0);
+        var timer = config.RegisterJsonOperation<int>(p, new SymbolName("timer"), OperationUse.Deferred, (_, _) => true);
+        config.Constrain(view => view.ReadCurrent(key) <= 1);
+        config.RegisterEvolution(p, (ctx, interval) =>
+        {
+            ctx.Write(key, 2);
+            ctx.Defer(timer, 1, interval.End);
+            ctx.RecordJsonFact(new SymbolName("rejected"), 1);
+            return true;
+        });
+        var runtime = new RuntimeCore(config, LogicalInstant.Zero);
+        var result = runtime.AdvanceTo(new LogicalInstant(5));
+        Assert.Equal(AdvanceOutcome.Blocked, result.Outcome);
+        Assert.Equal(TransactionOutcome.Rejected, Assert.Single(result.Boundaries).Result.Outcome);
+        Assert.Equal(LogicalInstant.Zero, runtime.Snapshot.Now);
+        Assert.Equal(Revision.Zero, runtime.Snapshot.Revision);
+        Assert.Equal(0, runtime.Snapshot.Read(key));
+        Assert.Empty(runtime.View.Pending);
+        Assert.Empty(runtime.View.Facts);
+    }
+
+    /// <summary>F12: concurrent producers replay according to recorded admission order, not thread launch order.</summary>
+    [Fact]
+    public async Task ConcurrentAdmissionsReplayRecordedOrder()
+    {
+        static (RuntimeCore, OperationKey<int>, Avls.Kernel.State.StateKey<List<int>>) Assemble()
+        {
+            var config = new RuntimeConfiguration();
+            var p = config.RegisterParticipant(new NamespaceId("test"));
+            var key = config.RegisterJson(config.RegisterOwner(p, new NamespaceId("test")), new SymbolName("log"), new List<int>());
+            var op = config.RegisterJsonOperation<int>(p, new SymbolName("append"), OperationUse.External, (ctx, n) =>
+            {
+                var log = ctx.ReadCurrent(key);
+                log.Add(n);
+                ctx.Write(key, log);
+                return true;
+            });
+            return (new RuntimeCore(config, LogicalInstant.Zero), op, key);
+        }
+        var (runtime, op, key) = Assemble();
+        using var barrier = new Barrier(2);
+        Task<AdmissionResult> Admit(int n) => Task.Run(() =>
+        {
+            if (!barrier.SignalAndWait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            return runtime.Admit(op, n);
+        });
+        var results = await Task.WhenAll(Admit(1), Admit(2)).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.All(results, r => Assert.Equal(AdmissionOutcome.Accepted, r.Outcome));
+        var order = runtime.View.Pending.Select(w => w.ReadPayload(op)).ToArray();
+        Assert.Equal(new[] { 1, 2 }, order.OrderBy(n => n));
+        Assert.Equal(AdvanceOutcome.Reached, runtime.AdvanceTo(LogicalInstant.Zero).Outcome);
+        Assert.Equal(order, runtime.Snapshot.Read(key));
+        var (replay, replayOp, replayKey) = Assemble();
+        foreach (var n in order)
+            Assert.Equal(AdmissionOutcome.Accepted, replay.Admit(replayOp, n).Outcome);
+        Assert.Equal(AdvanceOutcome.Reached, replay.AdvanceTo(LogicalInstant.Zero).Outcome);
+        Assert.Equal(order, replay.Snapshot.Read(replayKey));
+        var (reverse, reverseOp, reverseKey) = Assemble();
+        foreach (var n in Enumerable.Reverse(order))
+            Assert.Equal(AdmissionOutcome.Accepted, reverse.Admit(reverseOp, n).Outcome);
+        Assert.Equal(AdvanceOutcome.Reached, reverse.AdvanceTo(LogicalInstant.Zero).Outcome);
+        Assert.Equal(Enumerable.Reverse(order), reverse.Snapshot.Read(reverseKey));
+    }
 }
