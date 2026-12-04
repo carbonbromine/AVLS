@@ -1,7 +1,7 @@
-# AVLS — AI Virtual Life System（新内核重构 · Layer 0 阶段）
+# AVLS — AI Virtual Life System（新内核重构 · Layer 1 开发中）
 
-- **当前状态**：`Kernel Redesign · Layer 0 (Primitives)` 已完成首次实现与独立验收测试。
-- **重要说明**：**当前仓库尚无可启动的 Runtime、L1–L3 内核服务、Life Core、插件宿主或任何人生模拟业务功能。**
+- **当前状态**：L0 原语已实现，L1.1 State / Transactions 纵向原型已实现并通过阶段 CI。
+- **重要说明**：当前只有内部 L1.1 事务运行入口，尚无完整公开 Runtime、Messaging、Scheduling、L2–L3、Life Core 或插件宿主。
 - **技术栈基线**：`.NET 9.0 (net9.0)` · `C# latest` · `Nullable=enable` · `TreatWarningsAsErrors=true` · `GenerateDocumentationFile=true`
 - **开源协议**：[MIT License](./LICENSE)
 
@@ -18,14 +18,14 @@ L3 Runtime Hosting                  [未开发] 装配与生命周期
                   ↓
 L2 Runtime Services                 [未开发] 任务、资源、外部执行、通知
                   ↓
-L1 Runtime Foundation               [未开发] 状态、事务、通信、调度
+L1 Runtime Foundation               [开发中] 状态、事务、通信、调度、运行协调
                   ↓
 L0 Primitives                       [已实现] 纯基础不可变值对象（本阶段）
                   ↓
 .NET Base Class Library (BCL)
 ```
 
-本阶段（**D2-L0**）仅在 `Avls.Kernel.Primitives` 命名空间中提供四个独立、不可变、零第三方依赖的公开值对象，以及一个内部校验辅助类：
+L0 阶段（**D2-L0**）在 `Avls.Kernel.Primitives` 命名空间中提供四个独立、不可变、零第三方依赖的公开值对象，以及一个内部校验辅助类：
 
 | 类型 | 可见性 | 简要职责 |
 |---|---|---|
@@ -39,7 +39,7 @@ L0 Primitives                       [已实现] 纯基础不可变值对象（�
 
 ---
 
-## 2. 仓库目录结构
+## 2. 仓库目录结构（L0 基线；L1 新增见下）
 
 ```text
 AIVirtualLifeSystem/
@@ -74,9 +74,17 @@ AIVirtualLifeSystem/
 
 ---
 
+### L1.1 新增目录
+
+- `src/Avls.Kernel/State/`：类型化状态、冻结值、快照。
+- `src/Avls.Kernel/Transactions/`：事务草稿、受限帧、约束和候选。
+- `src/Avls.Kernel/Runtime/`：最小内部运行实例、统一发布。
+- `tests/Avls.Kernel.Tests/Transactions/`：阶段反例测试。
+- `.github/workflows/build-and-test.yml`：持续集成；`global.json` 约束 SDK 主版本为 9。
+
 ## 3. 构建与测试
 
-环境要求：`.NET 9.0 SDK`（当前验证版本 `9.0.311`）。
+环境要求：`.NET 9.0 SDK`（L1 阶段 CI 验证版本 `9.0.321`）。
 
 在仓库根目录执行：
 
@@ -96,7 +104,8 @@ dotnet sln Avls.sln list
 
 ## 4. 活跃文档与历史基线
 
-- **活跃规格**：[docs/architecture/layer0_spec.md](./docs/architecture/layer0_spec.md)
+- **活跃规格**：[Layer 0](./docs/architecture/layer0_spec.md)，[Layer 1 阶段规格](./docs/architecture/layer1_spec.md)。
+- **L1 执行契约与证据**：[指导文档](./docs/dev/layer1_development_guide.md)、[架构决策](./docs/architecture/layer1_decisions.md)、[执行报告](./docs/dev/layer1_execution_report.md)。
 - **执行与验收报告**：[docs/dev/layer0_execution_report.md](./docs/dev/layer0_execution_report.md)
 - **历史基线说明**：旧版 M1 / M1 V2 源码、测试与规格文档已从当前重构分支活跃工作区移除，不再参与编译、测试或作为活跃开发依据；其完整历史状态保留在 Git 提交 `main@4d5338943afdf84cb31803637bc5caf0347a69ed`，可通过 `git show 4d5338943afdf84cb31803637bc5caf0347a69ed:<path>` 或独立 worktree 随时查阅恢复。
 
