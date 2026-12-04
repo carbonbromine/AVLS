@@ -8,7 +8,8 @@ using Avls.Kernel.Transactions;
 
 namespace Avls.Kernel.Runtime;
 
-internal sealed class RuntimeConfiguration
+/// <summary>Trusted static assembly entry; a configuration can create exactly one runtime.</summary>
+public sealed class RuntimeConfiguration
 {
     private readonly StateCatalog _state = new();
     private readonly HashSet<Participant> _participants = [];
@@ -26,7 +27,8 @@ internal sealed class RuntimeConfiguration
     internal BoundaryAction[] Evolution() => _evolution.ToArray();
     internal BoundaryAction[] Coordination() => _coordination.ToArray();
 
-    internal Participant RegisterParticipant(NamespaceId name)
+    /// <summary>Register a participant identity; namespace labels need not be unique.</summary>
+    public Participant RegisterParticipant(NamespaceId name)
     {
         EnsureOpen();
         if (!name.IsValid) throw new ArgumentException("Invalid participant name.", nameof(name));
@@ -35,7 +37,8 @@ internal sealed class RuntimeConfiguration
         return participant;
     }
 
-    internal Owner RegisterOwner(Participant participant, NamespaceId name)
+    /// <summary>Register an independent state owner for a known participant.</summary>
+    public Owner RegisterOwner(Participant participant, NamespaceId name)
     {
         EnsureOpen();
         if (!_participants.Contains(participant)) throw new InvalidOperationException("Unknown or foreign participant.");
@@ -47,12 +50,15 @@ internal sealed class RuntimeConfiguration
     // Internal L1.1 test convenience; real extension registration is explicit.
     internal Owner RegisterOwner(NamespaceId name) => RegisterOwner(RegisterParticipant(name), name);
 
-    internal StateKey<T> Register<T>(Owner owner, SymbolName name, T initial,
+    /// <summary>Register a typed state definition using trusted pure lossless encode/decode functions.</summary>
+    public StateKey<T> Register<T>(Owner owner, SymbolName name, T initial,
         Func<T, byte[]> encode, Func<byte[], T> decode) => _state.Register(owner, name, initial, encode, decode);
 
-    internal StateKey<T> RegisterJson<T>(Owner owner, SymbolName name, T initial) => _state.RegisterJson(owner, name, initial);
+    /// <summary>Register a state using an explicitly selected suitable JSON representation.</summary>
+    public StateKey<T> RegisterJson<T>(Owner owner, SymbolName name, T initial) => _state.RegisterJson(owner, name, initial);
 
-    internal OperationKey<T> RegisterJsonOperation<T>(Participant participant, SymbolName name, OperationUse use,
+    /// <summary>Register a typed mutating operation with an explicit JSON payload codec and route policy.</summary>
+    public OperationKey<T> RegisterJsonOperation<T>(Participant participant, SymbolName name, OperationUse use,
         Func<TransactionContext, T, bool> handler, bool rejectIsTerminal = false)
     {
         EnsureOpen();
@@ -60,7 +66,8 @@ internal sealed class RuntimeConfiguration
         return _messages.RegisterJson(participant, name, use, handler, rejectIsTerminal);
     }
 
-    internal OperationKey<T> RegisterOperation<T>(Participant participant, SymbolName name, OperationUse use,
+    /// <summary>Register a typed mutating operation with a trusted custom payload codec.</summary>
+    public OperationKey<T> RegisterOperation<T>(Participant participant, SymbolName name, OperationUse use,
         Func<TransactionContext, T, bool> handler, Func<T, byte[]> encode, Func<byte[], T> decode,
         bool rejectIsTerminal = false)
     {
@@ -69,7 +76,8 @@ internal sealed class RuntimeConfiguration
         return _messages.Register(participant, name, use, handler, encode, decode, rejectIsTerminal);
     }
 
-    internal QueryKey<TRequest, TResult> RegisterJsonQuery<TRequest, TResult>(Participant participant,
+    /// <summary>Register a pure typed read-only query with JSON request and response isolation.</summary>
+    public QueryKey<TRequest, TResult> RegisterJsonQuery<TRequest, TResult>(Participant participant,
         SymbolName name, bool external, Func<IStateReader, TRequest, TResult> handler)
     {
         EnsureOpen();
@@ -77,7 +85,8 @@ internal sealed class RuntimeConfiguration
         return _messages.RegisterJsonQuery(participant, name, external, handler);
     }
 
-    internal void Allow(Participant caller, Participant target)
+    /// <summary>Grant a participant permission to call another participant's permitted routes.</summary>
+    public void Allow(Participant caller, Participant target)
     {
         EnsureOpen();
         if (!_participants.Contains(caller) || !_participants.Contains(target))
@@ -87,22 +96,26 @@ internal sealed class RuntimeConfiguration
 
     internal void Allow(Owner caller, Owner target) => Allow(ParticipantOf(caller), ParticipantOf(target));
 
-    internal void RegisterPrediction(Func<StateSnapshot, LogicalInstant, LogicalInstant?> provider)
+    /// <summary>Register a pure provider of the next necessary logical boundary.</summary>
+    public void RegisterPrediction(Func<StateSnapshot, LogicalInstant, LogicalInstant?> provider)
     {
         EnsureOpen();
         _planner.RegisterPrediction(provider);
     }
 
-    internal void RegisterGrid(LogicalInstant origin, TimeSpan period)
+    /// <summary>Register a fixed-origin positive sampling grid.</summary>
+    public void RegisterGrid(LogicalInstant origin, TimeSpan period)
     {
         EnsureOpen();
         _planner.RegisterGrid(origin, period);
     }
 
-    internal void RegisterEvolution(Participant participant, Func<TransactionContext, BoundaryInterval, bool> handler) =>
+    /// <summary>Register a synchronous interval evolution callback for a participant.</summary>
+    public void RegisterEvolution(Participant participant, Func<TransactionContext, BoundaryInterval, bool> handler) =>
         RegisterBoundaryAction(_evolution, participant, handler);
 
-    internal void RegisterBoundary(Participant participant, Func<TransactionContext, BoundaryInterval, bool> handler) =>
+    /// <summary>Register mandatory boundary coordination after all interval evolution callbacks.</summary>
+    public void RegisterBoundary(Participant participant, Func<TransactionContext, BoundaryInterval, bool> handler) =>
         RegisterBoundaryAction(_coordination, participant, handler);
 
     private void RegisterBoundaryAction(List<BoundaryAction> actions, Participant participant,
@@ -114,7 +127,8 @@ internal sealed class RuntimeConfiguration
         actions.Add(new BoundaryAction(participant, handler));
     }
 
-    internal void Constrain(Func<ConstraintView, bool> constraint)
+    /// <summary>Register a pure ordered initial and final constraint.</summary>
+    public void Constrain(Func<ConstraintView, bool> constraint)
     {
         EnsureOpen();
         ArgumentNullException.ThrowIfNull(constraint);
@@ -149,27 +163,151 @@ internal sealed class RuntimeConfiguration
     }
 }
 
-internal enum AdmissionOutcome { Accepted, Rejected, Faulted, Backpressure, Cancelled, Closed }
-internal sealed record AdmissionResult(AdmissionOutcome Outcome, WorkId? Work = null, Exception? Error = null,
-    LogicalInstant? At = null, Revision? Revision = null);
-internal sealed record ProcessedWork(WorkId Id, TransactionResult Result, bool Settled, LogicalInstant At,
-    Revision Revision, WorkId? Cause, SymbolName Operation);
-internal enum AdvanceOutcome { Reached, Rejected, Blocked, Faulted, BudgetExhausted, Cancelled, Closed }
-internal sealed record BoundaryReceipt(BoundaryInterval Interval, TransactionResult Result, Revision Revision);
-internal sealed record AdvanceResult(AdvanceOutcome Outcome, LogicalInstant Now,
-    ImmutableArray<BoundaryReceipt> Boundaries, ImmutableArray<ProcessedWork> Work, Exception? Error = null);
-internal sealed record RuntimeBlock(WorkId? Work, BoundaryInterval? Interval, TransactionOutcome Outcome, Exception? Error);
-internal sealed record RecoveryRecord(WorkId? Work, LogicalInstant At, Revision Revision, string Action, string Reason);
-
-internal sealed class RuntimeView(CommitRoot root)
+/// <summary>Outcome before or at formal external admission.</summary>
+public enum AdmissionOutcome
 {
-    internal StateSnapshot State { get; } = new(root.State);
-    internal ImmutableArray<WorkRecord> Pending => root.OrderedWork().ToImmutableArray();
-    internal ImmutableArray<FactRecord> Facts => root.Facts;
-    internal SettlementRecord? LastSettlement => root.LastSettlement;
+    /// <summary>Work is durably pending for the lifetime of this runtime.</summary>
+    Accepted,
+    /// <summary>Invalid or unauthorized input.</summary>
+    Rejected,
+    /// <summary>Unexpected admission error.</summary>
+    Faulted,
+    /// <summary>Ingress or pending capacity exhausted before acceptance.</summary>
+    Backpressure,
+    /// <summary>Cancelled before acceptance.</summary>
+    Cancelled,
+    /// <summary>Runtime is closed.</summary>
+    Closed
 }
 
-internal sealed class RuntimeCore
+/// <summary>Formal input admission receipt, distinct from processing.</summary>
+/// <param name="Outcome">Admission outcome.</param>
+/// <param name="Work">Assigned work identity on acceptance.</param>
+/// <param name="Error">Optional diagnostic error.</param>
+/// <param name="At">Logical effective instant on acceptance.</param>
+/// <param name="Revision">Acceptance revision.</param>
+public sealed record AdmissionResult(AdmissionOutcome Outcome, WorkId? Work = null, Exception? Error = null,
+    LogicalInstant? At = null, Revision? Revision = null);
+
+/// <summary>Receipt for an attempted pending work item.</summary>
+/// <param name="Id">Work identity.</param>
+/// <param name="Result">Business result or settlement result.</param>
+/// <param name="Settled">True if the item is terminally consumed.</param>
+/// <param name="At">Processing instant.</param>
+/// <param name="Revision">Observed root revision after the attempt.</param>
+/// <param name="Cause">Direct causal work.</param>
+/// <param name="Operation">Registered operation name.</param>
+public sealed record ProcessedWork(WorkId Id, TransactionResult Result, bool Settled, LogicalInstant At,
+    Revision Revision, WorkId? Cause, SymbolName Operation);
+
+/// <summary>Outcome of one bounded explicit advance batch.</summary>
+public enum AdvanceOutcome
+{
+    /// <summary>Target reached and all due accepted work settled.</summary>
+    Reached,
+    /// <summary>Invalid target or nonrepresentable span.</summary>
+    Rejected,
+    /// <summary>Necessary work or interval remains blocked.</summary>
+    Blocked,
+    /// <summary>New fault in this batch.</summary>
+    Faulted,
+    /// <summary>Budget reached; unprocessed work remains pending.</summary>
+    BudgetExhausted,
+    /// <summary>Cancellation observed at a safe boundary.</summary>
+    Cancelled,
+    /// <summary>Runtime is closed.</summary>
+    Closed
+}
+
+/// <summary>Receipt for a boundary transaction attempt.</summary>
+/// <param name="Interval">Proposed interval and reasons.</param>
+/// <param name="Result">Transaction result.</param>
+/// <param name="Revision">Observed root revision after the attempt.</param>
+public sealed record BoundaryReceipt(BoundaryInterval Interval, TransactionResult Result, Revision Revision);
+
+/// <summary>Bounded trace and actual logical progress of an advance call.</summary>
+/// <param name="Outcome">Advance outcome.</param>
+/// <param name="Now">Actual committed instant.</param>
+/// <param name="Boundaries">Attempted intervals in order.</param>
+/// <param name="Work">Attempted work in order.</param>
+/// <param name="Error">Optional diagnostic error.</param>
+public sealed record AdvanceResult(AdvanceOutcome Outcome, LogicalInstant Now,
+    ImmutableArray<BoundaryReceipt> Boundaries, ImmutableArray<ProcessedWork> Work, Exception? Error = null);
+
+/// <summary>Diagnostic for the currently blocked work or interval.</summary>
+/// <param name="Work">Blocked work identity, if any.</param>
+/// <param name="Interval">Failed interval, if planned.</param>
+/// <param name="Outcome">Failure category.</param>
+/// <param name="Error">Optional diagnostic exception.</param>
+public sealed record RuntimeBlock(WorkId? Work, BoundaryInterval? Interval, TransactionOutcome Outcome, Exception? Error);
+
+/// <summary>Most recent explicit operator recovery diagnostic.</summary>
+/// <param name="Work">Affected work, if any.</param>
+/// <param name="At">Recovery instant.</param>
+/// <param name="Revision">Observed revision.</param>
+/// <param name="Action">Explicit recovery action.</param>
+/// <param name="Reason">Human-readable reason.</param>
+public sealed record RecoveryRecord(WorkId? Work, LogicalInstant At, Revision Revision, string Action, string Reason);
+
+/// <summary>Read-only projection of one immutable pending work record.</summary>
+public sealed class PendingWork
+{
+    private readonly WorkRecord work;
+    internal PendingWork(WorkRecord work) => this.work = work;
+    /// <summary>Stable work identity.</summary>
+    public WorkId Id => work.Id;
+    /// <summary>Registered operation.</summary>
+    public OperationKey Operation => work.Operation;
+    /// <summary>Scheduled effective instant.</summary>
+    public LogicalInstant At => work.At;
+    /// <summary>Stable same-instant microstep.</summary>
+    public long Microstep => work.Microstep;
+    /// <summary>Direct causal work, if any.</summary>
+    public WorkId? Cause => work.Cause;
+    /// <summary>Issuing participant; null for external inputs.</summary>
+    public Participant? Issuer => work.Issuer;
+    /// <summary>Accepted committed state-item preconditions.</summary>
+    public ImmutableArray<StateVersionToken> Preconditions => work.Preconditions.IsDefault ? [] : work.Preconditions;
+    /// <summary>Read a detached typed payload using the exact registered address.</summary>
+    public T ReadPayload<T>(OperationKey<T> operation)
+    {
+        if (!ReferenceEquals(operation, work.Operation)) throw new InvalidOperationException("Operation mismatch.");
+        return operation.Materialize(work.Payload);
+    }
+}
+
+/// <summary>Consistent immutable projection of one published runtime root.</summary>
+public sealed class RuntimeView
+{
+    private readonly CommitRoot root;
+    internal RuntimeView(CommitRoot root)
+    { this.root = root; State = new StateSnapshot(root.State); }
+    /// <summary>State/time/revision from the same root as pending work and facts.</summary>
+    public StateSnapshot State { get; }
+    /// <summary>Pending work sorted by logical instant, microstep and sequence.</summary>
+    public ImmutableArray<PendingWork> Pending => root.OrderedWork().Select(work => new PendingWork(work)).ToImmutableArray();
+    /// <summary>Facts from the latest root-changing transaction.</summary>
+    public ImmutableArray<FactRecord> Facts => root.Facts;
+    /// <summary>Most recent explicit terminal settlement record.</summary>
+    public SettlementRecord? LastSettlement => root.LastSettlement;
+}
+
+/// <summary>Restricted external command and query entry. It has no snapshot, advance or operator authority.</summary>
+public sealed class RuntimeClient
+{
+    private readonly RuntimeCore runtime;
+    internal RuntimeClient(RuntimeCore runtime) => this.runtime = runtime;
+    /// <summary>Admit a registered external command, optionally with committed local preconditions.</summary>
+    public AdmissionResult Admit<T>(OperationKey<T> operation, T payload, LogicalInstant? at = null,
+        IReadOnlyList<StateVersionToken>? preconditions = null, CancellationToken cancellationToken = default) =>
+        runtime.Admit(operation, payload, at, preconditions, cancellationToken);
+    /// <summary>Run an externally exposed query against a fixed committed root.</summary>
+    public TResult Query<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request) =>
+        runtime.Query(key, request);
+}
+
+/// <summary>Trusted runtime operator and single commit authority; use Client for restricted external access.</summary>
+public sealed class RuntimeCore
 {
     private readonly RuntimeConfiguration _configuration;
     private readonly Func<ConstraintView, bool>[] _constraints;
@@ -203,7 +341,8 @@ internal sealed class RuntimeCore
         internal Exception? Fault;
     }
 
-    internal RuntimeCore(RuntimeConfiguration configuration, LogicalInstant initialTime, int maxDepth = 32,
+    /// <summary>Create and freeze a runtime with positive bounded execution and admission limits.</summary>
+    public RuntimeCore(RuntimeConfiguration configuration, LogicalInstant initialTime, int maxDepth = 32,
         int maxPending = 1024, int maxFacts = 1024, int maxBoundaries = 128,
         int maxWorkPerInstant = 1024, int maxWorkPerBatch = 4096, int maxMicrosteps = 256, int maxIngress = 64)
     {
@@ -231,11 +370,18 @@ internal sealed class RuntimeCore
         NewSession().CheckInitial();
     }
 
-    internal StateSnapshot Snapshot => new(Volatile.Read(ref _root).State);
-    internal RuntimeView View => new(Volatile.Read(ref _root));
-    internal RuntimeBlock? Block => Volatile.Read(ref _block);
-    internal RecoveryRecord? LastRecovery => Volatile.Read(ref _lastRecovery);
-    internal bool IsClosed => Volatile.Read(ref _closed);
+    /// <summary>Read the current committed state snapshot without waiting for a writer.</summary>
+    public StateSnapshot Snapshot => new(Volatile.Read(ref _root).State);
+    /// <summary>Read a consistent committed view including pending work and facts.</summary>
+    public RuntimeView View => new(Volatile.Read(ref _root));
+    /// <summary>Current operator-visible blocked diagnostic, separate from the domain root.</summary>
+    public RuntimeBlock? Block => Volatile.Read(ref _block);
+    /// <summary>Most recent explicit recovery action.</summary>
+    public RecoveryRecord? LastRecovery => Volatile.Read(ref _lastRecovery);
+    /// <summary>Whether the runtime refuses further writes and time advance.</summary>
+    public bool IsClosed => Volatile.Read(ref _closed);
+    /// <summary>Restricted external access to registered queries and commands.</summary>
+    public RuntimeClient Client => new(this);
 
     private void GuardQueryMutation()
     {
@@ -253,7 +399,8 @@ internal sealed class RuntimeCore
         }
     }
 
-    internal TResult Query<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request)
+    /// <summary>Read an exposed query against a stable committed view.</summary>
+    public TResult Query<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request)
     {
         if (!_configuration.Messages.ContainsQuery(key) || !key.External)
             throw new InvalidOperationException("Unknown or nonexternal query.");
@@ -289,7 +436,8 @@ internal sealed class RuntimeCore
         }
     }
 
-    internal AdmissionResult Admit<T>(OperationKey<T> operation, T payload, LogicalInstant? at = null,
+    /// <summary>Formally admit an external input; acceptance is not processing success.</summary>
+    public AdmissionResult Admit<T>(OperationKey<T> operation, T payload, LogicalInstant? at = null,
         IReadOnlyList<StateVersionToken>? preconditions = null, CancellationToken cancellationToken = default)
     {
         GuardQueryMutation();
@@ -404,7 +552,8 @@ internal sealed class RuntimeCore
     }
 
     // Explicit trusted operator recovery. A retry never consumes the failed work.
-    internal bool RetryBlocked()
+    /// <summary>Explicitly release the current block for a later caller-driven retry.</summary>
+    public bool RetryBlocked()
     {
         GuardQueryMutation();
         lock (_gate)
@@ -418,7 +567,8 @@ internal sealed class RuntimeCore
         }
     }
 
-    internal bool SettleBlocked(WorkId id, string reason)
+    /// <summary>Explicitly and atomically settle a blocked necessary work item; trusted operator authority only.</summary>
+    public bool SettleBlocked(WorkId id, string reason)
     {
         GuardQueryMutation();
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
@@ -434,7 +584,8 @@ internal sealed class RuntimeCore
         }
     }
 
-    internal bool CancelPending(WorkId id)
+    /// <summary>Cancel a pending external input, excluding blocked work and internal necessary work.</summary>
+    public bool CancelPending(WorkId id)
     {
         GuardQueryMutation();
         lock (_gate)
@@ -447,7 +598,8 @@ internal sealed class RuntimeCore
         }
     }
 
-    internal RuntimeView Close()
+    /// <summary>Close mutation and advance, retaining last committed state and all pending work.</summary>
+    public RuntimeView Close()
     {
         GuardQueryMutation();
         lock (_gate)
@@ -458,7 +610,8 @@ internal sealed class RuntimeCore
         }
     }
 
-    internal AdvanceResult AdvanceTo(LogicalInstant target, CancellationToken cancellationToken = default)
+    /// <summary>Drive a bounded logical advance with safe-boundary cancellation and explicit continuation.</summary>
+    public AdvanceResult AdvanceTo(LogicalInstant target, CancellationToken cancellationToken = default)
     {
         GuardQueryMutation();
         lock (_gate)

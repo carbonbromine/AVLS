@@ -5,9 +5,23 @@ using Avls.Kernel.State;
 
 namespace Avls.Kernel.Transactions;
 
-internal enum TransactionOutcome { Committed, Rejected, Conflict, Cancelled, Faulted }
+/// <summary>Business execution or explicit work settlement outcome.</summary>
+public enum TransactionOutcome
+{
+    /// <summary>Successful transaction.</summary>
+    Committed,
+    /// <summary>Normal rule or constraint rejection.</summary>
+    Rejected,
+    /// <summary>Stale scoped precondition.</summary>
+    Conflict,
+    /// <summary>Explicit cancellation before consumption.</summary>
+    Cancelled,
+    /// <summary>Unexpected error or invariant violation.</summary>
+    Faulted
+}
 
-internal sealed record TransactionResult
+/// <summary>Immutable result of a transaction attempt, not an admission receipt.</summary>
+public sealed record TransactionResult
 {
     internal TransactionResult(TransactionOutcome Outcome, Exception? Error = null,
         ImmutableArray<FactRecord> Facts = default, ImmutableArray<StateKey> Written = default)
@@ -18,10 +32,14 @@ internal sealed record TransactionResult
         this.Written = Written.IsDefault ? [] : Written;
     }
 
-    internal TransactionOutcome Outcome { get; }
-    internal Exception? Error { get; }
-    internal ImmutableArray<FactRecord> Facts { get; }
-    internal ImmutableArray<StateKey> Written { get; }
+    /// <summary>Execution outcome.</summary>
+    public TransactionOutcome Outcome { get; }
+    /// <summary>Optional diagnostic exception; not authoritative domain state.</summary>
+    public Exception? Error { get; }
+    /// <summary>Facts published by this successful transaction.</summary>
+    public ImmutableArray<FactRecord> Facts { get; }
+    /// <summary>Explicitly written state addresses in stable first-write order.</summary>
+    public ImmutableArray<StateKey> Written { get; }
 }
 
 internal sealed class StateDraft
@@ -421,33 +439,61 @@ internal sealed class TransactionSession
     }
 }
 
-internal sealed class TransactionContext(TransactionSession session, TransactionFrame frame)
+/// <summary>Short-lived participant capability bound to the active synchronous transaction frame.</summary>
+public sealed class TransactionContext
 {
-    internal LogicalInstant BeforeTime => session.Time(frame, true);
-    internal LogicalInstant Now => session.Time(frame, false);
-    internal Revision LastWriteBefore<T>(StateKey<T> key) => session.LastWrite(frame, key, true);
-    internal Revision LastWriteCurrent<T>(StateKey<T> key) => session.LastWrite(frame, key, false);
-    internal T ReadBefore<T>(StateKey<T> key) => session.Read(frame, key, true);
-    internal T ReadCurrent<T>(StateKey<T> key) => session.Read(frame, key, false);
-    internal void Write<T>(StateKey<T> key, T value) => session.Write(frame, key, value);
-    internal void Invoke<T>(OperationKey<T> operation, T value) => session.Invoke(frame, operation, value);
+    private readonly TransactionSession session;
+    private readonly TransactionFrame frame;
+    internal TransactionContext(TransactionSession session, TransactionFrame frame)
+    { this.session = session; this.frame = frame; }
+    /// <summary>Initial logical instant of the transaction.</summary>
+    public LogicalInstant BeforeTime => session.Time(frame, true);
+    /// <summary>Current proposed logical instant.</summary>
+    public LogicalInstant Now => session.Time(frame, false);
+    /// <summary>Committed initial state-item revision.</summary>
+    public Revision LastWriteBefore<T>(StateKey<T> key) => session.LastWrite(frame, key, true);
+    /// <summary>Draft state-item revision; not a committed external token.</summary>
+    public Revision LastWriteCurrent<T>(StateKey<T> key) => session.LastWrite(frame, key, false);
+    /// <summary>Read the initial committed value.</summary>
+    public T ReadBefore<T>(StateKey<T> key) => session.Read(frame, key, true);
+    /// <summary>Read the latest detached draft value.</summary>
+    public T ReadCurrent<T>(StateKey<T> key) => session.Read(frame, key, false);
+    /// <summary>Replace a state value owned by the active participant.</summary>
+    public void Write<T>(StateKey<T> key, T value) => session.Write(frame, key, value);
+    /// <summary>Invoke an explicitly authorized registered participant within this transaction.</summary>
+    public void Invoke<T>(OperationKey<T> operation, T value) => session.Invoke(frame, operation, value);
     internal void Invoke(Owner target, Func<TransactionContext, bool> action) => session.InvokeSpike(frame, target, action);
-    internal WorkId Defer<T>(OperationKey<T> operation, T value, LogicalInstant? at = null) => session.Defer(frame, operation, value, at);
-    internal bool Cancel(WorkId id) => session.Cancel(frame, id);
-    internal void RecordJsonFact<T>(SymbolName name, T value) => session.RecordJsonFact(frame, name, value);
-    internal TResult QueryBefore<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request) =>
+    /// <summary>Stage necessary registered work, published only on commit.</summary>
+    public WorkId Defer<T>(OperationKey<T> operation, T value, LogicalInstant? at = null) => session.Defer(frame, operation, value, at);
+    /// <summary>Stage cancellation of a pending work item issued by this participant.</summary>
+    public bool Cancel(WorkId id) => session.Cancel(frame, id);
+    /// <summary>Stage a typed JSON fact using an explicitly suitable value type.</summary>
+    public void RecordJsonFact<T>(SymbolName name, T value) => session.RecordJsonFact(frame, name, value);
+    /// <summary>Execute a registered read-only query against Before.</summary>
+    public TResult QueryBefore<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request) =>
         session.Query(frame, key, request, true);
-    internal TResult QueryCurrent<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request) =>
+    /// <summary>Execute a registered read-only query against Current.</summary>
+    public TResult QueryCurrent<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request) =>
         session.Query(frame, key, request, false);
-    internal bool TryCandidate(Func<TransactionContext, bool> action) => session.TryCandidate(frame, action);
+    /// <summary>Run a one-level isolated candidate and merge only on acceptance.</summary>
+    public bool TryCandidate(Func<TransactionContext, bool> action) => session.TryCandidate(frame, action);
 }
 
-internal sealed class ConstraintView(TransactionSession session, StateDraft draft)
+/// <summary>Short-lived read-only view passed to ordered final constraints.</summary>
+public sealed class ConstraintView
 {
-    internal LogicalInstant BeforeTime => session.ConstraintTime(this, draft, true);
-    internal LogicalInstant Now => session.ConstraintTime(this, draft, false);
-    internal T ReadBefore<T>(StateKey<T> key) => session.ReadConstraint(this, draft, key, true);
-    internal T ReadCurrent<T>(StateKey<T> key) => session.ReadConstraint(this, draft, key, false);
+    private readonly TransactionSession session;
+    private readonly StateDraft draft;
+    internal ConstraintView(TransactionSession session, StateDraft draft)
+    { this.session = session; this.draft = draft; }
+    /// <summary>Initial logical instant.</summary>
+    public LogicalInstant BeforeTime => session.ConstraintTime(this, draft, true);
+    /// <summary>Proposed final logical instant.</summary>
+    public LogicalInstant Now => session.ConstraintTime(this, draft, false);
+    /// <summary>Read initial state.</summary>
+    public T ReadBefore<T>(StateKey<T> key) => session.ReadConstraint(this, draft, key, true);
+    /// <summary>Read final candidate state.</summary>
+    public T ReadCurrent<T>(StateKey<T> key) => session.ReadConstraint(this, draft, key, false);
 }
 
 internal sealed class TransactionQueryView(TransactionSession session, StateDraft draft, bool initial) : IStateReader

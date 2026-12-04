@@ -7,27 +7,55 @@ using Avls.Kernel.State;
 
 namespace Avls.Kernel.Transactions;
 
-internal sealed class Participant(RuntimeIdentity runtime, int ordinal, NamespaceId name)
+/// <summary>Registered module instance identity, distinct from each state owner.</summary>
+public sealed class Participant
 {
-    internal RuntimeIdentity Runtime { get; } = runtime;
-    internal int Ordinal { get; } = ordinal;
-    internal NamespaceId Name { get; } = name;
+    internal Participant(RuntimeIdentity runtime, int ordinal, NamespaceId name)
+    { Runtime = runtime; Ordinal = ordinal; Name = name; }
+    /// <summary>Runtime scope.</summary>
+    public RuntimeIdentity Runtime { get; }
+    /// <summary>Stable participant registration ordinal.</summary>
+    public int Ordinal { get; }
+    /// <summary>Non-authorizing namespace label.</summary>
+    public NamespaceId Name { get; }
 }
 
+/// <summary>Allowed routes for a registered mutating operation.</summary>
 [Flags]
-internal enum OperationUse { External = 1, Participant = 2, Deferred = 4 }
-
-internal abstract class OperationKey(Participant target, SymbolName name, OperationUse use, bool rejectIsTerminal)
+public enum OperationUse
 {
-    internal Participant Target { get; } = target;
-    internal SymbolName Name { get; } = name;
-    internal OperationUse Use { get; } = use;
-    internal bool RejectIsTerminal { get; } = rejectIsTerminal;
+    /// <summary>External input can be admitted as independent work.</summary>
+    External = 1,
+    /// <summary>Authorized participants may invoke it inside a transaction.</summary>
+    Participant = 2,
+    /// <summary>Authorized participants may defer it as necessary work.</summary>
+    Deferred = 4
 }
 
-internal sealed class OperationKey<T>(Participant target, SymbolName name, OperationUse use,
-    Func<T, byte[]> encode, Func<byte[], T> decode, bool rejectIsTerminal) : OperationKey(target, name, use, rejectIsTerminal)
+/// <summary>Registered operation identity and fixed routing policy.</summary>
+public abstract class OperationKey
 {
+    internal OperationKey(Participant target, SymbolName name, OperationUse use, bool rejectIsTerminal)
+    { Target = target; Name = name; Use = use; RejectIsTerminal = rejectIsTerminal; }
+    /// <summary>Target participant.</summary>
+    public Participant Target { get; }
+    /// <summary>Local operation name.</summary>
+    public SymbolName Name { get; }
+    /// <summary>Permitted operation routes.</summary>
+    public OperationUse Use { get; }
+    /// <summary>Whether ordinary rejection may terminally settle an admitted work item.</summary>
+    public bool RejectIsTerminal { get; }
+}
+
+/// <summary>Runtime-issued operation address with a typed payload.</summary>
+public sealed class OperationKey<T> : OperationKey
+{
+    private readonly Func<T, byte[]> encode;
+    private readonly Func<byte[], T> decode;
+    internal OperationKey(Participant target, SymbolName name, OperationUse use,
+        Func<T, byte[]> encode, Func<byte[], T> decode, bool rejectIsTerminal)
+        : base(target, name, use, rejectIsTerminal)
+    { this.encode = encode; this.decode = decode; }
     internal FrozenPayload Freeze(T value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -50,11 +78,17 @@ internal sealed class FrozenPayload(byte[] bytes)
     internal byte[] CopyBytes() => (byte[])_bytes.Clone();
 }
 
-internal sealed class QueryKey<TRequest, TResult>(Participant target, SymbolName name, bool external)
+/// <summary>Registered read-only operation with typed request and response.</summary>
+public sealed class QueryKey<TRequest, TResult>
 {
-    internal Participant Target { get; } = target;
-    internal SymbolName Name { get; } = name;
-    internal bool External { get; } = external;
+    internal QueryKey(Participant target, SymbolName name, bool external)
+    { Target = target; Name = name; External = external; }
+    /// <summary>Target participant.</summary>
+    public Participant Target { get; }
+    /// <summary>Local query name.</summary>
+    public SymbolName Name { get; }
+    /// <summary>Whether the external client may invoke this query.</summary>
+    public bool External { get; }
 }
 
 internal interface IMessageDispatch
@@ -65,18 +99,48 @@ internal interface IMessageDispatch
     TResult Query<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request, IStateReader view);
 }
 
-internal readonly record struct WorkId(RuntimeIdentity? Scope, long Sequence);
+/// <summary>Stable runtime-scoped work coordinate, not a permission token.</summary>
+public readonly record struct WorkId
+{
+    internal WorkId(RuntimeIdentity? scope, long sequence) { Scope = scope; Sequence = sequence; }
+    /// <summary>Runtime scope, null for a default handle.</summary>
+    public RuntimeIdentity? Scope { get; }
+    /// <summary>Checked sequence allocated by the commit authority.</summary>
+    public long Sequence { get; }
+    /// <summary>Whether the coordinate is structurally valid (not necessarily pending).</summary>
+    public bool IsValid => Scope is not null && Sequence > 0;
+    /// <summary>Reconstruct a coordinate for a trusted state codec; runtime membership and issuer authorization still apply.</summary>
+    public static WorkId Restore(RuntimeIdentity scope, long sequence)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (sequence <= 0) throw new ArgumentOutOfRangeException(nameof(sequence));
+        return new WorkId(scope, sequence);
+    }
+}
 
 internal sealed record WorkRecord(WorkId Id, OperationKey Operation, FrozenPayload Payload,
     LogicalInstant At, long Microstep, WorkId? Cause, Participant? Issuer,
     ImmutableArray<StateVersionToken> Preconditions = default);
 
-internal sealed record SettlementRecord(WorkId Work, TransactionOutcome Outcome, string Reason,
+/// <summary>Record of an explicit non-business work settlement.</summary>
+/// <param name="Work">Settled work identity.</param>
+/// <param name="Outcome">Terminal reason category.</param>
+/// <param name="Reason">Human-readable disposition reason.</param>
+/// <param name="At">Settlement instant.</param>
+/// <param name="Revision">Settlement revision.</param>
+/// <param name="Cause">Direct causal work, if any.</param>
+public sealed record SettlementRecord(WorkId Work, TransactionOutcome Outcome, string Reason,
     LogicalInstant At, Revision Revision, WorkId? Cause);
 
-internal sealed class FactRecord(SymbolName name, Type payloadType, FrozenPayload payload)
+/// <summary>Frozen fact from a successful transaction, with no delivery or broadcast semantics.</summary>
+public sealed class FactRecord
 {
-    internal SymbolName Name { get; } = name;
+    private readonly Type payloadType;
+    private readonly FrozenPayload payload;
+    internal FactRecord(SymbolName name, Type payloadType, FrozenPayload payload)
+    { Name = name; this.payloadType = payloadType; this.payload = payload; }
+    /// <summary>Fact symbol.</summary>
+    public SymbolName Name { get; }
 
     internal static FactRecord Json<T>(SymbolName name, T value)
     {
@@ -87,7 +151,8 @@ internal sealed class FactRecord(SymbolName name, Type payloadType, FrozenPayloa
         return record;
     }
 
-    internal T Read<T>()
+    /// <summary>Materialize a detached fact payload of the declared type.</summary>
+    public T Read<T>()
     {
         if (typeof(T) != payloadType) throw new InvalidOperationException("Fact type mismatch.");
         return JsonSerializer.Deserialize<T>(payload.CopyBytes()) is T value
@@ -106,13 +171,30 @@ internal sealed record CommitRoot(StateRoot State, ImmutableDictionary<WorkId, W
 }
 
 // Data contract shared by Scheduling and Transactions, not a scheduler implementation.
+/// <summary>Reasons that coincide at a selected logical boundary.</summary>
 [Flags]
-internal enum BoundaryReason { Target = 1, ScheduledWork = 2, Prediction = 4, Grid = 8 }
-
-internal sealed record BoundaryInterval(LogicalInstant Start, LogicalInstant End, BoundaryReason Reason)
+public enum BoundaryReason
 {
-    internal TimeSpan Duration => End - Start;
-    internal bool IsSemantic => (Reason & ~BoundaryReason.Target) != 0;
+    /// <summary>Caller-requested advance cutoff.</summary>
+    Target = 1,
+    /// <summary>Known work is due at the boundary.</summary>
+    ScheduledWork = 2,
+    /// <summary>One or more registered providers predicted this boundary.</summary>
+    Prediction = 4,
+    /// <summary>Fixed-origin sampling grid boundary.</summary>
+    Grid = 8
+}
+
+/// <summary>A planned half-open evolution interval followed by boundary coordination.</summary>
+/// <param name="Start">Committed initial instant.</param>
+/// <param name="End">Proposed ending instant.</param>
+/// <param name="Reason">Coincident boundary reasons.</param>
+public sealed record BoundaryInterval(LogicalInstant Start, LogicalInstant End, BoundaryReason Reason)
+{
+    /// <summary>Checked duration of the interval.</summary>
+    public TimeSpan Duration => End - Start;
+    /// <summary>Whether a model/schedule reason exists beyond the caller cutoff.</summary>
+    public bool IsSemantic => (Reason & ~BoundaryReason.Target) != 0;
 }
 
 internal sealed record BoundaryAction(Participant Participant, Func<TransactionContext, BoundaryInterval, bool> Handler);

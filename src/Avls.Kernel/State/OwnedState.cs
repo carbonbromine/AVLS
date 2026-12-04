@@ -5,25 +5,52 @@ using Avls.Kernel.Primitives;
 
 namespace Avls.Kernel.State;
 
-internal sealed class RuntimeIdentity { }
-
-internal sealed class Owner(RuntimeIdentity runtime, int ordinal, NamespaceId name)
+/// <summary>Opaque identity of one configured runtime instance; not a name or authority.</summary>
+public sealed class RuntimeIdentity
 {
-    internal RuntimeIdentity Runtime { get; } = runtime;
-    internal int Ordinal { get; } = ordinal;
-    internal NamespaceId Name { get; } = name;
+    internal RuntimeIdentity() { }
 }
 
-// This base is deliberately internal, not a general domain object hierarchy.
-internal abstract class StateKey(Owner owner, SymbolName name)
+/// <summary>Runtime-issued state ownership handle. Only registered participants can write its state.</summary>
+public sealed class Owner
 {
-    internal Owner Owner { get; } = owner;
-    internal SymbolName Name { get; } = name;
+    internal Owner(RuntimeIdentity runtime, int ordinal, NamespaceId name)
+    {
+        Runtime = runtime;
+        Ordinal = ordinal;
+        Name = name;
+    }
+
+    /// <summary>Runtime scope.</summary>
+    public RuntimeIdentity Runtime { get; }
+    /// <summary>Stable registration ordinal within the runtime.</summary>
+    public int Ordinal { get; }
+    /// <summary>Non-authorizing namespace label.</summary>
+    public NamespaceId Name { get; }
 }
 
-internal sealed class StateKey<T>(Owner owner, SymbolName name,
-    Func<T, byte[]> encode, Func<byte[], T> decode) : StateKey(owner, name)
+/// <summary>Non-generic identity of a registered typed state definition, used for diagnostics.</summary>
+public abstract class StateKey
 {
+    internal StateKey(Owner owner, SymbolName name) { Owner = owner; Name = name; }
+    /// <summary>State ownership scope.</summary>
+    public Owner Owner { get; }
+    /// <summary>Unique local name in this owner.</summary>
+    public SymbolName Name { get; }
+}
+
+/// <summary>A runtime-issued typed state address with a trusted isolation codec.</summary>
+public sealed class StateKey<T> : StateKey
+{
+    private readonly Func<T, byte[]> encode;
+    private readonly Func<byte[], T> decode;
+
+    internal StateKey(Owner owner, SymbolName name, Func<T, byte[]> encode, Func<byte[], T> decode)
+        : base(owner, name)
+    {
+        this.encode = encode;
+        this.decode = decode;
+    }
     internal StateCell Freeze(T value, Revision revision)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -109,22 +136,45 @@ internal sealed class StateCatalog
 internal sealed record StateRoot(RuntimeIdentity Identity, LogicalInstant Now, Revision Revision,
     ImmutableDictionary<StateKey, StateCell> Cells);
 
-internal readonly record struct StateVersionToken(RuntimeIdentity? Scope, StateKey? Key, Revision Revision);
-
-internal interface IStateReader
+/// <summary>A committed state-item version scoped to its exact runtime and registered address.</summary>
+public readonly record struct StateVersionToken
 {
+    internal StateVersionToken(RuntimeIdentity scope, StateKey key, Revision revision)
+    { Scope = scope; Key = key; Revision = revision; }
+
+    /// <summary>Runtime scope; null for the invalid default token.</summary>
+    public RuntimeIdentity? Scope { get; }
+    /// <summary>Registered address; null for the invalid default token.</summary>
+    public StateKey? Key { get; }
+    /// <summary>Committed last-write revision of the item.</summary>
+    public Revision Revision { get; }
+}
+
+/// <summary>Read-only state access without any mutation or scheduling authority.</summary>
+public interface IStateReader
+{
+    /// <summary>Materialize an independent value for the registered state key.</summary>
     T Read<T>(StateKey<T> key);
 }
 
-internal sealed class StateSnapshot(StateRoot root) : IStateReader
+/// <summary>Stable committed state root retained only as long as referenced.</summary>
+public sealed class StateSnapshot : IStateReader
 {
-    internal RuntimeIdentity Identity => root.Identity;
-    internal LogicalInstant Now => root.Now;
-    internal Revision Revision => root.Revision;
+    private readonly StateRoot root;
+    internal StateSnapshot(StateRoot root) => this.root = root;
+    /// <summary>Scope of this snapshot.</summary>
+    public RuntimeIdentity Identity => root.Identity;
+    /// <summary>Committed logical instant.</summary>
+    public LogicalInstant Now => root.Now;
+    /// <summary>Committed root revision.</summary>
+    public Revision Revision => root.Revision;
 
+    /// <summary>Read a detached materialization; foreign and unregistered keys are rejected.</summary>
     public T Read<T>(StateKey<T> key) => key.Materialize(GetCell(root.Cells, key));
-    internal Revision LastWrite<T>(StateKey<T> key) => GetCell(root.Cells, key).LastWrite;
-    internal StateVersionToken VersionOf<T>(StateKey<T> key) => new(root.Identity, key, LastWrite(key));
+    /// <summary>Last committed revision that explicitly wrote the item.</summary>
+    public Revision LastWrite<T>(StateKey<T> key) => GetCell(root.Cells, key).LastWrite;
+    /// <summary>Create a scoped optimistic precondition for a future input.</summary>
+    public StateVersionToken VersionOf<T>(StateKey<T> key) => new(root.Identity, key, LastWrite(key));
 
     internal static StateCell GetCell(ImmutableDictionary<StateKey, StateCell> cells, StateKey? key)
     {
