@@ -11,7 +11,7 @@ coverage/
 NuGet/
 
 ## AVLS Runtime & Local Secrets
-runtime/
+/runtime/
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm

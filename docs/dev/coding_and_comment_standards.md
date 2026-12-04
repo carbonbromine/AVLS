@@ -1,197 +1,147 @@
-# AVLS 工程研发、代码注释与同步文档硬性规范（C# 13 / .NET 9）
+# AVLS 工程研发、中文代码注释与同步开发文档硬性规范
 
-> **适用范围**：AVLS 仓库（<https://github.com/carbonbromine/AVLS.git>）下全部微内核类库（`src/Avls.Kernel`）、宿主工程（`src/Avls.Host`）、标准业务插件（`src/Plugins/*`）与单元测试（`tests/*`）  
-> **编译器基线**：`.NET 9.0 (net9.0)` | `LangVersion=latest (C# 13)` | `Nullable=enable` | `GenerateDocumentationFile=true` | 集成验收门禁 `dotnet build -warnaserror`  
-> **核心理念**：在**主控（Lead Agent）+ 子代理（Subagents）高并发协同研发**模式下，用**编译期强类型契约锁死模块边界**，用**可验证的高密度架构注释消除上下文断层**，用**同步活体开发文档沉淀系统演进脉络**。
+- 版本：v0.2（新 Kernel 四层架构；与 Layer 1 第二轮开发指导配套）
+- 来源：真实历史文件 [`docs/dev/coding_and_comment_standards.md`](https://github.com/carbonbromine/AVLS/blob/4d5338943afdf84cb31803637bc5caf0347a69ed/docs/dev/coding_and_comment_standards.md)，原文可通过该 Git SHA 恢复。本规范继承其工程与注释制度，更新过时架构和时钟、并发规则，不恢复旧机制。
+- 适用范围：新增或实质修改的 Kernel、Host、领域/业务插件、测试、参考应用及手写 AssemblyInfo 等 C# 源码。已验收的 Layer 0 生产原语保持冻结；其既有缺陷单独记录、经批准才修改。自动生成代码不要求手工注释，但必须明确来源，不得用生成标识逃避手写代码规范。
+- 技术基线：.NET 9 / C# 13 能力范围、Nullable=enable、GenerateDocumentationFile=true、TreatWarningsAsErrors=true，构建 `-warnaserror`。若仓库已有批准的 SDK 配置，以其为准，不自行升级。
 
----
+**中文注释是契约、不变量与维护知识的组成部分，不是可选装饰。无完整中文源码注释和同步开发手册，不予验收合入；CI 通过不构成豁免。**
 
-## 1. 主控（Lead Agent）+ 子代理（Subagents）协同研发流
+## 1. 主控与子 Agent 协同研发
 
-多 Agent 并行工程化的最大隐患是**接口签名漂移、跨文件并发覆写冲突与隐式语义假设不一致**。为此，AVLS 强制实行**“契约先行 -> 物理文件排他切分 -> 子代理自检与文档同步 -> 主控零警告统一验收”**的四阶段闭环流水线。
+采用「契约先行 → 文件排他所有权 → 实现、注释、文档及测试同步 → 主控统一审查」流程。主控在每个纵向阶段明确职责边界、共享提交协议、失败语义、公开接口、依赖方向、文件写入清单。子 Agent 不得未经主控统一批准改变跨模块契约、他人负责的源码/测试、共享工程配置。发现真实反例，应给出最小复现、影响及建议，由主控统一调整后再适配。可依据实际工具能力组织子 Agent；不规定具体模型品牌、型号或额度。单 Agent 执行时同样遵守全部职责和门禁。
 
-```mermaid
-flowchart LR
-    subgraph P1["阶段 1：契约先行 (Lead Agent)"]
-        A1["对齐架构规范与模块分层"] --> A2["先行落地/冻结 Contracts 接口、Record 与枚举"]
-    end
+每个阶段交付实现 + 中文注释 + 测试 + 对应模块开发手册。主控审核实际源码、项目引用、完整 diff、测试反例和文档，执行零警告全量构建与测试。不得通过仅更改文档、批量机器翻译或压低测试要求完成任务。
 
-    subgraph P2["阶段 2：物理文件排他并行研发 (Subagents)"]
-        B1["子代理 A：Routing 盲盒与意图实现<br/>(独占 Events/Routing/*)"]
-        B2["子代理 B：Spans 持续进程槽实现<br/>(独占 Events/Spans/*)"]
-        B3["子代理 C：Gatekeeping 防抖邮箱实现<br/>(独占 Events/Gatekeeping/*)"]
-        B4["子代理 D：架构与模块开发文档<br/>(独占 docs/*)"]
-    end
+## 2. 源文件头：分层职责横幅
 
-    subgraph P3["阶段 3：主控统一集成门禁 (Lead Agent)"]
-        C1["契约纯洁性审查<br/>(零越权改动 / 内核零业务词汇)"] --> C2["编译门禁<br/>dotnet build -warnaserror"]
-        C2 --> C3["全量回归门禁<br/>dotnet test"]
-        C3 --> C4["同步开发文档核验<br/>(docs/dev/* 1:1 对齐)"]
-    end
-
-    A2 --> B1 & B2 & B3 & B4
-    B1 & B2 & B3 & B4 --> C1
-```
-
-### 1.1 四阶段协同职责铁律
-
-1. **阶段一：契约先行（Contract-First Freeze）**
-   - 在启动任何并行编码前，**主控 Agent（Lead Agent）**负责先行编写或审批底层值对象（如 `Common/NamespaceId.cs`、`ISimulationClock.cs`）与不可变契约接口（如 `Events/Contracts/*.cs`、`Ports/*.cs`）。
-   - **契约冻结红线**：子代理在执行实现任务期间，**严禁擅自修改已冻结的跨模块 `public interface`、`public record` 或 `enum` 签名**。若发现确需扩展契约字段或错误码，必须先上报主控 Agent 统一调整契约后再行适配。
-2. **阶段二：物理文件级排他所有权（Exclusive File Ownership）**
-   - 主控派发任务时，必须为每个子代理明确划定**白名单独占写入目录/文件清单**（例如：子代理 A 仅允许新建/编辑 `src/Avls.Kernel/Events/Routing/`，子代理 B 仅允许编辑 `src/Avls.Kernel/Events/Spans/`）。
-   - 任何子代理严禁触碰职责清单之外的源码文件、共享项目文件（`.csproj` / `Directory.Build.props`）或其他子代理负责的测试文件，从物理层面实现 **0 Merge Conflict**。
-3. **阶段三：子代理交付三件套（Implementation + XML Comments + Sync Doc/Tests）**
-   - 子代理完成编码后，必须自查确保：
-     1. 所有 `public` / `protected` 类型、属性、方法、枚举项与 `record` 主构造参数 100% 具备完整中文 XML 文档注释；
-     2. 严守微内核语义失明边界（`Avls.Kernel` 内绝不出现具体生活业务判断逻辑；注释举例仅允许以“例如 `economy` / `health`”作说明，代码中不得硬编码业务字符串）；
-     3. 同步交付或更新对应的 `docs/dev/<module>_dev_doc.md` 开发手册与确定性单元测试用例。
-4. **阶段四：主控统一 `-warnaserror` 编译与全量测试验收**
-   - 所有并行子代理汇总后，主控统一执行严格编译与回归验证：
-     ```powershell
-     dotnet build Avls.sln -warnaserror
-     dotnet test Avls.sln --no-build --logger "console;verbosity=normal"
-     ```
-   - 任何 `CS1591`（缺少公开成员 XML 注释）、`CS8600~CS8625`（可空引用潜在空指针）、未使用变量或异步 `async` 缺少 `await` 警告，在 `-warnaserror` 下均视为**致命编译失败**，必须修复至 **0 Error / 0 Warning** 方可合入提交。
-5. **分层算力配额规范：主控旗舰模型 + 子代理轻量模型（`Model: "flash"`）**
-   - **主控 Agent（Lead Agent）**使用高推理旗舰模型，集中承担高复杂度架构边界设计、跨模块契约先行冻结、并发死锁与锁序审查以及最终集成验收门禁。
-   - **并行子 Agent（Subagents）**在跨模块契约已冻结、物理文件职责切片清晰的前提下，默认优先选用**轻量高效模型（`Model: "flash"`）**执行具体模块实现、确定性测试编写与文档同步任务，以兼顾高并发吞吐与长周期研发配额稳定性（仅在主控明确判断任务涉及极高并发复杂度时才按需升级模型）。
-
----
-
-## 2. C# 13 / .NET 9 代码与注释硬性标准
-
-AVLS 是长期演进的微内核架构，下一位阅读该文件的可能是人类架构师，也可能是全新上下文窗口的研发 Agent。**代码注释不是点缀，而是契约与不变式的第一载体。**
-
-### 2.1 规则一：源文件头分层职责横幅（File Header Layer Banner）
-每个 `.cs` 源文件（含契约、实现与测试）的最顶部第 1 行起，**必须**放置标准四行分层职责横幅，清晰声明所属架构层级、命名空间与核心职责边界：
+每个本轮新增/实质修改的手写 `.cs` 文件自第一行开始，使用以下格式（内容必须根据实际职责编写，不机械复制）。
 
 ```csharp
 // ============================================================================
-// 模块分层：Layer 1 - 事件系统不可变契约层 (Avls.Kernel.Events.Contracts)
-// 文件职责：定义微内核盲盒事件总线中流转的唯一事实事件信封 (FactEvent) 及内核
-//           内置标准事件主题常量 (KernelTopics)。严格分离“内核可读标准信封头”
-//           与“内核绝对失明的只读冻结业务载荷 (Payload)”。
+// 模块分层：Layer 1 - Transactions（Avls.Kernel.Transactions）
+// 文件职责：维护单次事务的私有草稿与受限参与者上下文，明确候选的合并与撤销边界。
+//           本文件不拥有提交根发布权，不执行领域决策或外部 I/O。
 // ============================================================================
 ```
 
-标准分层命名约定：
-- `Layer 0`：微内核基础值对象与双时钟层（`Avls.Kernel.Common`）
-- `Layer 1`：子系统不可变契约与枚举层（`Avls.Kernel.*.Contracts`）
-- `Layer 2`：核心机制引擎与接口实现层（`Routing` / `Spans` / `Gatekeeping` / `Storage` / `Ports` / `Prompting` / `Cognition` / `Hosting`）
-- `Layer 3`：子系统门面聚合与宿主装配层（`EventKernelSubsystem` / `Avls.Host`）
-- `Plugin Layer`：标准对等心智与生活插件层（`Avls.Plugins.*`）
+| 层级 | 真实职责与横幅标识 |
+|---|---|
+| Layer 0 | Primitives：基础值对象；不承载运行行为 |
+| Layer 1 | State / Transactions / Messaging / Scheduling / Runtime Coordination：基础运行语义 |
+| Layer 2 | Runtime Services：可选通用运行服务；后续开发 |
+| Layer 3 | Runtime Hosting：装配与宿主适配；后续开发 |
+| Domain / Plugin Layer | Life Core、Content、其他领域应用；内核外 |
+| Test / Sample | 写明测试目标所处层级及实际命名空间，说明检验的契约或参考应用角色 |
 
----
+不沿用旧版“Layer 1 = Contracts，Layer 2 = 实现”的定义。文件头必须说明真实内容和责任边界；禁止只有 `// Layer 1` 一行或全英文简写。
 
-### 2.2 规则二：`GenerateDocumentationFile=true` 编译器强制 XML 文档注释
-仓库根目录 `Directory.Build.props` 已全局开启 `<GenerateDocumentationFile>true</GenerateDocumentationFile>`：
+## 3. 中文 XML 文档注释（全覆盖）
 
-1. **全覆盖要求**：所有 `public` 与 `protected` 级别的 `class`、`record`、`readonly record struct`、`interface`、`enum`（含**每一个枚举成员**）、属性、常量、构造函数与方法，必须编写规范的中文 `///` XML 文档注释。
-2. **标签完整性**：
-   - `<summary>`：开门见山说明该成员在架构中的定位与核心行为（必填）；
-   - `<remarks>`：阐述架构红线约束、线程安全性、性能考量或与上下游组件的协作协议（核心类型与复杂接口必填）；
-   - `<param name="...">`：说明每个参数的语义、合法取值区间及默认行为（注意：**C# 主构造函数 `record Foo(int Bar)` 的参数同样必须写 `<param>` 标签，否则触发 CS1591**）；
-   - `<returns>`：说明返回值的含义，特别是返回 `null` 或空集合时的业务语义；
-   - `<exception cref="...">`：显式列出前置校验失败抛出的异常类型（如 `ArgumentException`、`ArgumentOutOfRangeException`、`UnauthorizedAccessException`）；
-   - 交叉引用统一使用 `<see cref="..."/>`、关键字使用 `<see langword="true"/>` / `<see langword="null"/>`、字面量常量使用 `<c>...</c>`。
+所有手写的 `public`、`protected`、`protected internal` 类型、成员、构造函数、方法、属性、字段、常量、事件、委托、枚举成员与 record/主构造参数都必须有完整中文 XML 文档注释。显式实现的公共契约也必须说明实际行为；若采用 `<inheritdoc/>`，只能在上游中文契约确实完整且行为完全一致时使用，并补充实现特有的限制。编译器合成成员及生成代码不要求手工重复，但审查报告应明确排除范围。
 
----
+| XML 标签 | 强制语义 |
+|---|---|
+| `<summary>` | 必填；准确说明架构角色、行为和用途，中文为主体 |
+| `<remarks>` | 核心类型/复杂接口必填；说明权限、生命周期、线程安全、原子性、时间语义或性能约束 |
+| `<param name="...">` | 每个实际参数与主构造参数；说明意义、作用域、合法范围、默认行为及前置条件 |
+| `<typeparam name="...">` | 每个泛型参数；说明类型约束及隔离责任 |
+| `<returns>` / `<value>` | 适用时说明结果、空值、拒绝/故障、暂存与最终提交的区别 |
+| `<exception cref="...">` | 记录可预期的契约异常及触发条件，不虚构异常，不穷举任意运行环境错误 |
+| `<see cref="..."/>`、`<see langword="..."/>`、`<c>...</c>` | 正确链接类型、成员、关键字、字面值和契约 |
 
-### 2.3 规则三：字段业务内涵与取值不变式说明（Domain Semantics & Invariants）
-**严禁编写“复读变量名”的无效翻译注释！** 对每一个状态属性、契约字段或配置项，注释必须回答以下至少两个核心问题：
-1. **机制角色**：内核对该字段是“只读比大小”、“前缀路由校验”还是“100% 盲盒不透明原样透传”？
-2. **取值边界与不变式（Invariants）**：合法区间是多少（如 `[0.0, 1.0]`）？越界是自动 `Math.Clamp` 还是抛异常？是否防范 `NaN` / `Infinity` / `default(Struct)`？集合是否已在构造期固化为 `FrozenDictionary` / `FrozenSet`？
-3. **生命周期变化规律**：例如 `SpanSnapshot.ElapsedMinutes` 在 `SuspendedSoft` 挂起冻结期间**不累加**，必须写明这一关键不变量。
+`CS1591` 等 XML 警告应严格处理，但编译器并不能验证每个标签是否完整、内容是否中文或描述是否准确。不得用空标签、复读变量名、占位 TODO、纯英文注释、无关中文词堆砌过关。技术术语及标识符可以保留英文。
 
----
+### 3.1 状态字段与关键内部成员
 
-### 2.4 规则四：复杂状态转换与关键分支行内推演注释（Inline Walkthrough）
-在状态机流转、并发锁临界区、多阶段协议短路、时间脉冲切分等高复杂度方法内部，必须采用**分步序号 + 因果原因（Why, not just What）**编写行内推演注释。重点覆盖：
-- **Span 四分支中断与互斥自动顶替**：说明为何在 `StartSpanAsync` 挂载新进程前必须先释放锁外广播旧进程的 `InterruptMode.MutexSuperseded`（保证下游插件事件观测因果顺序绝对严密：先结清旧账，再开启新程，且绝不持锁执行外部委托以防重入死锁）；
-- **施密特触发器回差（Hysteresis）与冷却判定**：写明跨档上升沿、同档冷却超时与跌破 `Threshold - 0.05` 退档复位的三分支数学条件；
-- **两阶段匿名意图校验（Validate -> Commit）**：标明第一阶段纯只读全票检查与第二阶段按 `Order` 升序提交的原子分界线；
-- **单飞认知租约收尾恢复（Auto-Resume on Turn Completion）**：解释为何 `CompleteTurnAsync` 必须自动扫描并恢复仍处于 `SuspendedSoft` 的进程槽。
+每个关键字段、状态属性、配置项、内部数据结构和私有方法应至少说明下列两类实质信息，并覆盖适用的不变量：机制角色、合法值/默认值/溢出/异常、作用域和权限、状态变化生命周期、并发读取/写入与线程归属、分配/复制和性能成本。尤其要说明 CommitRoot、工作身份和排序计数、候选草稿、Frame、状态冻结表示、工作索引、预算、故障、逻辑时间与接纳状态。内部简单机械辅助成员无需堆砌无意义注释；复杂内部机制绝不能只依赖外部文档。
 
----
+### 3.2 反例与正例
 
-### 2.5 正反例对照警示（Good vs. Bad Examples）
+不合格：
 
-#### ❌ 反例（严厉禁止通过审查的低质量代码与注释）
 ```csharp
-// 错误1：缺少文件头分层横幅
-// 错误2：废话复读式注释，未说明取值范围、盲盒约束与异常不变式
-// 错误3：直接暴露可变 Dictionary，订阅插件可随意篡改污染全局状态
-// 错误4：直接使用 DateTime.Now，在 UTC Linux 服务器上导致严重昼夜颠倒
-public record BadEvent
-{
-    /// <summary>获取紧迫度。</summary>
-    public double Urgency { get; set; }
-
-    /// <summary>获取载荷。</summary>
-    public Dictionary<string, object> Payload { get; set; } = new();
-
-    public DateTime Time { get; set; } = DateTime.Now;
-}
+/// <summary>获取 ID。</summary>
+public WorkId Id { get; }
 ```
 
-#### ✅ 正例（符合 AVLS 内核工程标准的标杆示范）
-```csharp
-// ============================================================================
-// 模块分层：Layer 1 - 事件系统不可变契约层 (Avls.Kernel.Events.Contracts)
-// 文件职责：定义微内核盲盒事件总线中流转的不可变事实事件信封 (FactEvent)。
-// ============================================================================
+合格示例（仅注释形式，实际签名应与本轮实现一致）：
 
+```csharp
 /// <summary>
-/// 获取无量纲事件紧迫度分值，构造期严格钳制收敛在区间 <c>[0.0, 1.0]</c> 内（拒绝 <c>NaN</c> 与无穷大），
-/// 仅供内核唤醒仲裁器与持续态屏障做纯数值比对。
+/// 获取工作项在所属运行实例内永不复用的身份。该值仅用于定位工作，
+/// 不授予取消或修改权限，也不参与同刻执行顺序的比较。
 /// </summary>
-public double Urgency { get; }
-
-/// <summary>
-/// 获取只读冻结的业务黑盒载荷字典。
-/// 内核绝对不解析其内部任何业务键名，并在构造期强制拷贝固化为 <see cref="FrozenDictionary{TKey,TValue}"/>，
-/// 从根源上杜绝任一订阅插件在内存中篡改载荷污染后续订阅者。
-/// </summary>
-public IReadOnlyDictionary<string, object?> Payload { get; }
+/// <remarks>
+/// 候选撤销后，其已发行身份不再对应任何有效工作；不得使用排序序号恢复身份。
+/// 访问时仍须检查所属 Runtime、当前待处理记录及发行者授权。
+/// </remarks>
+public WorkId Id { get; }
 ```
 
----
+## 4. 复杂路径：分步编号的中文因果推演
 
-### 2.6 C# 13 / .NET 9 核心编码安全红线清单
+在事务状态转换、调用帧切换、并发临界区、时间边界选择、消息接纳/消费、候选生命周期及故障恢复等复杂方法内部，必须使用分步序号与中文因果说明。解释 Why：为什么此步必须先做、失败时不变量如何保持、什么状态对外可见、谁有权改变状态。不要逐行翻译语法，也不要对一眼可知的赋值写无用注释。
 
-| 检查项 | 强制工程要求 |
-| :--- | :--- |
-| **时间真值源** | 全仓业务与内核逻辑**严禁调用 `DateTime.Now` / `DateTimeOffset.Now`**；一律注入 `ISimulationClock` 读取对齐东八区的 `clock.Now`；单元测试一律使用 `ManualSimulationClock`（严禁写 `await Task.Delay(3000)` 拖慢测试）。 |
-| **集合不可变性** | 跨模块传递的事件信封、快照与配置中的集合属性一律对外暴露 `FrozenSet<T>`、`IReadOnlyDictionary<K,V>`（底层 `ToFrozenDictionary`）或 `IReadOnlyList<T>`。 |
-| **锁与异步安全** | **严禁在 `lock (_sync)` 块内部调用外部插件委托或异步回调**！必须先在锁内拷贝不可变快照列表并完成状态跃迁，退出 `lock` 后再 `await` 广播事件，彻底杜绝重入死锁。严禁使用 `.Result` / `.Wait()` 同步阻塞异步任务。 |
-| **可空引用安全** | 全局 `Nullable=enable`，禁止无理由使用容错运算符 `null!` 掩盖潜在空引用；公开方法入口必须执行完备的参数守卫校验。 |
-| **命名空间隔离** | 任何状态变更接口必须绑定强类型 `NamespaceId`（禁止裸传未经校验的 `string` 命名空间），并在入口校验 `IsValid` 与归属权（如 `NamespaceId.OwnsTopic`）。 |
+示意（不是强制 API 或实现）：
 
----
+```csharp
+// 1. 先校验局部版本前提；否则旧结果可能覆盖已经改变的权威状态。
+//    此时仍未消费待处理工作，失败只能进入明确的结算路径。
+// 2. 在私有草稿中执行参与者并暂存派生工作；所有变更共享同一回滚边界。
+// 3. 运行完整最终约束并构造新根；候选成功并不意味着可以提前发布。
+// 4. 统一发布后才允许外部读取新根，旧快照仍保持完整。
+```
 
-## 3. 同步活体开发文档制度（Synchronized Living Dev-Docs）
+Layer 1 最低覆盖：状态隔离路径、身份/Owner 权限、活动上下文失效、同步调用深度、嵌套候选局部与整体撤销、WorkId ABA 防御、候选验证与最终验证、状态变化路由、工作索引一致性、边界来源与区间因果、根发布、并发接纳与让渡、取消与故障恢复、提交记录交接。每一复杂路径必须对应真实的代码段及反例测试。
 
-为防止架构设计文档与真实源码随迭代脱节，AVLS 执行 **“无同步开发文档，不予验收合入（No Dev-Doc, No Merge）”** 制度。
+## 5. 新架构工程红线（替代旧架构的特定规则）
 
-### 3.1 触发条件与目录映射
-每当新建或实质性修改以下任意模块时，负责该任务的研发子代理必须同步在 `docs/dev/` 目录下创建或更新对应的模块开发手册：
+| 项目 | 现行强制规范 |
+|---|---|
+| 时间真值源 | 权威运行逻辑使用 LogicalInstant / TimeSpan 与明确的区间，禁止隐式依赖 DateTime.Now、DateTimeOffset.Now、现实日历、默认时区或外部墙钟；测试显式推进逻辑时间。真实耗时只用于隔离的诊断/宿主设施，禁止影响可重放决策。旧 ISimulationClock、ManualSimulationClock 不作为本轮实现要求。 |
+| 状态不可变性 | 深度不可变值或受控隔离 codec；只读接口、readonly、FrozenDictionary 不能自动证明内部元素不含可变引用。所有快照、草稿及 payload 共享同样隔离要求。 |
+| 锁与异步 | 统一逻辑写者可以执行可信、受限、短时同步事务参与者/约束/预测；必须防重入、失效帧及跨线程写入。不得持有写者等待网络/LLM/I/O/异步任务，不得 `.Result`/`.Wait()` 等待同一运行时；外部观察者、慢通知及物理执行在事务/写者之外。 |
+| 状态权限 | Runtime 签发的 Participant/Owner/StateKey 等绑定能力；NamespaceId 只作名称，检查合法性但不能据此授权。禁止恢复旧 OwnsTopic 或共享 Owner 绕过联合事务。 |
+| 逻辑顺序 | 使用显式稳定排序和 checked 计数；不能使用随机 ID、哈希遍历或线程竞态决定领域结果。工作身份与排序序号的生命周期须分离。 |
+| 可空与参数 | Nullable=enable；合理守卫、明确 null/default/foreign/expired 行为；禁止无理由使用 null! 掩盖问题。 |
+| 层级 | L0 无上层依赖；L1 不引用 L2/L3/领域；不以具体人生模块名、预置业务规则或特殊事件驱动内核。 |
+| 测试 | 用确定性 Barrier/TaskCompletionSource、显式逻辑时间等构造时序；不得靠随意 Sleep/Task.Delay 假装证明竞态；性能诊断单独测量。 |
+| 构建 | 0 error / 0 warning；禁止 NoWarn、#pragma、关闭 XML、删除公开 API 或降级断言以绕过门禁。 |
 
-| 源码工程模块路径 | 必须同步维护的开发手册路径 |
-| :--- | :--- |
-| `src/Avls.Kernel/Common` & `Events/*` | [`docs/dev/event_system_dev_doc.md`](./event_system_dev_doc.md)（已建立） |
-| `src/Avls.Kernel/Storage/*` | `docs/dev/storage_and_recovery_dev_doc.md` |
-| `src/Avls.Kernel/Ports/*` & `Prompting/*` | `docs/dev/ports_and_prompt_compiler_dev_doc.md` |
-| `src/Avls.Kernel/Cognition/*` & `Hosting/*` | `docs/dev/cognition_and_hosting_dev_doc.md` |
-| `src/Plugins/Avls.Plugins.<Name>/*` | `docs/dev/plugin_<name>_dev_doc.md` |
+## 6. 同步活体开发手册（No Dev-Doc, No Merge）
 
-### 3.2 模块开发手册强制章节结构（8 大标准要素）
-每篇 `*_dev_doc.md` 必须包含以下结构化内容，确保任何新接入的子代理仅凭阅读该文档即可在 3 分钟内精准对接该模块：
-1. **模块定位与内部四层/子组件依赖图**（使用 Mermaid `flowchart` 绘出真实类名与依赖方向）；
-2. **核心实体、枚举与字段不变式字典**（以表格列出真实 C# 类型、可读性边界与合法值约束）；
-3. **核心状态机 / 算法与并发线程安全策略**（说明锁粒度、快照缓存机制、异常沙箱边界与时间复杂度）；
-4. **公开接口签名与异常行为矩阵**（明确列出正常返回、幂等空返回与越权异常触发条件）；
-5. **纯枢纽语义失明自检清单**（证明本模块未泄露任何具体生活业务规则）；
-6. **最小可编译接入代码示例**（与当前 `src/` 真实命名空间与方法签名 100% 一致）；
-7. **单元测试覆盖场景矩阵**（对应 `tests/` 下的测试类与关键边界用例说明）；
-8. **版本演进记录**（记录每次契约或行为变更的日期、原因与影响面）。
+源码实质变化时，同提交更新相应模块手册。Layer 1 路径映射如下；不要仅写一份总执行报告取代手册。
+
+| 源码路径 | 同步手册 |
+|---|---|
+| `src/Avls.Kernel/State/` | `docs/dev/state_dev_doc.md` |
+| `src/Avls.Kernel/Transactions/` | `docs/dev/transactions_dev_doc.md` |
+| `src/Avls.Kernel/Messaging/` | `docs/dev/messaging_dev_doc.md` |
+| `src/Avls.Kernel/Scheduling/` | `docs/dev/scheduling_dev_doc.md` |
+| `src/Avls.Kernel/Runtime/` | `docs/dev/runtime_dev_doc.md` |
+
+每份手册必须具备 8 个要素：
+
+1. 模块定位与真实子组件依赖图（Mermaid，可核对实际类名、调用方向和依赖方向）。
+2. 核心类型、枚举、字段不变式字典（实际 C# 类型、可读/写边界、合法值）。
+3. 核心状态机或算法、并发线程安全、生命周期、回滚和时间/空间复杂度。
+4. 公开接口签名及返回/异常/拒绝/故障矩阵，区分幂等空操作、前置条件失败与运行故障。
+5. 语义失明与层级依赖自检，附实际源码路径及关键证据。
+6. 最小可编译接入示例（以实际测试/sample 代码验证，不能凭空写不存在的 API）。
+7. 单元/集成/反例测试覆盖矩阵，映射实际类、方法和证据。
+8. 版本演进记录：日期或提交、变化原因、影响范围、迁移或兼容说明。
+
+正文以中文为主、标识符保留英文；不复制任务书冒充实际实现手册。总架构规格和 ADR 另外保留，用于表达跨模块语义和选型依据。
+
+## 7. 实际验收门禁
+
+- 主控核查本轮新增/实质修改的全部手写 `.cs` 文件头、公共/受保护成员及关键内部代码；生成 XML 文件逐项核对参数、泛型参数、枚举、返回、异常及核心备注。
+- 可用 Roslyn 或简单静态扫描辅助发现缺失文件头、纯英文或空注释、缺少标签；不因检查工具增加不必要生产依赖。不得把“至少包含一个汉字”当作质量证明，不得以编译器合成成员凑覆盖率。报告统计口径、排除项与原因，并进行实际人工/主控语义审查。
+- 检查复杂路径分步说明是否与代码实际顺序、故障/回滚语义一致；检查五份模块手册及示例可编译性。
+- `dotnet restore Avls.sln`、`dotnet build Avls.sln -c Release --no-restore -warnaserror`、`dotnet test Avls.sln -c Release --no-build --no-restore`，记录真实 HEAD、退出码、测试日志和生成 XML。最终修改后必须针对实际提交重新验证。
+- 发现文件头/中文 XML/关键因果注释或同步手册缺失时，G12 = FAIL，禁止阶段验收。功能测试全绿也不能豁免；若因环境无法执行，标记 NOT RUN 而非 PASS。
+
+## 8. 与旧规范的变更说明
+
+本规范保留旧规范的中文分层横幅、完整中文 XML、字段不变式、Why 注释、契约先行、文件排他、零警告门禁和八要素活体手册。删除或替换旧层级命名、旧 Span/Intent/Gatekeeping/认知租约示例、特定 UTC+8 默认时钟、旧 NamespaceId 归属权、与新同步事务矛盾的锁内回调绝对禁令及特定模型配额要求。新架构中的可信同步事务回调与外部观察者须严格区分；不允许在事务内调用任意外部异步代码。本规范不构成恢复旧 M1 V2 的授权。
