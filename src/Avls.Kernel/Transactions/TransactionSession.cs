@@ -73,6 +73,7 @@ internal sealed class TransactionSession
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private TransactionFrame? _active;
     private ConstraintView? _activeConstraint;
+    private TransactionQueryView? _activeQuery;
     private bool _inCandidate;
     private Exception? _fault;
     private readonly StateDraft _root;
@@ -145,6 +146,7 @@ internal sealed class TransactionSession
         {
             _active = null;
             _activeConstraint = null;
+            _activeQuery = null;
         }
     }
 
@@ -166,7 +168,7 @@ internal sealed class TransactionSession
     internal void Guard(TransactionFrame frame)
     {
         if (Environment.CurrentManagedThreadId != _thread || !ReferenceEquals(_active, frame)
-            || _activeConstraint is not null)
+            || _activeConstraint is not null || _activeQuery is not null)
         {
             var error = new InvalidOperationException("Inactive, suspended or cross-thread transaction context.");
             Poison(error);
@@ -277,6 +279,33 @@ internal sealed class TransactionSession
         catch (Exception ex) { Poison(ex); throw; }
     }
 
+    internal TResult Query<TRequest, TResult>(TransactionFrame frame, QueryKey<TRequest, TResult> key,
+        TRequest request, bool initial)
+    {
+        Guard(frame);
+        try
+        {
+            if (!_dispatch.ContainsQuery(key) || !_authorized(frame.Participant, key.Target))
+                throw new InvalidOperationException("Unknown or unauthorized query.");
+            var view = new TransactionQueryView(this, frame.Draft, initial);
+            _activeQuery = view;
+            try { return _dispatch.Query(key, request, view); }
+            finally { _activeQuery = null; }
+        }
+        catch (Exception ex) { Poison(ex); throw; }
+    }
+
+    internal T ReadQuery<T>(TransactionQueryView view, StateDraft draft, StateKey<T> key, bool initial)
+    {
+        try
+        {
+            if (Environment.CurrentManagedThreadId != _thread || !ReferenceEquals(view, _activeQuery))
+                throw new InvalidOperationException("Query view is no longer active.");
+            return key.Materialize(StateSnapshot.GetCell(initial ? _before.State.Cells : draft.Cells, key));
+        }
+        catch (Exception ex) { Poison(ex); throw; }
+    }
+
     internal bool TryCandidate(TransactionFrame frame, Func<TransactionContext, bool> action)
     {
         Guard(frame);
@@ -340,6 +369,10 @@ internal sealed class TransactionContext(TransactionSession session, Transaction
     internal WorkId Defer<T>(OperationKey<T> operation, T value, LogicalInstant? at = null) => session.Defer(frame, operation, value, at);
     internal bool Cancel(WorkId id) => session.Cancel(frame, id);
     internal void RecordJsonFact<T>(SymbolName name, T value) => session.RecordJsonFact(frame, name, value);
+    internal TResult QueryBefore<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request) =>
+        session.Query(frame, key, request, true);
+    internal TResult QueryCurrent<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request) =>
+        session.Query(frame, key, request, false);
     internal bool TryCandidate(Func<TransactionContext, bool> action) => session.TryCandidate(frame, action);
 }
 
@@ -347,4 +380,9 @@ internal sealed class ConstraintView(TransactionSession session, StateDraft draf
 {
     internal T ReadBefore<T>(StateKey<T> key) => session.ReadConstraint(this, draft, key, true);
     internal T ReadCurrent<T>(StateKey<T> key) => session.ReadConstraint(this, draft, key, false);
+}
+
+internal sealed class TransactionQueryView(TransactionSession session, StateDraft draft, bool initial) : IStateReader
+{
+    public T Read<T>(StateKey<T> key) => session.ReadQuery(this, draft, key, initial);
 }

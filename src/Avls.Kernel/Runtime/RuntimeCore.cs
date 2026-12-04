@@ -61,6 +61,14 @@ internal sealed class RuntimeConfiguration
         return _messages.Register(participant, name, use, handler, encode, decode);
     }
 
+    internal QueryKey<TRequest, TResult> RegisterJsonQuery<TRequest, TResult>(Participant participant,
+        SymbolName name, bool external, Func<IStateReader, TRequest, TResult> handler)
+    {
+        EnsureOpen();
+        if (!_participants.Contains(participant)) throw new InvalidOperationException("Unknown or foreign participant.");
+        return _messages.RegisterJsonQuery(participant, name, external, handler);
+    }
+
     internal void Allow(Participant caller, Participant target)
     {
         EnsureOpen();
@@ -128,6 +136,12 @@ internal sealed class RuntimeCore
     private TransactionSession? _executing;
     private bool _admitting;
     private Exception? _admissionFault;
+    private readonly AsyncLocal<QueryScope?> _queryScope = new();
+
+    private sealed class QueryScope
+    {
+        internal Exception? Fault;
+    }
 
     internal RuntimeCore(RuntimeConfiguration configuration, LogicalInstant initialTime, int maxDepth = 32,
         int maxPending = 1024, int maxFacts = 1024)
@@ -147,6 +161,30 @@ internal sealed class RuntimeCore
     internal StateSnapshot Snapshot => new(Volatile.Read(ref _root).State);
     internal RuntimeView View => new(Volatile.Read(ref _root));
 
+    private void GuardQueryMutation()
+    {
+        if (_queryScope.Value is not QueryScope scope) return;
+        var error = new InvalidOperationException("A query cannot mutate the runtime.");
+        Interlocked.CompareExchange(ref scope.Fault, error, null);
+        throw error;
+    }
+
+    internal TResult Query<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request)
+    {
+        if (!_configuration.Messages.ContainsQuery(key) || !key.External)
+            throw new InvalidOperationException("Unknown or nonexternal query.");
+        if (_queryScope.Value is not null) throw new InvalidOperationException("External query reentry is not supported.");
+        var scope = new QueryScope();
+        _queryScope.Value = scope;
+        try
+        {
+            var result = _configuration.Messages.Query(key, request, Snapshot);
+            if (Volatile.Read(ref scope.Fault) is Exception error) throw error;
+            return result;
+        }
+        finally { _queryScope.Value = null; }
+    }
+
     private Exception? Reentry()
     {
         if (_executing is null && !_admitting) return null;
@@ -158,6 +196,7 @@ internal sealed class RuntimeCore
 
     internal AdmissionResult Admit<T>(OperationKey<T> operation, T payload, LogicalInstant? at = null)
     {
+        GuardQueryMutation();
         lock (_gate)
         {
             if (Reentry() is Exception reentry) return new(AdmissionOutcome.Faulted, Error: reentry);
@@ -195,6 +234,7 @@ internal sealed class RuntimeCore
     // Boundary advance, blocked state, budgets and explicit settlement are L1.3/L1.4.
     internal ProcessedWork? ProcessOne()
     {
+        GuardQueryMutation();
         lock (_gate)
         {
             if (Reentry() is Exception error) throw error;
@@ -209,6 +249,7 @@ internal sealed class RuntimeCore
     // L1.1 trusted spike-only entry; uses exactly the same root and session as registered work.
     internal TransactionResult Transact(Owner owner, Func<TransactionContext, bool> action)
     {
+        GuardQueryMutation();
         lock (_gate)
         {
             if (Reentry() is Exception reentry) return new(TransactionOutcome.Faulted, reentry);

@@ -49,10 +49,19 @@ internal sealed class FrozenPayload(byte[] bytes)
     internal byte[] CopyBytes() => (byte[])_bytes.Clone();
 }
 
+internal sealed class QueryKey<TRequest, TResult>(Participant target, SymbolName name, bool external)
+{
+    internal Participant Target { get; } = target;
+    internal SymbolName Name { get; } = name;
+    internal bool External { get; } = external;
+}
+
 internal interface IMessageDispatch
 {
     bool Contains(OperationKey? key);
     bool Dispatch(OperationKey key, FrozenPayload payload, TransactionContext context);
+    bool ContainsQuery<TRequest, TResult>(QueryKey<TRequest, TResult>? key);
+    TResult Query<TRequest, TResult>(QueryKey<TRequest, TResult> key, TRequest request, IStateReader view);
 }
 
 internal readonly record struct WorkId(RuntimeIdentity? Scope, long Sequence);
