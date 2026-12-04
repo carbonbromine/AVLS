@@ -179,7 +179,7 @@ public sealed class LogicalInstantTests
             new LogicalInstant(long.MaxValue),
         };
 
-        var shuffled = ordered.Reverse().ToArray();
+        var shuffled = Enumerable.Reverse(ordered).ToArray();
         Array.Sort(shuffled);
         Assert.Equal(ordered, shuffled);
 
