@@ -240,4 +240,79 @@ public sealed class FinalCounterexampleTests
         Assert.Equal(AdvanceOutcome.Reached, reverse.AdvanceTo(LogicalInstant.Zero).Outcome);
         Assert.Equal(Enumerable.Reverse(order), reverse.Snapshot.Read(reverseKey));
     }
+
+    /// <summary>SP05/F13: diagnostic generation can expire independently of the result state; duplicates are harmless.</summary>
+    [Fact]
+    public void DiagnosticGenerationRejectsLateAndDuplicateResults()
+    {
+        var config = new RuntimeConfiguration();
+        var p = config.RegisterParticipant(new NamespaceId("diagnostic"));
+        var q = config.RegisterParticipant(new NamespaceId("unrelated"));
+        var owner = config.RegisterOwner(p, new NamespaceId("diagnostic"));
+        var generation = config.RegisterJson(owner, new SymbolName("generation"), 0);
+        var completed = config.RegisterJson(owner, new SymbolName("completed"), false);
+        var value = config.RegisterJson(owner, new SymbolName("result"), 0);
+        var unrelated = config.RegisterJson(config.RegisterOwner(q, new NamespaceId("unrelated")), new SymbolName("counter"), 0);
+        var request = config.RegisterJsonOperation<int>(p, new SymbolName("request"), OperationUse.External, (ctx, n) =>
+        {
+            ctx.Write(generation, n);
+            ctx.Write(completed, false);
+            return true;
+        });
+        var result = config.RegisterJsonOperation<int[]>(p, new SymbolName("result"), OperationUse.External, (ctx, payload) =>
+        {
+            if (ctx.ReadCurrent(generation) != payload[0] || ctx.ReadCurrent(completed)) return false;
+            ctx.Write(value, payload[1]);
+            ctx.Write(completed, true);
+            return true;
+        }, rejectIsTerminal: true);
+        var change = config.RegisterJsonOperation<int>(q, new SymbolName("change"), OperationUse.External,
+            (ctx, n) => { ctx.Write(unrelated, n); return true; });
+        var runtime = new RuntimeCore(config, LogicalInstant.Zero);
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(request, 1).Outcome);
+        Assert.Equal(AdvanceOutcome.Reached, runtime.AdvanceTo(LogicalInstant.Zero).Outcome);
+        var first = runtime.Snapshot.VersionOf(generation);
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(change, 7, new LogicalInstant(1)).Outcome);
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(result, [1, 10], new LogicalInstant(2), [first]).Outcome);
+        Assert.Equal(AdvanceOutcome.Reached, runtime.AdvanceTo(new LogicalInstant(2)).Outcome);
+        Assert.Equal(10, runtime.Snapshot.Read(value));
+        Assert.Equal(7, runtime.Snapshot.Read(unrelated));
+        var lastWrite = runtime.Snapshot.LastWrite(value);
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(result, [1, 99], new LogicalInstant(3), [first]).Outcome);
+        var duplicate = Assert.Single(runtime.AdvanceTo(new LogicalInstant(3)).Work);
+        Assert.Equal(TransactionOutcome.Rejected, duplicate.Result.Outcome);
+        Assert.True(duplicate.Settled);
+        Assert.Equal(lastWrite, runtime.Snapshot.LastWrite(value));
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(request, 2, new LogicalInstant(4)).Outcome);
+        Assert.Equal(AdmissionOutcome.Accepted, runtime.Admit(result, [1, 99], new LogicalInstant(5), [first]).Outcome);
+        var late = runtime.AdvanceTo(new LogicalInstant(5));
+        Assert.Equal(AdvanceOutcome.Reached, late.Outcome);
+        Assert.Equal(TransactionOutcome.Conflict, late.Work[1].Result.Outcome);
+        Assert.Equal(10, runtime.Snapshot.Read(value));
+        Assert.False(runtime.Snapshot.Read(completed));
+        Assert.Empty(runtime.View.Pending);
+    }
+
+    /// <summary>F05: a caught writer reentry from a registered command must invalidate the current transaction.</summary>
+    [Fact]
+    public void CaughtWriterReentryCannotPublish()
+    {
+        var config = new RuntimeConfiguration();
+        var p = config.RegisterParticipant(new NamespaceId("test"));
+        var key = config.RegisterJson(config.RegisterOwner(p, new NamespaceId("test")), new SymbolName("value"), 0);
+        RuntimeCore? runtime = null;
+        var command = config.RegisterJsonOperation<int>(p, new SymbolName("command"), OperationUse.External, (ctx, n) =>
+        {
+            ctx.Write(key, n);
+            Assert.Throws<InvalidOperationException>(() => runtime!.AdvanceTo(ctx.Now));
+            return true;
+        });
+        runtime = new RuntimeCore(config, LogicalInstant.Zero);
+        var accepted = runtime.Admit(command, 1);
+        var before = runtime.View;
+        Assert.Equal(AdvanceOutcome.Faulted, runtime.AdvanceTo(LogicalInstant.Zero).Outcome);
+        Assert.Equal(0, runtime.Snapshot.Read(key));
+        Assert.Equal(before.State.Revision, runtime.Snapshot.Revision);
+        Assert.Equal(accepted.Work, Assert.Single(runtime.View.Pending).Id);
+    }
 }
