@@ -22,7 +22,8 @@ internal sealed class PendingWorkEntry
         WorkIssuer issuer,
         RejectionPolicy rejectionPolicy,
         WorkId? causeWorkId,
-        bool isImmediateExecute = false)
+        bool isImmediateExecute = false,
+        bool encodeStructuredResult = false)
     {
         Id = id;
         Transaction = transaction;
@@ -32,6 +33,7 @@ internal sealed class PendingWorkEntry
         RejectionPolicy = rejectionPolicy;
         CauseWorkId = causeWorkId;
         IsImmediateExecute = isImmediateExecute;
+        EncodeStructuredResult = encodeStructuredResult;
     }
 
     internal WorkId Id { get; }
@@ -49,6 +51,9 @@ internal sealed class PendingWorkEntry
     internal WorkId? CauseWorkId { get; }
 
     internal bool IsImmediateExecute { get; }
+
+    /// <summary>指示该工作结算成功时是否需经导出适配器将返回值编码为结构化载荷。</summary>
+    internal bool EncodeStructuredResult { get; }
 
     internal PendingWorkDescriptor ToDescriptor() =>
         new(

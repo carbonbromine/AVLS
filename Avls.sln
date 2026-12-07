@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Avls.DeviceSimulation", "sa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Avls.LifeCorePrototype", "samples\Avls.LifeCorePrototype\Avls.LifeCorePrototype.csproj", "{B422E73E-4405-4398-928B-5D61590AD860}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Avls.Hosting", "src\Avls.Hosting\Avls.Hosting.csproj", "{9CAF4370-B853-49AC-9BF8-154281CE0DD6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -75,6 +77,18 @@ Global
 		{B422E73E-4405-4398-928B-5D61590AD860}.Release|x64.Build.0 = Release|Any CPU
 		{B422E73E-4405-4398-928B-5D61590AD860}.Release|x86.ActiveCfg = Release|Any CPU
 		{B422E73E-4405-4398-928B-5D61590AD860}.Release|x86.Build.0 = Release|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Debug|x64.Build.0 = Debug|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Debug|x86.Build.0 = Debug|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Release|x64.ActiveCfg = Release|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Release|x64.Build.0 = Release|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Release|x86.ActiveCfg = Release|Any CPU
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -84,5 +98,6 @@ Global
 		{C0DBAC99-EC27-4EAE-9650-EB5D8CEAF50F} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{38863B5B-2DA0-4311-AE49-9D28DCEEADAF} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
 		{B422E73E-4405-4398-928B-5D61590AD860} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
+		{9CAF4370-B853-49AC-9BF8-154281CE0DD6} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

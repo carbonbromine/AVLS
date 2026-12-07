@@ -89,7 +89,7 @@ public sealed class StandardsAndXmlGateTests
     }
 
     /// <summary>
-    /// 验证编译产出的 <c>Avls.Kernel.xml</c>、<c>Avls.DeviceSimulation.xml</c> 与
+    /// 验证编译产出的 <c>Avls.Kernel.xml</c>、<c>Avls.Hosting.xml</c>、<c>Avls.DeviceSimulation.xml</c> 与
     /// <c>Avls.LifeCorePrototype.xml</c> 完整包含非空中文 <c>&lt;summary&gt;</c> 文档且无 <c>TODO</c> 占位符。
     /// </summary>
     [Fact]
@@ -99,6 +99,7 @@ public sealed class StandardsAndXmlGateTests
         string[] expectedXmlFiles =
         [
             "Avls.Kernel.xml",
+            "Avls.Hosting.xml",
             "Avls.DeviceSimulation.xml",
             "Avls.LifeCorePrototype.xml"
         ];
@@ -162,7 +163,7 @@ public sealed class StandardsAndXmlGateTests
         Assert.Equal("true", props.Descendants("TreatWarningsAsErrors").Single().Value.Trim());
         Assert.Equal("true", props.Descendants("GenerateDocumentationFile").Single().Value.Trim());
 
-        // 3. 六份模块手册必须全部存在，每份必须包含 ## 1. .. ## 8. 及 Mermaid 图。
+        // 3. 七份模块手册（六份内核手册 + 独立宿主手册）必须全部存在，每份必须包含 ## 1. .. ## 8. 及 Mermaid 图。
         string[] devDocs =
         [
             "docs/dev/primitives_dev_doc.md",
@@ -170,7 +171,8 @@ public sealed class StandardsAndXmlGateTests
             "docs/dev/transactions_dev_doc.md",
             "docs/dev/dispatch_dev_doc.md",
             "docs/dev/scheduling_dev_doc.md",
-            "docs/dev/execution_dev_doc.md"
+            "docs/dev/execution_dev_doc.md",
+            "docs/dev/hosting_dev_doc.md"
         ];
 
         foreach (string relPath in devDocs)

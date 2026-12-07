@@ -5,6 +5,7 @@
 //           target < Now 前置异常与 TryClearFault 恢复语义。
 // ============================================================================
 
+using Avls.Hosting;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
@@ -22,7 +23,7 @@ public sealed class ReceiptContinuityAndFaultTests
 
     /// <summary>
     /// F21（交错提交零缺口）：在 <c>CommitHistoryCapacity = 3</c> 远小于窗口总提交数的条件下，
-    /// 验证 <see cref="BoundedKernelHost.AdvanceToAsync"/> 仍能连续收集窗口内的全部交错提交
+    /// 验证 <see cref="BoundedKernelHost.AdvanceToAsync(LogicalInstant, int?, int?, CancellationToken)"/> 仍能连续收集窗口内的全部交错提交
     /// （<c>Admission</c>、<c>Cancel</c>、<c>Execute</c>、<c>ScheduledWork</c>、<c>RejectionSettlement</c>、<c>TimeBoundary</c>），
     /// 满足 <c>StartRevision + Commits.Count == EndRevision</c> 且同时验证有界历史缓冲正确报告 <c>HasGap</c>。
     /// </summary>
@@ -36,9 +37,7 @@ public sealed class ReceiptContinuityAndFaultTests
         {
             RuntimeId = new RuntimeId("f21.continuity"),
             InitialInstant = t0,
-            CommitHistoryCapacity = 3,
-            MaxIngressAdmissionsPerBatch = 2,
-            MaxAdvanceStepsPerHostSlice = 2
+            CommitHistoryCapacity = 3
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("biz"), new SymbolName("op"));
@@ -53,7 +52,8 @@ public sealed class ReceiptContinuityAndFaultTests
                 int next = ctx.Read(sumKey) + x;
                 ctx.Write(sumKey, next);
                 return next;
-            });
+            },
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
 
         TransactionHandle<int, Unit> rejectableTx = builder.RegisterTransaction<int>(
             owner,
@@ -64,11 +64,19 @@ public sealed class ReceiptContinuityAndFaultTests
             RejectionPolicy.Consumable);
 
         using KernelRuntime runtime = builder.Build();
-        using var host = new BoundedKernelHost(runtime, autoDrive: false);
+        RuntimeClient client = runtime.CreateClient(owner);
+        using var host = new BoundedKernelHost(
+            runtime,
+            new BoundedKernelHostOptions
+            {
+                MaxIngressAdmissionsPerBatch = 2,
+                MaxAdvanceStepsPerHostSlice = 2
+            },
+            autoDrive: false);
 
         // 先排入一个未来工作（准备后续取消）和一个可消费工作。
-        Task<AdmissionReceipt> schedCancelTarget = host.SubmitScheduleAsync(addTx, 999, Minutes(8));
-        Task<AdmissionReceipt> schedRejectWork = host.SubmitScheduleAsync(rejectableTx, 1, Minutes(3));
+        Task<AdmissionReceipt> schedCancelTarget = host.SubmitScheduleAsync(client, addTx, 999, Minutes(8));
+        Task<AdmissionReceipt> schedRejectWork = host.SubmitScheduleAsync(client, rejectableTx, 1, Minutes(3));
         while (host.PumpOnce())
         {
         }
@@ -80,9 +88,9 @@ public sealed class ReceiptContinuityAndFaultTests
         Task<AdvanceReceipt> advanceTask = host.AdvanceToAsync(t10);
         Assert.True(host.PumpOnce());
 
-        Task<AdmissionReceipt> midSched = host.SubmitScheduleAsync(addTx, 50, Minutes(6));
-        Task<CancelReceipt> midCancel = host.SubmitCancelAsync(workToCancel);
-        Task<ExecuteReceipt<int>> midExec = host.SubmitExecuteAsync(addTx, 25);
+        Task<AdmissionReceipt> midSched = host.SubmitScheduleAsync(client, addTx, 50, Minutes(6));
+        Task<CancelReceipt> midCancel = host.SubmitCancelAsync(client, workToCancel);
+        Task<ExecuteReceipt<int>> midExec = host.SubmitExecuteAsync(client, addTx, 25);
 
         while (!advanceTask.IsCompleted)
         {
@@ -173,9 +181,11 @@ public sealed class ReceiptContinuityAndFaultTests
             owner,
             new NamespaceId("sys"),
             new SymbolName("disarm"),
-            (ctx, value) => ctx.Write(shouldFailKey, value));
+            (ctx, value) => ctx.Write(shouldFailKey, value),
+            TransactionPermissions.ExternalExecutable);
 
         using KernelRuntime runtime = builder.Build();
+        RuntimeClient client = runtime.CreateClient(owner);
         using var host = new BoundedKernelHost(runtime, autoDrive: false);
 
         // 1. Running 状态下 target < Now 抛出 ArgumentOutOfRangeException，且不更改状态或根。
@@ -183,7 +193,7 @@ public sealed class ReceiptContinuityAndFaultTests
         Assert.Equal(RuntimeStatus.Running, host.Status);
 
         // 2. 安排一个位于 t12 的 MustSucceed 失败工作并启动 AdvanceTo(t15)，推进至 t12 后在执行阶段 Faulted。
-        Task<AdmissionReceipt> schedFail = host.SubmitScheduleAsync(mayFailTx, 5, Minutes(12));
+        Task<AdmissionReceipt> schedFail = host.SubmitScheduleAsync(client, mayFailTx, 5, Minutes(12));
         Task<AdvanceReceipt> advFaultTask = host.AdvanceToAsync(t15);
         while (host.PumpOnce())
         {
@@ -200,21 +210,23 @@ public sealed class ReceiptContinuityAndFaultTests
         AdvanceReceipt faultedAdvance = await host.AdvanceToAsync(Minutes(0));
         Assert.Equal(ExecutionStopReason.Faulted, faultedAdvance.StopReason);
 
-        Task<ExecuteReceipt<int>> faultedExecTask = host.SubmitExecuteAsync(mayFailTx, 1);
+        Task<ExecuteReceipt<int>> faultedExecTask = host.SubmitExecuteAsync(client, mayFailTx, 1);
         while (host.PumpOnce())
         {
         }
 
         Assert.Equal(ExecuteStatus.Faulted, (await faultedExecTask).Status);
 
-        // 4. 清除故障后，因同刻队首故障工作尚未撤除，操作员先取消该故障工作、执行修复并重新调度，再继续 AdvanceTo(t15) 恢复完成。
-        Assert.True(runtime.TryClearFault(out string? diag));
+        // 4. 在宿主独占租约期间直接调用 runtime.TryClearFault 必须被拒绝；经 host.TryClearFault 清除后，
+        //    先以管理员或所有者身份取消故障工作、执行修复并重新调度，再继续 AdvanceTo(t15) 恢复完成。
+        Assert.Throws<InvalidOperationException>(() => runtime.TryClearFault(out _));
+        Assert.True(host.TryClearFault(out string? diag));
         Assert.Contains("MUST_SUCCEED_FAIL", diag, StringComparison.Ordinal);
         Assert.Equal(RuntimeStatus.Running, host.Status);
 
-        Task<CancelReceipt> cancelFaultedTask = host.SubmitCancelAsync(faultedWorkId);
-        Task<ExecuteReceipt<Unit>> disarmTask = host.SubmitExecuteAsync(disarmTx, false);
-        Task<AdmissionReceipt> retrySchedTask = host.SubmitScheduleAsync(mayFailTx, 5, Minutes(13));
+        Task<CancelReceipt> cancelFaultedTask = host.SubmitCancelAsAdminAsync(faultedWorkId);
+        Task<ExecuteReceipt<Unit>> disarmTask = host.SubmitExecuteAsync(client, disarmTx, false);
+        Task<AdmissionReceipt> retrySchedTask = host.SubmitScheduleAsync(client, mayFailTx, 5, Minutes(13));
         Task<AdvanceReceipt> recoveredTask = host.AdvanceToAsync(t15);
         while (host.PumpOnce())
         {

@@ -63,9 +63,10 @@ public sealed class RuntimeExecutionTests
             resultCodec: codec);
 
         using KernelRuntime rt = builder.Build();
+        RuntimeClient client = rt.CreateClient(owner);
 
         // 1. 空闲 Execute：零时间推进，返回隔离副本，接纳版 = 1，结算版 = 2。
-        ExecuteReceipt<MutableBox> idleReceipt = rt.Execute(op, "idle");
+        ExecuteReceipt<MutableBox> idleReceipt = rt.Execute(client, op, "idle");
         Assert.Equal(ExecuteStatus.Committed, idleReceipt.Status);
         Assert.Equal(t0, idleReceipt.Now);
         Assert.Equal(new Revision(1), idleReceipt.AdmissionRevision);
@@ -78,12 +79,12 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(["idle"], rt.GetSnapshot().Read(boxKey).Trace);
 
         // 2. 先在 Now 安排 s1、s2，再执行 Execute("exec")：必须严格按 s1 -> s2 -> exec 执行。
-        AdmissionReceipt s1 = rt.Schedule(op, "sched1", t0);
-        AdmissionReceipt s2 = rt.Schedule(op, "sched2", t0);
+        AdmissionReceipt s1 = rt.Schedule(client, op, "sched1", t0);
+        AdmissionReceipt s2 = rt.Schedule(client, op, "sched2", t0);
         Assert.Equal(AdmissionStatus.Accepted, s1.Status);
         Assert.Equal(AdmissionStatus.Accepted, s2.Status);
 
-        ExecuteReceipt<MutableBox> busyReceipt = rt.Execute(op, "exec");
+        ExecuteReceipt<MutableBox> busyReceipt = rt.Execute(client, op, "exec");
         Assert.Equal(ExecuteStatus.Committed, busyReceipt.Status);
         Assert.Equal(t0, busyReceipt.Now);
         Assert.Equal(["idle", "sched1", "sched2", "exec"], busyReceipt.Result!.Trace);
@@ -158,7 +159,8 @@ public sealed class RuntimeExecutionTests
         });
 
         using KernelRuntime rt = builder.Build();
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(schedTx, 2, t0902).Status);
+        RuntimeClient client = rt.CreateClient(owner);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, schedTx, 2, t0902).Status);
 
         AdvanceReceipt adv = rt.AdvanceTo(t0910);
         Assert.Equal(ExecutionStopReason.Completed, adv.StopReason);
@@ -235,7 +237,8 @@ public sealed class RuntimeExecutionTests
         });
 
         using KernelRuntime rt = builder.Build();
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(switchMode, 1, t0910).Status);
+        RuntimeClient client = rt.CreateClient(owner);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, switchMode, 1, t0910).Status);
 
         // 先推进到 09:20：09:00 -> 09:10 (horizon 截断，09:30 未被选中) -> 09:10 执行 switchMode(1) -> 重预测 09:15 (tag=15) -> 09:20。
         AdvanceReceipt adv1 = rt.AdvanceTo(InstantMinutes(9 * 60 + 20));
@@ -243,7 +246,7 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(15, rt.GetSnapshot().Read(firedBoundaryTagKey));
 
         // 再 Execute(switchMode, 2) 并推进到 09:40：旧 09:30 绝不会触发。
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(switchMode, 2).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, switchMode, 2).Status);
         AdvanceReceipt adv2 = rt.AdvanceTo(t0940);
         Assert.Equal(ExecutionStopReason.Completed, adv2.StopReason);
         Assert.Equal(15, rt.GetSnapshot().Read(firedBoundaryTagKey));
@@ -346,7 +349,8 @@ public sealed class RuntimeExecutionTests
         builder.RegisterBoundaryCoordination(owner, (ctx, _) => AppendLog(ctx, "coordinator"));
 
         using KernelRuntime rt = builder.Build();
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(schedHandle, "scheduled", t0905).Status);
+        RuntimeClient client = rt.CreateClient(owner);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, schedHandle, "scheduled", t0905).Status);
 
         AdvanceReceipt adv = rt.AdvanceTo(t0905);
         Assert.Equal(ExecutionStopReason.Completed, adv.StopReason);
@@ -391,7 +395,7 @@ public sealed class RuntimeExecutionTests
                 ctx.Write(vKey, ctx.ReadBefore(vKey) + mins * 5);
                 ctx.Write(cKey, ctx.ReadBefore(cKey) + 1);
             });
-            _ = b.RegisterTransaction<int>(owner, new NamespaceId("lin"), new SymbolName("noop"), (_, _) => { });
+            _ = b.RegisterTransaction<int>(owner, new NamespaceId("lin"), new SymbolName("noop"), (_, _) => { }, TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
             valKey = vKey;
             evoCountKey = cKey;
             return b.Build();
@@ -406,14 +410,15 @@ public sealed class RuntimeExecutionTests
         OwnerId zOwner = bZero.RegisterOwner(new NamespaceId("z"), new SymbolName("o"));
         StateKey<int> zEvoCalls = bZero.RegisterState(zOwner, new SymbolName("evo"), 0);
         bZero.RegisterEvolution(zOwner, (ctx, _) => ctx.Write(zEvoCalls, ctx.ReadBefore(zEvoCalls) + 1));
-        noopHandle = bZero.RegisterTransaction<int>(zOwner, new NamespaceId("z"), new SymbolName("noop"), (_, _) => { });
+        noopHandle = bZero.RegisterTransaction<int>(zOwner, new NamespaceId("z"), new SymbolName("noop"), (_, _) => { }, TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
         using KernelRuntime zRt = bZero.Build();
+        RuntimeClient zClient = zRt.CreateClient(zOwner);
 
         Assert.Equal(ExecutionStopReason.Completed, zRt.AdvanceTo(t0).StopReason);
-        Assert.Equal(ExecuteStatus.Committed, zRt.Execute(noopHandle, 1).Status);
-        AdmissionReceipt sched = zRt.Schedule(noopHandle, 1, t10);
+        Assert.Equal(ExecuteStatus.Committed, zRt.Execute(zClient, noopHandle, 1).Status);
+        AdmissionReceipt sched = zRt.Schedule(zClient, noopHandle, 1, t10);
         Assert.Equal(AdmissionStatus.Accepted, sched.Status);
-        Assert.Equal(CancelStatus.Cancelled, zRt.Cancel(sched.WorkId!.Value).Status);
+        Assert.Equal(CancelStatus.Cancelled, zRt.Cancel(zClient, sched.WorkId!.Value).Status);
         Assert.Equal(0, zRt.GetSnapshot().Read(zEvoCalls));
 
         // 2. 整段 0->10 与分段 0->3->7->10 的线性积分结果必须完全一致。
@@ -488,7 +493,8 @@ public sealed class RuntimeExecutionTests
         });
 
         using KernelRuntime rt = builder.Build();
-        WorkId schedId = rt.Schedule(schedWork, 1, t0902).WorkId!.Value;
+        RuntimeClient client = rt.CreateClient(owner);
+        WorkId schedId = rt.Schedule(client, schedWork, 1, t0902).WorkId!.Value;
 
         // 1. 09:01 边界失败：停在 09:00，Faulted，绝不跳去 09:02 或 09:10。
         AdvanceReceipt advFault = rt.AdvanceTo(t0910);
@@ -500,9 +506,9 @@ public sealed class RuntimeExecutionTests
         // 2. Faulted 状态下，Step/AdvanceTo/Execute/Schedule/Cancel 均保持 Faulted（即使 target < Now 也优先返回 Faulted）。
         Assert.Equal(ExecutionStopReason.Faulted, rt.Step(t0910).StopReason);
         Assert.Equal(ExecutionStopReason.Faulted, rt.AdvanceTo(t0900 - TimeSpan.FromTicks(1)).StopReason);
-        Assert.Equal(ExecuteStatus.Faulted, rt.Execute(repairTx, false).Status);
-        Assert.Equal(AdmissionStatus.Faulted, rt.Schedule(schedWork, 2, t0910).Status);
-        Assert.Equal(CancelStatus.Faulted, rt.Cancel(schedId).Status);
+        Assert.Equal(ExecuteStatus.Faulted, rt.Execute(client, repairTx, false).Status);
+        Assert.Equal(AdmissionStatus.Faulted, rt.Schedule(client, schedWork, 2, t0910).Status);
+        Assert.Equal(CancelStatus.Faulted, rt.Cancel(client, schedId).Status);
 
         // 3. TryClearFault 清除故障后执行修复并重推至 09:10，随后测试 Close 不可被 TryClearFault 复活。
         Assert.True(rt.TryClearFault(out string? diag));
@@ -510,7 +516,7 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(RuntimeStatus.Running, rt.Status);
         Assert.False(rt.TryClearFault(out _));
 
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(repairTx, false).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, repairTx, false).Status);
         AdvanceReceipt recovered = rt.AdvanceTo(t0910);
         Assert.Equal(ExecutionStopReason.Completed, recovered.StopReason);
         Assert.Equal(t0910, recovered.EndNow);
@@ -568,7 +574,8 @@ public sealed class RuntimeExecutionTests
             TransactionPermissions.All);
 
         using KernelRuntime rt = builder.Build();
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(chain, 4, t0).Status); // 共 5 次执行
+        RuntimeClient client = rt.CreateClient(owner);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, chain, 4, t0).Status); // 共 5 次执行
 
         // 1. 第一次推进至 t1：最多执行 3 个同刻工作后因 MaxSameInstantWork=3 返回 BudgetExhausted，停在 t0。
         AdvanceReceipt adv1 = rt.AdvanceTo(t1);
@@ -589,13 +596,13 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(5, rt.GetSnapshot().Read(runsKey));
 
         // 4. 在新时刻 t1 再次运行 3 次同刻工作确认计数已在正时间推进时归零。
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(chain, 2, t1).Status);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, chain, 2, t1).Status);
         Assert.Equal(ExecutionStopReason.Completed, rt.AdvanceTo(t1).StopReason);
         Assert.Equal(8, rt.GetSnapshot().Read(runsKey));
 
         // 5. 推进至 t2 重置同刻计数后，嵌套 Invoke 超出 MaxInvokeDepth=2 干净进入 Faulted。
         Assert.Equal(ExecutionStopReason.Completed, rt.AdvanceTo(InstantMinutes(3)).StopReason);
-        ExecuteReceipt<int> deepFail = rt.Execute(deepInvoke, 2);
+        ExecuteReceipt<int> deepFail = rt.Execute(client, deepInvoke, 2);
         Assert.Equal(ExecuteStatus.Faulted, deepFail.Status);
         Assert.Equal(RuntimeStatus.Faulted, rt.Status);
     }
@@ -636,22 +643,42 @@ public sealed class RuntimeExecutionTests
             RejectionPolicy.Consumable);
 
         KernelRuntime? capturedRuntime = null;
+        RuntimeClient? capturedClientA = null;
+        WorkId? stagedInsideReentrant = null;
         TransactionHandle<int, Unit> reentrantAttempt = builder.RegisterTransaction<int>(
             ownerA,
             new NamespaceId("biz"),
             new SymbolName("reentrant"),
-            (_, _) =>
+            (ctx, _) =>
             {
+                // R31-F04：回调先写入状态并安排工作，随后重入调用运行时并捕获异常；
+                // 重入必须不可逆投毒整根事务并回滚全部写入与调度。
+                ctx.Write(valKey, 777);
+                stagedInsideReentrant = ctx.Schedule(rejectable, false, t0 + TimeSpan.FromMinutes(2));
                 Assert.Throws<InvalidOperationException>(() => capturedRuntime!.Step(t0));
-                Assert.Throws<InvalidOperationException>(() => capturedRuntime!.Schedule(rejectable, false, t0));
+                Assert.Throws<InvalidOperationException>(() => capturedRuntime!.Schedule(capturedClientA!, rejectable, false, t0));
                 Assert.Throws<InvalidOperationException>(() => capturedRuntime!.AdvanceTo(t0));
-            });
+            },
+            TransactionPermissions.ExternalExecutable);
 
         using KernelRuntime rt = builder.Build();
+        RuntimeClient clientA = rt.CreateClient(ownerA);
+        RuntimeClient clientB = rt.CreateClient(ownerB);
         capturedRuntime = rt;
+        capturedClientA = clientA;
 
-        // 1. 重入调用直接抛 InvalidOperationException 且不污染根。
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(reentrantAttempt, 1).Status);
+        // 1. R31-F04：回调重入即使被 catch，仍必须 Faulted 且完全回滚 valKey=777 与内部安排工作。
+        ExecuteReceipt<Unit> reentrantReceipt = rt.Execute(clientA, reentrantAttempt, 1);
+        Assert.Equal(ExecuteStatus.Faulted, reentrantReceipt.Status);
+        Assert.Equal(RuntimeStatus.Faulted, rt.Status);
+        Assert.Equal(100, rt.GetSnapshot().Read(valKey));
+        Assert.NotNull(stagedInsideReentrant);
+        Assert.DoesNotContain(rt.GetPendingWorkSnapshot(), d => d.Id == stagedInsideReentrant!.Value);
+
+        // 清除故障并取消该故障工作项后继续验证后续矩阵。
+        Assert.True(rt.TryClearFault(out _));
+        Assert.Equal(CancelStatus.Cancelled, rt.Cancel(clientA, reentrantReceipt.WorkId!.Value).Status);
+        Assert.Empty(rt.GetPendingWorkSnapshot());
         Assert.Equal(RuntimeStatus.Running, rt.Status);
 
         // 2. target < Now 抛出 ArgumentOutOfRangeException，且不更改状态为 Faulted。
@@ -660,7 +687,7 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(RuntimeStatus.Running, rt.Status);
 
         // 3. Consumable Execute 显式拒绝 -> ExecuteStatus.Rejected，丢弃 val=999，发布 RejectionSettlement 提交。
-        ExecuteReceipt<int> consumableRes = rt.Execute(rejectable, true);
+        ExecuteReceipt<int> consumableRes = rt.Execute(clientA, rejectable, true);
         Assert.Equal(ExecuteStatus.Rejected, consumableRes.Status);
         Assert.Equal("BIZ_NOPE", consumableRes.Rejection!.Code);
         Assert.Equal(consumableRes.AdmissionRevision.Value + 1, consumableRes.SettlementRevision.Value);
@@ -670,14 +697,15 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(CommitSource.RejectionSettlement, history.Commits.Single().Source);
 
         // 4. Cancel 矩阵：Cancelled / Unauthorized / NotFound / Invalid。
-        WorkId w1 = rt.Schedule(rejectable, false, t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
-        Assert.Equal(CancelStatus.Unauthorized, rt.Cancel(w1, ownerB).Status);
-        Assert.Equal(CancelStatus.Invalid, rt.Cancel(default(WorkId)).Status);
-        Assert.Equal(CancelStatus.Cancelled, rt.Cancel(w1, ownerA).Status);
-        Assert.Equal(CancelStatus.NotFound, rt.Cancel(w1, ownerA).Status);
+        WorkId w1 = rt.Schedule(clientA, rejectable, false, t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
+        Assert.Equal(CancelStatus.Unauthorized, rt.Cancel(clientB, w1).Status);
+        Assert.Equal(CancelStatus.Invalid, rt.Cancel(clientA, default(WorkId)).Status);
+        Assert.Equal(CancelStatus.Invalid, rt.CancelAsAdmin(default(WorkId)).Status);
+        Assert.Equal(CancelStatus.Cancelled, rt.Cancel(clientA, w1).Status);
+        Assert.Equal(CancelStatus.NotFound, rt.Cancel(clientA, w1).Status);
 
         // 5. MustSucceed 拒绝保留待处理工作并进入 Faulted。
-        WorkId mustWork = rt.Schedule(rejectable, true, t0, RejectionPolicy.MustSucceed).WorkId!.Value;
+        WorkId mustWork = rt.Schedule(clientA, rejectable, true, t0, RejectionPolicy.MustSucceed).WorkId!.Value;
         Assert.Equal(ExecutionStopReason.Faulted, rt.AdvanceTo(t0).StopReason);
         Assert.Equal(RuntimeStatus.Faulted, rt.Status);
         Assert.Contains(rt.GetPendingWorkSnapshot(), d => d.Id == mustWork);
@@ -691,7 +719,7 @@ public sealed class RuntimeExecutionTests
     [Fact]
     public void F22_TwoIndependentRuntimesWithIdenticalInputs_ShouldProduceIdenticalTrajectory()
     {
-        (KernelRuntime Runtime, StateKey<int> ScoreKey, TransactionHandle<int, int> AddTx) BuildInstance()
+        (KernelRuntime Runtime, RuntimeClient Client, StateKey<int> ScoreKey, TransactionHandle<int, int> AddTx) BuildInstance()
         {
             var b = new KernelRuntimeBuilder(new KernelRuntimeOptions
             {
@@ -709,7 +737,8 @@ public sealed class RuntimeExecutionTests
                     int next = ctx.Read(scoreKey) + delta;
                     ctx.Write(scoreKey, next);
                     return next;
-                });
+                },
+                TransactionPermissions.All);
 
             b.RegisterEvolution(owner, (ctx, interval) =>
                 ctx.Write(scoreKey, ctx.ReadBefore(scoreKey) + (int)interval.Duration.TotalMinutes));
@@ -722,27 +751,29 @@ public sealed class RuntimeExecutionTests
                     : [];
             });
 
-            return (b.Build(), scoreKey, addTx);
+            KernelRuntime built = b.Build();
+            return (built, built.CreateClient(owner), scoreKey, addTx);
         }
 
-        var (rt1, key1, tx1) = BuildInstance();
-        var (rt2, key2, tx2) = BuildInstance();
+        var (rt1, client1, key1, tx1) = BuildInstance();
+        var (rt2, client2, key2, tx2) = BuildInstance();
         using var d1 = rt1;
         using var d2 = rt2;
 
         static (ExecuteReceipt<int> Exec, AdvanceReceipt Adv1, AdmissionReceipt Sched, AdvanceReceipt Adv2) Drive(
             KernelRuntime rt,
+            RuntimeClient client,
             TransactionHandle<int, int> tx)
         {
-            ExecuteReceipt<int> exec = rt.Execute(tx, 3);
+            ExecuteReceipt<int> exec = rt.Execute(client, tx, 3);
             AdvanceReceipt adv1 = rt.AdvanceTo(InstantMinutes(6));
-            AdmissionReceipt sched = rt.Schedule(tx, 11, InstantMinutes(8));
+            AdmissionReceipt sched = rt.Schedule(client, tx, 11, InstantMinutes(8));
             AdvanceReceipt adv2 = rt.AdvanceTo(InstantMinutes(10));
             return (exec, adv1, sched, adv2);
         }
 
-        var r1 = Drive(rt1, tx1);
-        var r2 = Drive(rt2, tx2);
+        var r1 = Drive(rt1, client1, tx1);
+        var r2 = Drive(rt2, client2, tx2);
 
         Assert.Equal(r1.Exec.Result, r2.Exec.Result);
         Assert.Equal(rt1.Now, rt2.Now);
@@ -811,13 +842,15 @@ public sealed class RuntimeExecutionTests
 
                 ctx.Write(valKey, x);
                 return x;
-            });
+            },
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
 
         using KernelRuntime rt = b.Build();
+        RuntimeClient client = rt.CreateClient(owner);
 
         // 产生 4 笔提交 (Rev 1..4)
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(blockingTx, 1).Status);
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(blockingTx, 2).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, blockingTx, 1).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, blockingTx, 2).Status);
 
         CommitHistoryPage gappedPage = rt.ReadCommitHistory(new Revision(1));
         Assert.True(gappedPage.HasGap);
@@ -829,26 +862,31 @@ public sealed class RuntimeExecutionTests
         Assert.False(exactPage.HasGap);
 
         // MaxPendingWork = 1 上限测试。
-        WorkId scheduled1 = rt.Schedule(blockingTx, 10, t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
-        AdmissionReceipt overflowSched = rt.Schedule(blockingTx, 20, t0 + TimeSpan.FromMinutes(1));
+        WorkId scheduled1 = rt.Schedule(client, blockingTx, 10, t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
+        AdmissionReceipt overflowSched = rt.Schedule(client, blockingTx, 20, t0 + TimeSpan.FromMinutes(1));
         Assert.Equal(AdmissionStatus.BudgetExhausted, overflowSched.Status);
-        Assert.Equal(CancelStatus.Cancelled, rt.Cancel(scheduled1).Status);
+        Assert.Equal(CancelStatus.Cancelled, rt.Cancel(client, scheduled1).Status);
 
-        // 并发双驱动防线（零 Sleep）。
-        Task<ExecuteReceipt<int>> driverTask = Task.Run(() => rt.Execute(blockingTx, 999));
+        // R31-F04 并发双驱动防线（零 Sleep）：无关线程竞争抛出 InvalidOperationException，但绝不毒化合法驱动线程事务。
+        Task<ExecuteReceipt<int>> driverTask = Task.Run(() => rt.Execute(client, blockingTx, 999));
         enteredHandler.Wait();
         Assert.Throws<InvalidOperationException>(() => rt.Step(t0));
         Assert.Throws<InvalidOperationException>(() => rt.AdvanceTo(t0));
+        Assert.Throws<InvalidOperationException>(() => rt.Execute(client, blockingTx, 123));
         allowExitHandler.Set();
-        Assert.Equal(ExecuteStatus.Committed, (await driverTask).Status);
+        ExecuteReceipt<int> driverReceipt = await driverTask;
+        Assert.Equal(ExecuteStatus.Committed, driverReceipt.Status);
+        Assert.Equal(999, driverReceipt.Result);
+        Assert.Equal(999, rt.GetSnapshot().Read(valKey));
+        Assert.Equal(RuntimeStatus.Running, rt.Status);
 
         // Close 后全面阻断写与推进。
         rt.Close();
         Assert.Equal(ExecutionStopReason.Closed, rt.Step(t0 + TimeSpan.FromMinutes(5)).StopReason);
         Assert.Equal(ExecutionStopReason.Closed, rt.AdvanceTo(t0 + TimeSpan.FromMinutes(5)).StopReason);
-        Assert.Equal(ExecuteStatus.Closed, rt.Execute(blockingTx, 1).Status);
-        Assert.Equal(AdmissionStatus.Closed, rt.Schedule(blockingTx, 1, t0).Status);
-        Assert.Equal(CancelStatus.Closed, rt.Cancel(scheduled1).Status);
+        Assert.Equal(ExecuteStatus.Closed, rt.Execute(client, blockingTx, 1).Status);
+        Assert.Equal(AdmissionStatus.Closed, rt.Schedule(client, blockingTx, 1, t0).Status);
+        Assert.Equal(CancelStatus.Closed, rt.Cancel(client, scheduled1).Status);
         Assert.Throws<InvalidOperationException>(() => rt.GrantExtraSameInstantWork(1));
     }
 }

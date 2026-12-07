@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Avls.Kernel\Avls.Kernel.csproj" />
+    <ProjectReference Include="..\..\src\Avls.Hosting\Avls.Hosting.csproj" />
   </ItemGroup>
 
 </Project>

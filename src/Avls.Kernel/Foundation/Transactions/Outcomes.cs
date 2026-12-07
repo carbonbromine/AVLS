@@ -24,12 +24,26 @@ public enum WorkIssuerKind
 }
 
 /// <summary>
-/// 记录待处理工作实例的签发来源类型与关联所有者身份（仅在 <see cref="Kind"/> 为 <see cref="WorkIssuerKind.Owner"/> 时有效）。
+/// 记录待处理工作实例的签发来源类型、真实调用主体、原始根来源以及是否经公共导出路径排入。
 /// </summary>
 /// <param name="Kind">工作签发入口类型。</param>
-/// <param name="Owner">签发该工作的领域所有者身份；外部签发时为 <c>default(OwnerId)</c>。</param>
+/// <param name="Principal">实际签发该工作的绑定调用主体（领域所有者、外部主体或受信管理主体）。</param>
+/// <param name="Origin">触发本次工作链的原始根主体，仅用于溯源审计，不构成隐式权限继承。</param>
+/// <param name="IsPublicPath">指示该工作是否经公共导出或跨所有者公开路径排入（执行时须复核公共动态可用性）。</param>
+/// <param name="ExportId">若经公共导出入口排入，对应的稳定导出标识；内部路径为 <see langword="null"/>。</param>
 [KernelProvenImmutable]
-public readonly record struct WorkIssuer(WorkIssuerKind Kind, OwnerId Owner);
+public readonly record struct WorkIssuer(
+    WorkIssuerKind Kind,
+    CallerPrincipal Principal,
+    CallerPrincipal Origin = default,
+    bool IsPublicPath = false,
+    ExportId? ExportId = null)
+{
+    /// <summary>
+    /// 获取当 <see cref="Principal"/> 为领域所有者时的 <see cref="OwnerId"/>；否则返回 <c>default(OwnerId)</c>。
+    /// </summary>
+    public OwnerId Owner => Principal.Kind == CallerPrincipalKind.Owner ? Principal.Owner : default;
+}
 
 /// <summary>
 /// 表示单次事务执行或边界提交尝试的最终裁决结果。

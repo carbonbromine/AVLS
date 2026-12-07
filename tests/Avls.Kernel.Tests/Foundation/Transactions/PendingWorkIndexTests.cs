@@ -49,9 +49,10 @@ public sealed class PendingWorkIndexTests
         var t200 = new LogicalInstant(200);
         var t300 = new LogicalInstant(300);
 
+        var ownerPrincipal = CallerPrincipal.FromOwner(owner);
         var e1 = new PendingWorkEntry(new WorkId(scope, 1), tx, 1, new WorkOrderKey(t200, 10), new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null);
-        var e2 = new PendingWorkEntry(new WorkId(scope, 2), tx, 2, new WorkOrderKey(t100, 12), new WorkIssuer(WorkIssuerKind.Owner, owner), RejectionPolicy.MustSucceed, null);
-        var e3 = new PendingWorkEntry(new WorkId(scope, 3), tx, 3, new WorkOrderKey(t100, 11), new WorkIssuer(WorkIssuerKind.Owner, owner), RejectionPolicy.Consumable, e1.Id);
+        var e2 = new PendingWorkEntry(new WorkId(scope, 2), tx, 2, new WorkOrderKey(t100, 12), new WorkIssuer(WorkIssuerKind.Owner, ownerPrincipal), RejectionPolicy.MustSucceed, null);
+        var e3 = new PendingWorkEntry(new WorkId(scope, 3), tx, 3, new WorkOrderKey(t100, 11), new WorkIssuer(WorkIssuerKind.Owner, ownerPrincipal), RejectionPolicy.Consumable, e1.Id);
         var e4 = new PendingWorkEntry(new WorkId(scope, 4), tx, 4, new WorkOrderKey(t300, 13), new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null);
 
         PendingWorkIndex index = index0.Add(e1).Add(e2).Add(e3).Add(e4);
@@ -94,7 +95,7 @@ public sealed class PendingWorkIndexTests
                 tx,
                 i,
                 new WorkOrderKey(new LogicalInstant(i * 10), i),
-                new WorkIssuer(WorkIssuerKind.Owner, owner),
+                new WorkIssuer(WorkIssuerKind.Owner, CallerPrincipal.FromOwner(owner)),
                 RejectionPolicy.MustSucceed,
                 null));
         }
@@ -177,7 +178,7 @@ public sealed class PendingWorkIndexTests
         // 3. 删除 id1 后添加新的 id2（占用新顺序号），旧 id1 永不命中 id2。
         Assert.True(index.TryRemove(id1, out _, out PendingWorkIndex afterRemove));
         PendingWorkIndex afterReinsert = afterRemove.Add(
-            new PendingWorkEntry(id2, tx, 2, key2, new WorkIssuer(WorkIssuerKind.Owner, owner), RejectionPolicy.MustSucceed, null));
+            new PendingWorkEntry(id2, tx, 2, key2, new WorkIssuer(WorkIssuerKind.Owner, CallerPrincipal.FromOwner(owner)), RejectionPolicy.MustSucceed, null));
 
         Assert.False(afterReinsert.TryGet(id1, out _));
         Assert.True(afterReinsert.TryGet(id2, out PendingWorkEntry? entry2));

@@ -1,34 +1,66 @@
 // ============================================================================
 // 模块分层：Sample - 非人生设备控制参考控制台入口（Avls.DeviceSimulation）
 // 文件职责：演示独立工业设备模拟的自主边界推进、预测过热保护、定时维护、可消费诊断
-//           拒绝及可选磨损扩展插件的端到端运行闭环。
+//           拒绝、磨损扩展插件以及 R31-L05（Case D）私有回调与动态可用性端到端闭环。
 // ============================================================================
 
 using Avls.DeviceSimulation;
 using Avls.Kernel.Foundation.Primitives;
+using Avls.Kernel.Foundation.State;
+using Avls.Kernel.Runtime.Dispatch;
 using Avls.Kernel.Runtime.Execution;
 
-using var scenario = DeviceSimulationFactory.Create(enableWearExtension: true);
-var runtime = scenario.Runtime;
-var start = runtime.Now;
+// 1. 运行 L06 工业设备热控 + 磨损插件参考闭环（完全零 Life Core / Hosting 引用）。
+using (var scenario = DeviceSimulationFactory.Create(enableWearExtension: true))
+{
+    var runtime = scenario.Runtime;
+    var start = runtime.Now;
 
-// 1. 安排 08:30 例行维护，并在 08:25 安排一条低温窗口诊断命令（届时过热将触发 Consumable 拒绝）。
-runtime.Schedule(scenario.MaintenanceTx, Unit.Value, start + TimeSpan.FromMinutes(30));
-runtime.Schedule(
-    scenario.DiagnosticTx,
-    new DiagnosticCommandArgs(ExpectedMaxTemperatureC: 60.0, DiagnosticTag: "pre-maint"),
-    start + TimeSpan.FromMinutes(25));
+    runtime.Schedule(scenario.OperatorClient, scenario.MaintenanceTx, Unit.Value, start + TimeSpan.FromMinutes(30));
+    runtime.Schedule(
+        scenario.OperatorClient,
+        scenario.DiagnosticTx,
+        new DiagnosticCommandArgs(ExpectedMaxTemperatureC: 60.0, DiagnosticTag: "pre-maint"),
+        start + TimeSpan.FromMinutes(25));
 
-// 2. 推进至 09:00：期间经过磨损限制预测、08:20 过热预测边界、08:25 诊断拒绝消费、08:30 维护恢复。
-var receipt = runtime.AdvanceTo(start + TimeSpan.FromMinutes(60));
-var snap = runtime.GetSnapshot();
-var thermal = snap.Read(scenario.ThermalKey);
-var power = snap.Read(scenario.PowerKey);
-var ctrl = snap.Read(scenario.ControllerKey);
-var wear = snap.Read(scenario.WearKey!.Value);
+    var receipt = runtime.AdvanceTo(start + TimeSpan.FromMinutes(60));
+    var snap = runtime.GetSnapshot();
+    var thermal = snap.Read(scenario.ThermalKey);
+    var power = snap.Read(scenario.PowerKey);
+    var ctrl = snap.Read(scenario.ControllerKey);
+    var wearText = scenario.WearKey is StateKey<WearExtensionState> wearKey
+        ? $"{snap.Read(wearKey).WearUnits:F1} (Alerts={snap.Read(wearKey).AlertsTriggered})"
+        : "n/a";
 
-Console.WriteLine(
-    $"[Avls.DeviceSimulation] Stop={receipt.StopReason}, Now={TimeSpan.FromTicks(snap.Now.Ticks)}, Rev={snap.Revision}, " +
-    $"Commits={receipt.Commits.Count}, Temp={thermal.TemperatureC:F1}C, Mode={ctrl.Mode}, " +
-    $"Power={power.AllocatedWatts:F0}/{power.AvailableWatts:F0}W, Processed={ctrl.ProcessedUnits:F1}, " +
-    $"Maint={ctrl.MaintenanceCycles}, Wear={wear.WearUnits:F1} (Alerts={wear.AlertsTriggered})");
+    Console.WriteLine(
+        $"[Avls.DeviceSimulation:L06] Stop={receipt.StopReason}, Now={TimeSpan.FromTicks(snap.Now.Ticks)}, Rev={snap.Revision}, " +
+        $"Commits={receipt.Commits.Count}, Temp={thermal.TemperatureC:F1}C, Mode={ctrl.Mode}, " +
+        $"Power={power.AllocatedWatts:F0}/{power.AvailableWatts:F0}W, Processed={ctrl.ProcessedUnits:F1}, " +
+        $"Maint={ctrl.MaintenanceCycles}, Wear={wearText}");
+}
+
+// 2. 运行 R31-L05（Case D）：私有过热/维护回调隔离 + 动态可用性自动隐藏与恢复 + 双主体授权边界。
+using (var caseD = DeviceControlR31Factory.Create(startRunning: true))
+{
+    var runtime = caseD.Runtime;
+    var start = runtime.Now;
+    var adjustPayload = StructuredPayload.FromJson("{\"targetPowerPercent\":75}");
+
+    var beforeOverheatCatalog = caseD.OperatorClient.Discover();
+    var observerCatalog = caseD.ObserverClient.Discover();
+    runtime.ScheduleExport(caseD.OperatorClient, caseD.AdjustPowerExportId, adjustPayload, start + TimeSpan.FromMinutes(15));
+
+    // 推进至 T+12m：T+10m 私有 OnOverheat 触发，device.adjust_power 自动隐藏。
+    runtime.AdvanceTo(start + TimeSpan.FromMinutes(12));
+    var overheatedCatalog = caseD.OperatorClient.Discover();
+
+    // 推进至 T+22m：T+15m 定时调功率干净消费拒绝，T+20m 私有 OnMaintenanceCompleted 恢复运行并重现同一 ExportId。
+    var advRecover = runtime.AdvanceTo(start + TimeSpan.FromMinutes(22));
+    var recoveredCatalog = caseD.OperatorClient.Discover();
+    var tempQuery = caseD.ObserverClient.QueryExport("device.get_temperature", StructuredPayload.EmptyObject);
+
+    Console.WriteLine(
+        $"[Avls.DeviceSimulation:CaseD] OperatorExports(Run={beforeOverheatCatalog.Exports.Count}, Overheated={overheatedCatalog.Exports.Count}, Recovered={recoveredCatalog.Exports.Count}), " +
+        $"ObserverExports={observerCatalog.Exports.Count}, QueryStatus={tempQuery.Status}, " +
+        $"RejectedScheduled={advRecover.Commits.Count(c => c.Source == Avls.Kernel.Foundation.Transactions.CommitSource.RejectionSettlement)}");
+}

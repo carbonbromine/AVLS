@@ -213,8 +213,18 @@ public sealed class BoundaryPlannerTests
             null,
             null);
 
+        TransactionHandle<int, Unit> predHandleB = h.TxReg.Register<int, Unit>(
+            h.OwnerB,
+            new NamespaceId("ns"),
+            new SymbolName("pred_ok_b"),
+            (_, _) => Unit.Value,
+            TransactionPermissions.Predictable,
+            RejectionPolicy.MustSucceed,
+            null,
+            null);
+
         TransactionHandle<int, Unit> nonPredHandle = h.TxReg.Register<int, Unit>(
-            h.OwnerA,
+            h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("non_pred"),
             (_, _) => Unit.Value,
@@ -224,7 +234,7 @@ public sealed class BoundaryPlannerTests
             null);
 
         TransactionHandle<MutableBox, Unit> badCodecHandle = h.TxReg.Register<MutableBox, Unit>(
-            h.OwnerA,
+            h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("bad_codec"),
             (_, _) => Unit.Value,
@@ -264,9 +274,9 @@ public sealed class BoundaryPlannerTests
         // 第一个预测器始终返回一个合法且极早的候选 (1010)；第二个预测器（或同预测器第二项）构造各类非法情形，验证绝不被掩盖。
         Func<LogicalInstant, LogicalInstant, IEnumerable<PredictionCandidate>>[] invalidFactories =
         [
-            (n, _) => [PredictionCandidate.Create(n, predHandle, 1)], // At == Now
-            (n, _) => [PredictionCandidate.Create(n - TimeSpan.FromTicks(1), predHandle, 1)], // At < Now
-            (_, hz) => [PredictionCandidate.Create(hz + TimeSpan.FromTicks(1), predHandle, 1)], // At > horizon (scheduled)
+            (n, _) => [PredictionCandidate.Create(n, predHandleB, 1)], // At == Now
+            (n, _) => [PredictionCandidate.Create(n - TimeSpan.FromTicks(1), predHandleB, 1)], // At < Now
+            (_, hz) => [PredictionCandidate.Create(hz + TimeSpan.FromTicks(1), predHandleB, 1)], // At > horizon (scheduled)
             (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), foreignHandle, 1)], // 外域句柄
             (_, _) => [default(PredictionCandidate)], // 未初始化候选
             (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), nonPredHandle, 1)], // 缺少 Predictable 权限

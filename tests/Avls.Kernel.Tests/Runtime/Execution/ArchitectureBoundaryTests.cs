@@ -9,6 +9,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Avls.Hosting;
 using Avls.Kernel.Runtime.Execution;
 
 namespace Avls.Kernel.Tests.Runtime.Execution;
@@ -232,19 +233,41 @@ public sealed class ArchitectureBoundaryTests
     {
         string repoRoot = FindRepoRoot();
         string kernelSrcRoot = Path.Combine(repoRoot, "src", "Avls.Kernel");
+        string hostingSrcRoot = Path.Combine(repoRoot, "src", "Avls.Hosting");
 
-        string[] csFiles = Directory
+        string[] kernelCsFiles = Directory
             .GetFiles(kernelSrcRoot, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
                         !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .ToArray();
 
-        Assert.NotEmpty(csFiles);
+        string[] hostingCsFiles = Directory
+            .GetFiles(hostingSrcRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
+                        !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToArray();
+
+        // R31-F01：Avls.Kernel 源码绝不得引用 Avls.Hosting；Avls.Hosting 源码须声明 Avls.Hosting 命名空间。
+        foreach (string file in kernelCsFiles)
+        {
+            string codeOnly = StripComments(File.ReadAllText(file), alsoStripStringLiterals: true);
+            Assert.DoesNotContain("Avls.Hosting", codeOnly, StringComparison.Ordinal);
+        }
+
+        Assert.NotEmpty(hostingCsFiles);
+        var hostingNsRegex = new Regex(@"(?m)^\s*namespace\s+Avls\.Hosting\s*;", RegexOptions.Compiled);
+        foreach (string file in hostingCsFiles)
+        {
+            string codeOnly = StripComments(File.ReadAllText(file), alsoStripStringLiterals: true);
+            Assert.True(hostingNsRegex.IsMatch(codeOnly), $"Hosting file '{file}' must declare 'namespace Avls.Hosting;'.");
+        }
+
+        Assert.NotEmpty(kernelCsFiles);
 
         var kernelNsRegex = new Regex(@"\bAvls\.Kernel(?:\.[A-Za-z_][A-Za-z0-9_]*)+", RegexOptions.Compiled);
         var fileNamespaceRegex = new Regex(@"(?m)^\s*namespace\s+(Avls\.Kernel\.[A-Za-z0-9_.]+)\s*;", RegexOptions.Compiled);
 
-        foreach (string file in csFiles)
+        foreach (string file in kernelCsFiles)
         {
             string? currentLayer = ResolveLayerFromFilePath(kernelSrcRoot, file);
             if (currentLayer is null)
@@ -298,11 +321,34 @@ public sealed class ArchitectureBoundaryTests
         foreach (AssemblyName refAsm in kernelAssembly.GetReferencedAssemblies())
         {
             string name = refAsm.Name ?? string.Empty;
+            Assert.NotEqual("Avls.Hosting", name);
             bool isBcl = name == "mscorlib" ||
                          name == "netstandard" ||
                          name == "System.Runtime" ||
                          name.StartsWith("System.", StringComparison.Ordinal);
             Assert.True(isBcl, $"Avls.Kernel must only reference BCL assemblies, found '{name}'.");
+        }
+
+        // R31-F01：校验 Avls.Hosting 仅引用 Avls.Kernel 与 BCL，零第三方包、零 NoWarn。
+        string hostingCsprojPath = Path.Combine(repoRoot, "src", "Avls.Hosting", "Avls.Hosting.csproj");
+        XDocument hostingCsproj = XDocument.Load(hostingCsprojPath);
+        XElement[] hostingProjectRefs = hostingCsproj.Descendants("ProjectReference").ToArray();
+        Assert.Single(hostingProjectRefs);
+        string refInclude = hostingProjectRefs[0].Attribute("Include")?.Value ?? string.Empty;
+        Assert.Contains("Avls.Kernel.csproj", refInclude, StringComparison.Ordinal);
+        Assert.Empty(hostingCsproj.Descendants("PackageReference"));
+        Assert.Empty(hostingCsproj.Descendants("NoWarn"));
+
+        Assembly hostingAssembly = typeof(BoundedKernelHost).Assembly;
+        foreach (AssemblyName refAsm in hostingAssembly.GetReferencedAssemblies())
+        {
+            string name = refAsm.Name ?? string.Empty;
+            bool isAllowed = name == "Avls.Kernel" ||
+                             name == "mscorlib" ||
+                             name == "netstandard" ||
+                             name == "System.Runtime" ||
+                             name.StartsWith("System.", StringComparison.Ordinal);
+            Assert.True(isAllowed, $"Avls.Hosting must only reference Avls.Kernel and BCL, found '{name}'.");
         }
 
         static void CollectKernelTypes(Type? type, HashSet<Type> sink, HashSet<Type> visited)
@@ -428,28 +474,31 @@ public sealed class ArchitectureBoundaryTests
     }
 
     /// <summary>
-    /// 验证 <c>Avls.Kernel</c> 程序集中不存在任何可变静态字段（仅允许 <c>const</c> 与 <c>static readonly</c>）。
+    /// 验证 <c>Avls.Kernel</c> 与 <c>Avls.Hosting</c> 程序集中均不存在任何可变静态字段（仅允许 <c>const</c> 与 <c>static readonly</c>）。
     /// </summary>
     [Fact]
     public void CompiledAssembly_ZeroMutableStaticFields_ShouldBeEnforced()
     {
-        Assembly kernelAssembly = typeof(KernelRuntime).Assembly;
+        Assembly[] assemblies = [typeof(KernelRuntime).Assembly, typeof(BoundedKernelHost).Assembly];
         const BindingFlags staticFlags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
-        foreach (Type type in kernelAssembly.GetTypes())
+        foreach (Assembly asm in assemblies)
         {
-            foreach (FieldInfo field in type.GetFields(staticFlags))
+            foreach (Type type in asm.GetTypes())
             {
-                // 编译器生成的匿名委托缓存类 <>c 的 <>9 缓存字段由运行时安全管理，但静态缓存字段同样为 readonly 或编译器合成分派缓存。
-                if (type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+                foreach (FieldInfo field in type.GetFields(staticFlags))
                 {
-                    continue;
-                }
+                    // 编译器生成的匿名委托缓存类 <>c 的 <>9 缓存字段由运行时安全管理，但静态缓存字段同样为 readonly 或编译器合成分派缓存。
+                    if (type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+                    {
+                        continue;
+                    }
 
-                bool isImmutableStatic = field.IsLiteral || field.IsInitOnly;
-                Assert.True(
-                    isImmutableStatic,
-                    $"Mutable static field detected: '{type.FullName}.{field.Name}'. All runtime state must be scoped per instance.");
+                    bool isImmutableStatic = field.IsLiteral || field.IsInitOnly;
+                    Assert.True(
+                        isImmutableStatic,
+                        $"Mutable static field detected: '{type.FullName}.{field.Name}'. All runtime state must be scoped per instance.");
+                }
             }
         }
     }
@@ -463,12 +512,28 @@ public sealed class ArchitectureBoundaryTests
     {
         string repoRoot = FindRepoRoot();
         string kernelSrcRoot = Path.Combine(repoRoot, "src", "Avls.Kernel");
+        string hostingSrcRoot = Path.Combine(repoRoot, "src", "Avls.Hosting");
 
-        string[] csFiles = Directory
+        string[] kernelCsFiles = Directory
             .GetFiles(kernelSrcRoot, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
                         !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .ToArray();
+
+        string[] hostingCsFiles = Directory
+            .GetFiles(hostingSrcRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
+                        !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToArray();
+
+        // R31-F01：Avls.Kernel 源码绝不得引用 Avls.Hosting。
+        foreach (string file in kernelCsFiles)
+        {
+            string codeOnly = StripComments(File.ReadAllText(file), alsoStripStringLiterals: true);
+            Assert.DoesNotContain("Avls.Hosting", codeOnly, StringComparison.Ordinal);
+        }
+
+        string[] csFiles = [.. kernelCsFiles, .. hostingCsFiles];
 
         string[] forbiddenCodeOrStringTokens =
         [

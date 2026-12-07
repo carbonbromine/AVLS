@@ -5,6 +5,7 @@
 //           L04 平行活动状态一致性及 L05 异步认知超时/重复/代次失效闭环。
 // ============================================================================
 
+using Avls.Hosting;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Runtime.Dispatch;
@@ -70,7 +71,7 @@ public sealed class LifeCoreAcceptanceTests
             initialHealth: 80.0,
             baseCapacity: 100.0);
 
-        ExecuteReceipt<Unit> extReceipt = worldB.Runtime.Execute(worldB.ExternalInjuryTx, 50.0);
+        ExecuteReceipt<Unit> extReceipt = worldB.Runtime.Execute(worldB.HostClient, worldB.ExternalInjuryTx, 50.0);
         Assert.Equal(ExecuteStatus.Committed, extReceipt.Status);
         Assert.Equal(Time0900, extReceipt.Now);
 
@@ -102,7 +103,7 @@ public sealed class LifeCoreAcceptanceTests
                 (builder, contracts) =>
                 {
                     OwnerId sportsOwner = builder.RegisterOwner(new NamespaceId("plugin.sports"), new SymbolName("runner"));
-                    sportsFatigueTx = builder.RegisterTransaction<Unit>(
+                    var (tx, exportId) = builder.RegisterTool<Unit, Unit>(
                         sportsOwner,
                         new NamespaceId("plugin.sports"),
                         new SymbolName("fatigue"),
@@ -119,13 +120,25 @@ public sealed class LifeCoreAcceptanceTests
                                 CapacityDelta: -15.0,
                                 CognitiveDelta: 0.0,
                                 Reason: "running-fatigue"));
+                            return Unit.Value;
                         },
-                        TransactionPermissions.ExternalExecutable);
+                        TransactionPermissions.ExternalExecutable,
+                        new ExportRegistrationOptions
+                        {
+                            PublicName = "plugin.sports.fatigue",
+                            Description = "动态注册运动活动并施加独立运动疲劳容量影响。",
+                            InputSchema = StructuredSchema.EmptyObject(),
+                            Visibility = ExportVisibility.ExplicitGrantsOnly
+                        },
+                        UnitStructuredCodec.Instance,
+                        UnitStructuredCodec.Instance);
+                    builder.GrantAccess(exportId, contracts.HostPrincipal, CapabilityAccessModes.Execute);
+                    sportsFatigueTx = tx;
                 }
             ]);
 
         // 1. 触发 Sports 插件事务：引入 -15 容量影响（有效容量 85），Work 获得 80 Active，Sports 仅剩 5 < MinViable(15) 保持 Paused。
-        Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(sportsFatigueTx, Unit.Value).Status);
+        Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(world.HostClient, sportsFatigueTx, Unit.Value).Status);
         AttentionState att1 = world.Runtime.GetSnapshot().Read(world.AttentionKey);
         BehaviorState beh1 = world.Runtime.GetSnapshot().Read(world.BehaviorKey);
         Assert.Equal(85.0, att1.EffectiveCapacity, precision: 6);
@@ -180,6 +193,7 @@ public sealed class LifeCoreAcceptanceTests
                    baseCognitiveCapacity: 100.0))
         {
             ExecuteReceipt<Unit> stimRes = stimWorld.Runtime.Execute(
+                stimWorld.HostClient,
                 stimWorld.Contracts.SubmitStimulusTx,
                 new StimulusArgs("environment.alarm", 0.9, "Fire alarm", TimeSpan.FromMinutes(10)));
             Assert.Equal(ExecuteStatus.Committed, stimRes.Status);
@@ -198,6 +212,7 @@ public sealed class LifeCoreAcceptanceTests
                    baseCognitiveCapacity: 0.0))
         {
             ExecuteReceipt<Unit> stimRes = zeroCogWorld.Runtime.Execute(
+                zeroCogWorld.HostClient,
                 zeroCogWorld.Contracts.SubmitStimulusTx,
                 new StimulusArgs("environment.alarm", 0.95, "Severe shock", TimeSpan.FromMinutes(10)));
             Assert.Equal(ExecuteStatus.Committed, stimRes.Status);
@@ -242,6 +257,7 @@ public sealed class LifeCoreAcceptanceTests
 
         // 2. 09:05 施加 -10 容量干扰 -> 有效容量 90：Work 维持 80 Active，Music 降级为 10 Degraded。
         Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(
+            world.HostClient,
             world.Contracts.ApplyCapacityEffectTx,
             new CapacityEffectArgs("mild.distraction", -10.0, 0.0, "distraction")).Status);
         BehaviorState behDegraded = world.Runtime.GetSnapshot().Read(world.BehaviorKey);
@@ -258,13 +274,15 @@ public sealed class LifeCoreAcceptanceTests
         Assert.Equal(15.0, beh0915.Activities["work"].Progress, precision: 6);
 
         // 4. 暂停 Work 再取消干扰，最后注册替代活动验证状态与分配一致性。
-        Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(world.Contracts.PauseActivityTx, "work").Status);
+        Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(world.HostClient, world.Contracts.PauseActivityTx, "work").Status);
         Assert.Equal(ActivityMode.Paused, world.Runtime.GetSnapshot().Read(world.BehaviorKey).Activities["work"].Mode);
 
         Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(
+            world.HostClient,
             world.Contracts.ApplyCapacityEffectTx,
             new CapacityEffectArgs("mild.distraction", 0.0, 0.0, "cleared")).Status);
         Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(
+            world.HostClient,
             world.Contracts.RegisterDynamicActivityTx,
             new ActivityDefinition("reading", Priority: 1, Demand: 50.0, MinViableAllocation: 20.0, ProgressRatePerMinute: 1.0)).Status);
 
@@ -276,7 +294,7 @@ public sealed class LifeCoreAcceptanceTests
         Assert.Equal(midAtt.Allocations["reading"], midBeh.Activities["reading"].Allocated, precision: 6);
 
         // 5. 显式恢复 Work（ResumeActivityTx）：在 Reading 占用 50 后，Work 恢复为 50 Degraded，总分配 100 <= 100。
-        Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(world.Contracts.ResumeActivityTx, "work").Status);
+        Assert.Equal(ExecuteStatus.Committed, world.Runtime.Execute(world.HostClient, world.Contracts.ResumeActivityTx, "work").Status);
         AttentionState finalAtt = world.Runtime.GetSnapshot().Read(world.AttentionKey);
         BehaviorState finalBeh = world.Runtime.GetSnapshot().Read(world.BehaviorKey);
         Assert.Equal(ActivityMode.Active, finalBeh.Activities["reading"].Mode);
@@ -309,6 +327,7 @@ public sealed class LifeCoreAcceptanceTests
         // 1. 请求 #1：由严重刺激在 09:00 触发 Pending 请求 (ExpiresAt = 09:10)；异步外部推理任务暂不返回，世界先推进到 09:05。
         var llmWorkerGate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         ExecuteReceipt<Unit> stim1 = await host.SubmitExecuteAsync(
+            world.HostClient,
             world.Contracts.SubmitStimulusTx,
             new StimulusArgs("sensor", 0.85, "Need advice #1", TimeSpan.FromMinutes(10)));
         Assert.Equal(ExecuteStatus.Committed, stim1.Status);
@@ -322,6 +341,7 @@ public sealed class LifeCoreAcceptanceTests
         string toolAction = await llmWorkerGate.Task;
 
         ExecuteReceipt<string> resp1 = await host.SubmitExecuteAsync(
+            world.HostClient,
             world.HandleCognitiveResponseTx,
             new CognitiveResponseArgs(RequestId: 1, Generation: 1, ResponseKey: "llm-key-1", ToolAction: toolAction));
         Assert.Equal(ExecuteStatus.Committed, resp1.Status);
@@ -329,6 +349,7 @@ public sealed class LifeCoreAcceptanceTests
         Assert.Equal(ActivityMode.Paused, host.GetSnapshot().Read(world.BehaviorKey).Activities["work"].Mode);
 
         ExecuteReceipt<string> dupResp1 = await host.SubmitExecuteAsync(
+            world.HostClient,
             world.HandleCognitiveResponseTx,
             new CognitiveResponseArgs(RequestId: 1, Generation: 1, ResponseKey: "llm-key-1", ToolAction: toolAction));
         Assert.Equal(ExecuteStatus.Committed, dupResp1.Status);
@@ -336,6 +357,7 @@ public sealed class LifeCoreAcceptanceTests
 
         // 2. 请求 #2：09:05 发起超时为 5 分钟（09:10 到期）的请求；世界推进至 09:11 触发自动超时兜底，随后迟到回包被拒绝消费。
         Assert.Equal(ExecuteStatus.Committed, (await host.SubmitExecuteAsync(
+            world.HostClient,
             world.Contracts.SubmitStimulusTx,
             new StimulusArgs("sensor", 0.90, "Need advice #2", TimeSpan.FromMinutes(5)))).Status);
 
@@ -346,22 +368,27 @@ public sealed class LifeCoreAcceptanceTests
         Assert.Equal(1, cog0911.FallbackCount);
 
         ExecuteReceipt<string> lateResp2 = await host.SubmitExecuteAsync(
+            world.HostClient,
             world.HandleCognitiveResponseTx,
             new CognitiveResponseArgs(RequestId: 2, Generation: 1, ResponseKey: "llm-key-2", ToolAction: "ack"));
         Assert.Equal(ExecuteStatus.Rejected, lateResp2.Status);
-        Assert.Equal("request-expired", lateResp2.Rejection!.Code);
+        Assert.NotNull(lateResp2.Rejection);
+        Assert.Equal("request-expired", lateResp2.Rejection.Code);
 
         // 3. 请求 #3：生成后将代次推进至 Generation=2，过时 Generation=1 回包必须被明确拒绝且不改变状态。
         Assert.Equal(ExecuteStatus.Committed, (await host.SubmitExecuteAsync(
+            world.HostClient,
             world.Contracts.SubmitStimulusTx,
             new StimulusArgs("sensor", 0.95, "Need advice #3", TimeSpan.FromMinutes(10)))).Status);
-        Assert.Equal(ExecuteStatus.Committed, (await host.SubmitExecuteAsync(world.AdvanceGenerationTx, Unit.Value)).Status);
+        Assert.Equal(ExecuteStatus.Committed, (await host.SubmitExecuteAsync(world.HostClient, world.AdvanceGenerationTx, Unit.Value)).Status);
 
         ExecuteReceipt<string> staleResp3 = await host.SubmitExecuteAsync(
+            world.HostClient,
             world.HandleCognitiveResponseTx,
             new CognitiveResponseArgs(RequestId: 3, Generation: 1, ResponseKey: "llm-key-3", ToolAction: "ack"));
         Assert.Equal(ExecuteStatus.Rejected, staleResp3.Status);
-        Assert.Equal("stale-generation", staleResp3.Rejection!.Code);
+        Assert.NotNull(staleResp3.Rejection);
+        Assert.Equal("stale-generation", staleResp3.Rejection.Code);
         Assert.Equal(CognitiveRequestStatus.Pending, host.GetSnapshot().Read(world.CognitionKey).Requests[2].Status);
 
         await host.CloseAsync();

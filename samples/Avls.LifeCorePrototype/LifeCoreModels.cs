@@ -272,18 +272,23 @@ public delegate void LifeCorePluginInstaller(KernelRuntimeBuilder Builder, LifeC
 public sealed class LifeCorePublicContracts
 {
     internal LifeCorePublicContracts(
+        ExternalPrincipalId hostPrincipal,
         TransactionHandle<CapacityEffectArgs, Unit> applyCapacityEffectTx,
         TransactionHandle<StimulusArgs, Unit> submitStimulusTx,
         TransactionHandle<ActivityDefinition, Unit> registerDynamicActivityTx,
         TransactionHandle<string, Unit> pauseActivityTx,
         TransactionHandle<string, Unit> resumeActivityTx)
     {
+        HostPrincipal = hostPrincipal;
         ApplyCapacityEffectTx = applyCapacityEffectTx;
         SubmitStimulusTx = submitStimulusTx;
         RegisterDynamicActivityTx = registerDynamicActivityTx;
         PauseActivityTx = pauseActivityTx;
         ResumeActivityTx = resumeActivityTx;
     }
+
+    /// <summary>获取外部宿主驱动主体标识，供插件按需授予自身公共命令的外部调用权限。</summary>
+    public ExternalPrincipalId HostPrincipal { get; }
 
     /// <summary>提交来源容量影响并同步触发注意力重规划与行为合法化。</summary>
     public TransactionHandle<CapacityEffectArgs, Unit> ApplyCapacityEffectTx { get; }
@@ -302,12 +307,13 @@ public sealed class LifeCorePublicContracts
 }
 
 /// <summary>
-/// 封装已构建完毕的 Life Core 原型运行实例、状态键与全部公共/外部测试句柄。
+/// 封装已构建完毕的 Life Core 原型运行实例、绑定宿主客户端、状态键与全部公共/外部测试句柄。
 /// </summary>
 public sealed class LifeCorePrototypeWorld : IDisposable
 {
     internal LifeCorePrototypeWorld(
         KernelRuntime runtime,
+        RuntimeClient hostClient,
         StateKey<HealthState> healthKey,
         StateKey<AttentionState> attentionKey,
         StateKey<BehaviorState> behaviorKey,
@@ -319,6 +325,7 @@ public sealed class LifeCorePrototypeWorld : IDisposable
         TransactionHandle<Unit, Unit> advanceGenerationTx)
     {
         Runtime = runtime;
+        HostClient = hostClient;
         HealthKey = healthKey;
         AttentionKey = attentionKey;
         BehaviorKey = behaviorKey;
@@ -332,6 +339,9 @@ public sealed class LifeCorePrototypeWorld : IDisposable
 
     /// <summary>获取内核运行实例。</summary>
     public KernelRuntime Runtime { get; }
+
+    /// <summary>获取获授原型外部命令入口权限的宿主客户端。</summary>
+    public RuntimeClient HostClient { get; }
 
     /// <summary>获取健康状态键。</summary>
     public StateKey<HealthState> HealthKey { get; }
@@ -399,6 +409,7 @@ public static class LifeCorePrototypeFactory
         var behaviorOwner = builder.RegisterOwner(new NamespaceId("life.core"), new SymbolName("behavior"));
         var perceptionOwner = builder.RegisterOwner(new NamespaceId("life.core"), new SymbolName("perception"));
         var cognitionOwner = builder.RegisterOwner(new NamespaceId("life.core"), new SymbolName("cognition"));
+        var hostPrincipal = builder.RegisterExternalPrincipal(new NamespaceId("life.host"), new SymbolName("driver"));
 
         var healthKey = builder.RegisterState(
             healthOwner,
@@ -832,6 +843,150 @@ public static class LifeCorePrototypeFactory
             },
             TransactionPermissions.ExternalExecutable);
 
+        // 6.1 按 R3.1 显式导出与最小授权规则注册跨所有者与外部入口契约（私有预测与超时回调绝不导出）。
+        var requestReviewExport = builder.ExportTransaction(
+            requestReviewTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.cognition.request_review",
+                Description = "在感知到显著刺激时请求认知评估。",
+                InputSchema = R31StructuredCodecs.FlexibleObjectSchema,
+                Visibility = ExportVisibility.ExplicitGrantsOnly
+            },
+            R31StructuredCodecs.CreateStructJsonCodec<CognitiveReviewArgs>(),
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(requestReviewExport, perceptionOwner, CapabilityAccessModes.Invoke);
+
+        var submitStimulusExport = builder.ExportTransaction(
+            submitStimulusTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.perception.submit_stimulus",
+                Description = "向感知子系统提交领域刺激并按严重度决定是否唤醒认知评估。",
+                InputSchema = R31StructuredCodecs.FlexibleObjectSchema,
+                Visibility = ExportVisibility.RuntimeOwners
+            },
+            R31StructuredCodecs.CreateStructJsonCodec<StimulusArgs>(),
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(submitStimulusExport, hostPrincipal, CapabilityAccessModes.Execute);
+
+        var applyBehaviorPlanExport = builder.ExportTransaction(
+            applyBehaviorPlanTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.behavior.apply_plan",
+                Description = "将注意力重规划后的资源分配同步应用至各活动模式。",
+                InputSchema = R31StructuredCodecs.FlexibleObjectSchema,
+                Visibility = ExportVisibility.ExplicitGrantsOnly
+            },
+            R31StructuredCodecs.CreateClassJsonCodec(() => new Dictionary<string, double>(StringComparer.Ordinal)),
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(applyBehaviorPlanExport, attentionOwner, CapabilityAccessModes.Invoke);
+
+        var replanExport = builder.ExportTransaction(
+            replanAttentionAndBehaviorTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.attention.replan",
+                Description = "依据当前有效容量与行为活动表重新计算合法硬分配方案。",
+                InputSchema = StructuredSchema.EmptyObject(),
+                Visibility = ExportVisibility.ExplicitGrantsOnly
+            },
+            UnitStructuredCodec.Instance,
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(replanExport, behaviorOwner, CapabilityAccessModes.Invoke);
+
+        var applyCapacityEffectExport = builder.ExportTransaction(
+            applyCapacityEffectTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.attention.apply_capacity_effect",
+                Description = "登记或清除按来源键隔离的容量影响并同步触发合法化重规划。",
+                InputSchema = R31StructuredCodecs.FlexibleObjectSchema,
+                Visibility = ExportVisibility.RuntimeOwners
+            },
+            R31StructuredCodecs.CreateStructJsonCodec<CapacityEffectArgs>(),
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(applyCapacityEffectExport, hostPrincipal, CapabilityAccessModes.Execute);
+
+        var registerDynamicActivityExport = builder.ExportTransaction(
+            registerDynamicActivityTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.behavior.register_activity",
+                Description = "在运行期向开放活动表动态加入新活动并立即重规划分配。",
+                InputSchema = R31StructuredCodecs.FlexibleObjectSchema,
+                Visibility = ExportVisibility.RuntimeOwners
+            },
+            R31StructuredCodecs.CreateClassJsonCodec(() => new ActivityDefinition("placeholder", 1, 1.0, 0.0, 0.0)),
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(registerDynamicActivityExport, hostPrincipal, CapabilityAccessModes.Execute);
+
+        var pauseActivityExport = builder.ExportTransaction(
+            pauseActivityTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.behavior.pause_activity",
+                Description = "显式暂停指定活动并重规划剩余活动资源。",
+                InputSchema = R31StructuredCodecs.SingleStringSchema,
+                Visibility = ExportVisibility.RuntimeOwners
+            },
+            R31StructuredCodecs.SingleStringCodec,
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(pauseActivityExport, hostPrincipal, CapabilityAccessModes.Execute);
+
+        var resumeActivityExport = builder.ExportTransaction(
+            resumeActivityTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.behavior.resume_activity",
+                Description = "解除指定活动的显式暂停标记并重新分配资源。",
+                InputSchema = R31StructuredCodecs.SingleStringSchema,
+                Visibility = ExportVisibility.RuntimeOwners
+            },
+            R31StructuredCodecs.SingleStringCodec,
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(resumeActivityExport, hostPrincipal, CapabilityAccessModes.Execute);
+
+        var externalInjuryExport = builder.ExportTransaction(
+            externalInjuryTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.health.external_injury",
+                Description = "外部注入即时健康伤害并复用同一 LC 公共契约同步降级。",
+                InputSchema = R31StructuredCodecs.SingleNumberSchema,
+                Visibility = ExportVisibility.ExplicitGrantsOnly
+            },
+            R31StructuredCodecs.SingleNumberCodec,
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(externalInjuryExport, hostPrincipal, CapabilityAccessModes.Execute);
+
+        var handleCognitiveResponseExport = builder.ExportTransaction(
+            handleCognitiveResponseTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.cognition.handle_response",
+                Description = "接纳并校验异步外部认知模型工具回包，保障幂等去重、超时拒绝与代次校验。",
+                InputSchema = R31StructuredCodecs.FlexibleObjectSchema,
+                Visibility = ExportVisibility.ExplicitGrantsOnly
+            },
+            R31StructuredCodecs.CreateStructJsonCodec<CognitiveResponseArgs>(),
+            R31StructuredCodecs.SingleStringCodec);
+        builder.GrantAccess(handleCognitiveResponseExport, hostPrincipal, CapabilityAccessModes.Execute);
+
+        var advanceGenerationExport = builder.ExportTransaction(
+            advanceGenerationTx,
+            new ExportRegistrationOptions
+            {
+                PublicName = "lc.cognition.advance_generation",
+                Description = "推进当前认知代次以模拟重大上下文迁移并使旧代次响应失效。",
+                InputSchema = StructuredSchema.EmptyObject(),
+                Visibility = ExportVisibility.ExplicitGrantsOnly
+            },
+            UnitStructuredCodec.Instance,
+            UnitStructuredCodec.Instance);
+        builder.GrantAccess(advanceGenerationExport, hostPrincipal, CapabilityAccessModes.Execute);
+
         // 7. 注册正区间演化：全部基于 Before 状态积分，绝不因边界末端重伤倒算过去进度（L01）。
         builder.RegisterEvolution(healthOwner, (ctx, interval) =>
         {
@@ -969,6 +1124,7 @@ public static class LifeCorePrototypeFactory
         });
 
         var contracts = new LifeCorePublicContracts(
+            hostPrincipal,
             applyCapacityEffectTx,
             submitStimulusTx,
             registerDynamicActivityTx,
@@ -984,8 +1140,10 @@ public static class LifeCorePrototypeFactory
         }
 
         var runtime = builder.Build();
+        var hostClient = runtime.CreateClient(hostPrincipal);
         return new LifeCorePrototypeWorld(
             runtime,
+            hostClient,
             healthKey,
             attentionKey,
             behaviorKey,

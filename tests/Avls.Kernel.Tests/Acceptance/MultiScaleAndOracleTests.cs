@@ -6,6 +6,7 @@
 // ============================================================================
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime;
 using System.Runtime.InteropServices;
 using Avls.Kernel.Foundation.Primitives;
@@ -135,6 +136,7 @@ public sealed class MultiScaleAndOracleTests
         });
 
         using KernelRuntime runtime = builder.Build();
+        RuntimeClient client = runtime.CreateClient(owner);
 
         // 注入多尺度事件：
         // - 每天安排 10 次秒级突发（共 70 次）
@@ -143,11 +145,11 @@ public sealed class MultiScaleAndOracleTests
         for (int day = 0; day < 7; day++)
         {
             LogicalInstant dayStart = t0 + TimeSpan.FromDays(day);
-            Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(dayTx, 1, dayStart + TimeSpan.FromHours(23)).Status);
+            Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, dayTx, 1, dayStart + TimeSpan.FromHours(23)).Status);
 
             for (int s = 1; s <= 10; s++)
             {
-                Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(secTx, 1, dayStart + TimeSpan.FromSeconds(s * 5)).Status);
+                Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, secTx, 1, dayStart + TimeSpan.FromSeconds(s * 5)).Status);
             }
 
             for (int h = 0; h < 24; h++)
@@ -155,10 +157,10 @@ public sealed class MultiScaleAndOracleTests
                 LogicalInstant hourMark = dayStart + TimeSpan.FromHours(h);
                 if (h > 0)
                 {
-                    Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(hourTx, 1, hourMark).Status);
+                    Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, hourTx, 1, hourMark).Status);
                 }
 
-                Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(minTx, 1, hourMark + TimeSpan.FromMinutes(30)).Status);
+                Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, minTx, 1, hourMark + TimeSpan.FromMinutes(30)).Status);
             }
         }
 
@@ -248,6 +250,7 @@ public sealed class MultiScaleAndOracleTests
         });
 
         using KernelRuntime runtime = builder.Build();
+        RuntimeClient client = runtime.CreateClient(owner);
 
         // 1. 构建混合输入并同步维护独立参考 Oracle：(DueAt, OrderSequence, WorkId, Tag)。
         var oracle = new List<(LogicalInstant DueAt, long OrderSequence, WorkId Id, int Tag)>(scaleN);
@@ -265,7 +268,7 @@ public sealed class MultiScaleAndOracleTests
             LogicalInstant dueAt = t0 + TimeSpan.FromMinutes(minuteBucket);
             int tag = i + 1;
 
-            AdmissionReceipt receipt = runtime.Schedule(execItemTx, tag, dueAt);
+            AdmissionReceipt receipt = runtime.Schedule(client, execItemTx, tag, dueAt);
             Assert.Equal(AdmissionStatus.Accepted, receipt.Status);
             WorkId workId = receipt.WorkId!.Value;
             long orderSeq = receipt.Commit!.Revision.Value; // 验证单调递增（本轮无其他修改序列号的提交，或在快照取准确值）
@@ -289,7 +292,7 @@ public sealed class MultiScaleAndOracleTests
         var cancelSet = new HashSet<WorkId>(toCancel);
         foreach (WorkId cancelId in toCancel)
         {
-            Assert.Equal(CancelStatus.Cancelled, runtime.Cancel(cancelId).Status);
+            Assert.Equal(CancelStatus.Cancelled, runtime.Cancel(client, cancelId).Status);
         }
 
         oracle.RemoveAll(x => cancelSet.Contains(x.Id));
@@ -297,12 +300,12 @@ public sealed class MultiScaleAndOracleTests
         // 触发一次必然回滚的外部事务（内部安排了 2 个工作并违背最终约束）：
         // MustSucceed 故障后自身工作项保留在 PendingWork，而内部安排的 2 个子工作必须全部回滚无残留；
         // 清除故障并取消该故障工作项后，PendingWork 与 Oracle 完全吻合。
-        ExecuteReceipt<Unit> rollbackReceipt = runtime.Execute(rollbackBatchTx, 999_999);
+        ExecuteReceipt<Unit> rollbackReceipt = runtime.Execute(client, rollbackBatchTx, 999_999);
         Assert.Equal(ExecuteStatus.Faulted, rollbackReceipt.Status);
         Assert.NotNull(rollbackReceipt.WorkId);
         Assert.True(runtime.TryClearFault(out _));
         Assert.Equal(oracle.Count + 1, runtime.GetPendingWorkSnapshot().Count);
-        Assert.Equal(CancelStatus.Cancelled, runtime.Cancel(rollbackReceipt.WorkId!.Value).Status);
+        Assert.Equal(CancelStatus.Cancelled, runtime.Cancel(client, rollbackReceipt.WorkId!.Value).Status);
 
         swEnqueue.Stop();
         long enqueueAllocBytes = GC.GetAllocatedBytesForCurrentThread() - bytesBeforeEnqueue;
@@ -340,5 +343,191 @@ public sealed class MultiScaleAndOracleTests
             $"EnqueueMs={swEnqueue.Elapsed.TotalMilliseconds:F2} (Alloc={enqueueAllocBytes:N0} B), " +
             $"DrainMs={swDrain.Elapsed.TotalMilliseconds:F2} (Alloc={drainAllocBytes:N0} B), " +
             $"Steps={adv.StepsExecuted}, Bottleneck=ImmutableSortedDictionary O(log N) + SnapshotDescriptors copy");
+    }
+
+    /// <summary>
+    /// R31-P01（多规模公共能力目录发现与只读查询基准）：针对 <c>N = 16, 128, 512</c> 项导出能力，
+    /// 混合命令/查询、多所有者/外部主体静态授权与状态驱动的动态可用性切换，
+    /// 验证目录发现、名称解析与结构化只读查询 100% 匹配独立参考 Oracle，且零版本号/零时间变更，
+    /// 并诚实记录各规模下的操作次数、耗时与托管分配字节数。
+    /// </summary>
+    /// <param name="exportCount">本次装配注册的公共导出能力总数。</param>
+    [Theory]
+    [InlineData(16)]
+    [InlineData(128)]
+    [InlineData(512)]
+    public void R31_P01_MultiScaleCatalogDiscoveryAndQuery_ShouldMatchOracleAndReportMetrics(int exportCount)
+    {
+        LogEnvironmentBanner();
+
+        var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("r31.p01.catalog"),
+            InitialInstant = LogicalInstant.Zero
+        });
+
+        OwnerId ownerA = builder.RegisterOwner(new NamespaceId("cat"), new SymbolName("owner_a"));
+        OwnerId ownerB = builder.RegisterOwner(new NamespaceId("cat"), new SymbolName("owner_b"));
+        ExternalPrincipalId ext = builder.RegisterExternalPrincipal(new NamespaceId("cat"), new SymbolName("external_agent"));
+
+        StateKey<int> phaseKey = builder.RegisterState(ownerA, new SymbolName("phase"), 0, allowedReaders: [ownerB]);
+        TransactionHandle<int, Unit> setPhaseTx = builder.RegisterTransaction<int>(
+            ownerA,
+            new NamespaceId("cat"),
+            new SymbolName("set_phase"),
+            (ctx, p) => ctx.Write(phaseKey, p),
+            TransactionPermissions.ExternalExecutable);
+
+        var intCodec = new DelegateStructuredCodec<int>(
+            elem => elem.TryGetInt32(out int v) ? (true, v, string.Empty) : (false, 0, "Expected int"),
+            v => StructuredPayload.FromJson(v.ToString(CultureInfo.InvariantCulture)));
+
+        var oracleEntries = new List<(string Name, ExportId Id, bool IsQuery, bool ExtGranted, bool OnlyPhaseZero, int ExpectedQueryVal)>(exportCount);
+
+        for (int i = 0; i < exportCount; i++)
+        {
+            bool isQuery = (i % 2) == 1;
+            bool extGranted = (i % 3) != 2;
+            bool onlyPhaseZero = (i % 4) == 0;
+            string exportName = isQuery ? $"cap.q_{i}" : $"cap.cmd_{i}";
+            int capturedIndex = i;
+
+            AvailabilityPredicate? availability = onlyPhaseZero
+                ? (state, _) => state.Read(phaseKey) == 0
+                : null;
+
+            ExportId id;
+            if (isQuery)
+            {
+                (_, id) = builder.RegisterQueryTool<Unit, int>(
+                    ownerA,
+                    new NamespaceId("cat"),
+                    new SymbolName($"q_{i}"),
+                    (qctx, _) => capturedIndex + qctx.Read(phaseKey) * 1000,
+                    new ExportRegistrationOptions
+                    {
+                        PublicName = exportName,
+                        Description = $"Query {i}",
+                        InputSchema = StructuredSchema.EmptyObject(),
+                        OutputSchema = StructuredSchema.Integer(),
+                        Visibility = ExportVisibility.RuntimeOwners,
+                        Availability = availability
+                    },
+                    structuredArgsCodec: UnitStructuredCodec.Instance,
+                    structuredResultCodec: intCodec);
+
+                if (extGranted)
+                {
+                    builder.GrantAccess(id, ext, CapabilityAccessModes.Query);
+                }
+            }
+            else
+            {
+                (_, id) = builder.RegisterTool<Unit, Unit>(
+                    ownerA,
+                    new NamespaceId("cat"),
+                    new SymbolName($"cmd_{i}"),
+                    (_, _) => Unit.Value,
+                    TransactionPermissions.ExternalExecutable | TransactionPermissions.InternalInvokable,
+                    new ExportRegistrationOptions
+                    {
+                        PublicName = exportName,
+                        Description = $"Command {i}",
+                        InputSchema = StructuredSchema.EmptyObject(),
+                        Visibility = ExportVisibility.RuntimeOwners,
+                        Availability = availability
+                    });
+
+                if (extGranted)
+                {
+                    builder.GrantAccess(id, ext, CapabilityAccessModes.Execute);
+                }
+            }
+
+            oracleEntries.Add((exportName, id, isQuery, extGranted, onlyPhaseZero, capturedIndex));
+        }
+
+        using KernelRuntime runtime = builder.Build();
+        RuntimeClient ownerAClient = runtime.CreateClient(ownerA);
+        RuntimeClient ownerBClient = runtime.CreateClient(ownerB);
+        RuntimeClient extClient = runtime.CreateClient(ext);
+
+        Assert.Equal(exportCount, runtime.ExportCount);
+
+        void VerifyPhase(int phase, out double discoverMs, out long discoverAlloc, out double queryMs, out long queryAlloc, out int queriesExecuted)
+        {
+            Revision revBefore = runtime.Revision;
+            LogicalInstant nowBefore = runtime.Now;
+            int pendingBefore = runtime.GetPendingWorkSnapshot().Count;
+
+            const int discoverRepeats = 5;
+            long bytesBeforeDiscover = GC.GetAllocatedBytesForCurrentThread();
+            var swDiscover = Stopwatch.StartNew();
+            CapabilityCatalogSnapshot? lastExtCatalog = null;
+            CapabilityCatalogSnapshot? lastOwnerBCatalog = null;
+            for (int r = 0; r < discoverRepeats; r++)
+            {
+                lastExtCatalog = extClient.Discover();
+                lastOwnerBCatalog = ownerBClient.Discover();
+            }
+
+            swDiscover.Stop();
+            discoverAlloc = GC.GetAllocatedBytesForCurrentThread() - bytesBeforeDiscover;
+            discoverMs = swDiscover.Elapsed.TotalMilliseconds;
+
+            // 核对外部主体目录与参考 Oracle 100% 顺序与模式一致。
+            var expectedExt = oracleEntries
+                .Where(e => e.ExtGranted && (!e.OnlyPhaseZero || phase == 0))
+                .Select(e => (e.Name, e.Id, e.IsQuery ? CapabilityAccessModes.Query : CapabilityAccessModes.Execute))
+                .ToArray();
+            var actualExt = lastExtCatalog!.Exports
+                .Select(d => (d.Name, d.Id, d.AllowedModes))
+                .ToArray();
+            Assert.Equal(expectedExt, actualExt);
+
+            // 核对跨所有者（RuntimeOwners）目录与参考 Oracle 100% 顺序与模式一致。
+            var expectedOwnerB = oracleEntries
+                .Where(e => !e.OnlyPhaseZero || phase == 0)
+                .Select(e => (e.Name, e.Id, e.IsQuery ? CapabilityAccessModes.Query : (CapabilityAccessModes.Execute | CapabilityAccessModes.Invoke)))
+                .ToArray();
+            var actualOwnerB = lastOwnerBCatalog!.Exports
+                .Select(d => (d.Name, d.Id, d.AllowedModes))
+                .ToArray();
+            Assert.Equal(expectedOwnerB, actualOwnerB);
+
+            // 逐项检验 Resolve + QueryExport 性能与 Oracle 返回值一致。
+            var queryTargets = oracleEntries.Where(e => e.IsQuery && e.ExtGranted && (!e.OnlyPhaseZero || phase == 0)).ToArray();
+            long bytesBeforeQuery = GC.GetAllocatedBytesForCurrentThread();
+            var swQuery = Stopwatch.StartNew();
+            foreach (var q in queryTargets)
+            {
+                Assert.True(extClient.TryResolveExport(q.Name, out ExportDescriptor? resolved));
+                Assert.Equal(q.Id, resolved!.Id);
+                StructuredQueryReceipt qReceipt = extClient.QueryExport(q.Id, StructuredPayload.EmptyObject);
+                Assert.Equal(QueryStatus.Succeeded, qReceipt.Status);
+                Assert.Equal((q.ExpectedQueryVal + phase * 1000).ToString(CultureInfo.InvariantCulture), qReceipt.Result!.RawJson);
+            }
+
+            swQuery.Stop();
+            queryAlloc = GC.GetAllocatedBytesForCurrentThread() - bytesBeforeQuery;
+            queryMs = swQuery.Elapsed.TotalMilliseconds;
+            queriesExecuted = queryTargets.Length;
+
+            // 纯发现与只读查询绝不产生提交、时间推进或待处理工作变化。
+            Assert.Equal(revBefore, runtime.Revision);
+            Assert.Equal(nowBefore, runtime.Now);
+            Assert.Equal(pendingBefore, runtime.GetPendingWorkSnapshot().Count);
+        }
+
+        VerifyPhase(0, out double dMs0, out long dAlloc0, out double qMs0, out long qAlloc0, out int qCount0);
+
+        Assert.Equal(ExecuteStatus.Committed, runtime.Execute(ownerAClient, setPhaseTx, 1).Status);
+        Assert.Equal(exportCount, runtime.ExportCount);
+
+        VerifyPhase(1, out double dMs1, out long dAlloc1, out double qMs1, out long qAlloc1, out int qCount1);
+
+        _output.WriteLine(
+            $"[R31-P01] Exports={exportCount}, Phase0(Discover5x={dMs0:F2}ms/{dAlloc0:N0}B, Queries={qCount0} in {qMs0:F2}ms/{qAlloc0:N0}B), " +
+            $"Phase1(Discover5x={dMs1:F2}ms/{dAlloc1:N0}B, Queries={qCount1} in {qMs1:F2}ms/{qAlloc1:N0}B)");
     }
 }

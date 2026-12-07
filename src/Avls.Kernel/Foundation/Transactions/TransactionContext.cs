@@ -57,6 +57,32 @@ public sealed class TransactionContext
     }
 
     /// <summary>
+    /// 获取调用当前执行帧的直接调用主体（顶层帧为根触发主体，嵌套 <c>Invoke</c> 帧为外层所有者）。
+    /// </summary>
+    /// <exception cref="InvalidOperationException">当上下文已失效或发生跨线程访问时抛出。</exception>
+    public CallerPrincipal Caller
+    {
+        get
+        {
+            ValidateActiveFrameAndThread();
+            return _frame.Caller;
+        }
+    }
+
+    /// <summary>
+    /// 获取发起本次顶层事务的原始根主体，仅用于审计与溯源，不构成隐式权限继承。
+    /// </summary>
+    /// <exception cref="InvalidOperationException">当上下文已失效或发生跨线程访问时抛出。</exception>
+    public CallerPrincipal Origin
+    {
+        get
+        {
+            ValidateActiveFrameAndThread();
+            return _session.Origin.IsValid ? _session.Origin : _frame.Caller;
+        }
+    }
+
+    /// <summary>
     /// 获取本次事务开始前基线根的逻辑时刻 <c>Before.Now</c>。
     /// </summary>
     /// <exception cref="InvalidOperationException">当上下文已失效或发生跨线程访问时抛出。</exception>
@@ -341,13 +367,14 @@ public sealed class TransactionContext
             return false;
         }
 
-        // 3. 校验取消权限：仅签发该工作的 Owner 或目标事务定义的所有者有权取消。
-        var isIssuerOwner = entry.Issuer.Kind == WorkIssuerKind.Owner && entry.Issuer.Owner.Equals(_frame.Owner);
+        // 3. 校验取消权限：仅签发该工作的真实调用主体或目标事务定义的所有者有权取消。
+        var framePrincipal = CallerPrincipal.FromOwner(_frame.Owner);
+        var isIssuer = entry.Issuer.Principal.Equals(framePrincipal);
         var isTargetOwner = entry.Transaction.Owner.Equals(_frame.Owner);
-        if (!isIssuerOwner && !isTargetOwner)
+        if (!isIssuer && !isTargetOwner)
         {
             var ex = new UnauthorizedAccessException(
-                $"Owner '{_frame.Owner}' is not authorized to cancel WorkId '{workId}' issued by '{entry.Issuer}' for '{entry.Transaction.Owner}'.");
+                $"Owner '{_frame.Owner}' is not authorized to cancel WorkId '{workId}' issued by '{entry.Issuer.Principal}' for '{entry.Transaction.Owner}'.");
             _session.Poison(ex);
             throw ex;
         }

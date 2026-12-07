@@ -5,6 +5,8 @@
 //           拒绝结算策略、投毒故障覆盖业务拒绝优先级以及 Schedule(dueAt < Now) 投毒防御。
 // ============================================================================
 
+using System.Globalization;
+using System.Text.Json;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
@@ -79,6 +81,29 @@ public sealed class DispatchTests
             argCodec,
             resultCodec: null);
 
+        var payloadStructuredCodec = new DelegateStructuredCodec<PayloadArg>(
+            elem =>
+            {
+                var p = JsonSerializer.Deserialize<PayloadArg>(elem.GetRawText());
+                return p is not null ? (true, p, string.Empty) : (false, new PayloadArg(), "Expected PayloadArg");
+            },
+            p => StructuredPayload.FromJson(JsonSerializer.Serialize(p)));
+        var intStructuredCodec = new DelegateStructuredCodec<int>(
+            elem => elem.TryGetInt32(out int v) ? (true, v, string.Empty) : (false, 0, "Expected int"),
+            v => StructuredPayload.FromJson(v.ToString(CultureInfo.InvariantCulture)));
+
+        h.TxReg.ExportTransaction(
+            addHandle,
+            new ExportRegistrationOptions
+            {
+                PublicName = "math.add_delta",
+                Description = "Add delta to accumulator",
+                InputSchema = StructuredSchema.Object([], allowAdditionalProperties: true),
+                Visibility = ExportVisibility.RuntimeOwners
+            },
+            payloadStructuredCodec,
+            intStructuredCodec);
+
         TransactionHandle<int, Unit> orchestrator = h.TxReg.Register<int, Unit>(
             h.OwnerB,
             new NamespaceId("orch"),
@@ -141,16 +166,17 @@ public sealed class DispatchTests
         {
             Assert.True(currentRoot.PendingWork.TryRemove(entry.Id, out _, out PendingWorkIndex afterDeque));
             var execSession = new TransactionSession(currentRoot, currentRoot.Now, h.Issuer, h.TxReg, [], 64, 16, entry.Id, afterDeque);
-            addDef!.ExecuteFrozenInSession(execSession, entry.FrozenArgs);
+            addDef!.ExecuteFrozenInSession(execSession, entry.Issuer.Principal, entry.FrozenArgs);
             SessionFinalizeResult execRes = execSession.FinalizeRoot(CommitSource.ScheduledWork, entry.Id, entry.Transaction, entry.RejectionPolicy, true);
             Assert.Equal(TransactionOutcome.Committed, execRes.Outcome);
             currentRoot = execRes.NewRoot;
         }
 
         // 第 4 次直接复用同一句柄执行 (+40)。
-        Assert.True(h.TxReg.TryValidateAndFreezeArgs(addHandle, new PayloadArg { Delta = 40 }, TransactionPermissions.ExternalExecutable, out _, out object? frozen4, out _, out _));
+        var ownerAPrincipal = CallerPrincipal.FromOwner(h.OwnerA);
+        Assert.True(h.TxReg.TryValidateAndFreezeArgsForCaller(ownerAPrincipal, addHandle, new PayloadArg { Delta = 40 }, CapabilityAccessModes.Execute, out _, out object? frozen4, out _, out _, out _, out _));
         var s4 = new TransactionSession(currentRoot, currentRoot.Now, h.Issuer, h.TxReg, [], 64, 16);
-        object? res4 = addDef!.ExecuteFrozenInSession(s4, frozen4);
+        object? res4 = addDef!.ExecuteFrozenInSession(s4, ownerAPrincipal, frozen4);
         SessionFinalizeResult final4 = s4.FinalizeRoot(CommitSource.Execute, null, addHandle.Token, RejectionPolicy.MustSucceed, true);
         Assert.Equal(TransactionOutcome.Committed, final4.Outcome);
         Assert.Equal(80, res4);
@@ -186,15 +212,16 @@ public sealed class DispatchTests
             h.TxReg.Register<int, int>(h.OwnerA, ns, new SymbolName("late"), (_, x) => x, TransactionPermissions.All, RejectionPolicy.MustSucceed, null, null));
 
         // 2. 校验 ExternalExecutable 与 Predictable。
-        Assert.True(h.TxReg.TryValidateAndFreezeArgs(execOnly, 1, TransactionPermissions.ExternalExecutable, out _, out _, out _, out _));
-        Assert.False(h.TxReg.TryValidateAndFreezeArgs(invokeOnly, 1, TransactionPermissions.ExternalExecutable, out _, out _, out _, out bool isPermErr));
+        var ownerAPrincipal = CallerPrincipal.FromOwner(h.OwnerA);
+        Assert.True(h.TxReg.TryValidateAndFreezeArgsForCaller(ownerAPrincipal, execOnly, 1, CapabilityAccessModes.Execute, out _, out _, out _, out _, out _, out _));
+        Assert.False(h.TxReg.TryValidateAndFreezeArgsForCaller(ownerAPrincipal, invokeOnly, 1, CapabilityAccessModes.Execute, out _, out _, out _, out _, out _, out bool isPermErr));
         Assert.True(isPermErr);
 
-        Assert.True(h.TxReg.TryValidateAndFreezePredictionArgs(predOnly.Token, 1, out _, out _));
-        Assert.False(h.TxReg.TryValidateAndFreezePredictionArgs(schedOnly.Token, 1, out _, out _));
+        Assert.True(h.TxReg.TryValidateAndFreezePredictionArgsForOwner(h.OwnerA, predOnly.Token, 1, typeof(int), out _, out _, out _, out _));
+        Assert.False(h.TxReg.TryValidateAndFreezePredictionArgsForOwner(h.OwnerA, schedOnly.Token, 1, typeof(int), out _, out _, out _, out _));
 
         // 3. 校验未初始化句柄与类型不匹配。
-        Assert.False(h.TxReg.TryValidateAndFreezeArgs(default(TransactionHandle<int, int>), 1, TransactionPermissions.All, out _, out _, out _, out _));
+        Assert.False(h.TxReg.TryValidateAndFreezeArgsForCaller(ownerAPrincipal, default(TransactionHandle<int, int>), 1, CapabilityAccessModes.Execute, out _, out _, out _, out _, out _, out _));
         Assert.False(h.TxReg.TryResolve(execOnly.Token, TransactionPermissions.ExternalExecutable, typeof(string), typeof(int), out _, out _, out _));
         Assert.False(h.TxReg.TryResolve(execOnly.Token, TransactionPermissions.ExternalExecutable, typeof(int), typeof(string), out _, out _, out _));
 

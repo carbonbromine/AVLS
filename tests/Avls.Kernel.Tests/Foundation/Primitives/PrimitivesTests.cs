@@ -395,4 +395,67 @@ public sealed class PrimitivesTests
         Assert.Equal(0, unitA.CompareTo(unitB));
         Assert.Equal("()", unitA.ToString());
     }
+
+    /// <summary>
+    /// 验证 R3.1 新增原语 <see cref="ExternalPrincipalId"/>、<see cref="CallerPrincipal"/>、
+    /// <see cref="ExportId"/>、<see cref="QueryToken"/> 与 <see cref="CapabilityAccessModes"/>
+    /// 的作用域隔离、默认值守卫与确定性比较语义。
+    /// </summary>
+    [Fact]
+    public void R31IdentityPrimitives_ScopeIsolationValidationAndOrdering_ShouldRespectContract()
+    {
+        var scopeA = new RuntimeScopeToken(new RuntimeId("same.rt"));
+        var scopeB = new RuntimeScopeToken(new RuntimeId("same.rt"));
+        var ns = new NamespaceId("ext.ns");
+        var sym = new SymbolName("agent");
+
+        ExternalPrincipalId defaultExt = default;
+        Assert.False(defaultExt.IsValid);
+        Assert.Equal("<uninitialized>", defaultExt.ToString());
+
+        var extA = new ExternalPrincipalId(scopeA, 1, ns, sym);
+        var extB = new ExternalPrincipalId(scopeB, 1, ns, sym);
+        Assert.True(extA.IsValid);
+        Assert.NotEqual(extA, extB);
+        Assert.True(defaultExt.CompareTo(extA) < 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new ExternalPrincipalId(scopeA, 0, ns, sym));
+
+        var ownerA = new OwnerId(scopeA, 1, ns, sym);
+        CallerPrincipal defaultCaller = default;
+        Assert.False(defaultCaller.IsValid);
+        Assert.Equal(CallerPrincipalKind.None, defaultCaller.Kind);
+        Assert.Throws<ArgumentException>(() => CallerPrincipal.FromOwner(default));
+        Assert.Throws<ArgumentException>(() => CallerPrincipal.FromExternal(default));
+
+        CallerPrincipal ownerPrincipal = CallerPrincipal.FromOwner(ownerA);
+        CallerPrincipal extPrincipal = CallerPrincipal.FromExternal(extA);
+        CallerPrincipal adminPrincipal = CallerPrincipal.CreateAdmin(scopeA);
+
+        Assert.True(ownerPrincipal.IsValid);
+        Assert.True(extPrincipal.IsValid);
+        Assert.True(adminPrincipal.IsValid);
+        Assert.Equal(CallerPrincipalKind.Owner, ownerPrincipal.Kind);
+        Assert.Equal(ownerA, ownerPrincipal.Owner);
+        Assert.Equal(CallerPrincipalKind.External, extPrincipal.Kind);
+        Assert.Equal(extA, extPrincipal.ExternalPrincipal);
+        Assert.Equal(CallerPrincipalKind.RuntimeAdmin, adminPrincipal.Kind);
+        Assert.True(ownerPrincipal.CompareTo(extPrincipal) < 0);
+
+        ExportId defaultExport = default;
+        Assert.False(defaultExport.IsValid);
+        var exportA = new ExportId(scopeA, 0, "domain.act", CapabilityOperationKind.Command);
+        var exportB = new ExportId(scopeB, 0, "domain.act", CapabilityOperationKind.Command);
+        Assert.True(exportA.IsValid);
+        Assert.NotEqual(exportA, exportB);
+        Assert.True(defaultExport.CompareTo(exportA) < 0);
+
+        QueryToken defaultQuery = default;
+        Assert.False(defaultQuery.IsValid);
+        var queryA = new QueryToken(scopeA, 0, ownerA, ns, new SymbolName("read_val"), typeof(Unit), typeof(int));
+        Assert.True(queryA.IsValid);
+        Assert.True(defaultQuery.CompareTo(queryA) < 0);
+        Assert.Equal(
+            CapabilityAccessModes.Execute | CapabilityAccessModes.Invoke | CapabilityAccessModes.Schedule | CapabilityAccessModes.Predict,
+            CapabilityAccessModes.AllCommandModes);
+    }
 }

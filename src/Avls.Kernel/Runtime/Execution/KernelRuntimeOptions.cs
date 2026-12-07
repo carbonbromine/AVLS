@@ -1,7 +1,7 @@
 // ============================================================================
 // 模块分层：K1 - Runtime.Execution（Avls.Kernel.Runtime.Execution）
-// 文件职责：定义运行实例装配配置 KernelRuntimeOptions 及其边界校验逻辑，提供
-//           待处理工作、同刻执行链、调用深度、历史容量及有界宿主切片预算配置。
+// 文件职责：定义核心运行实例装配配置 KernelRuntimeOptions 及其边界校验逻辑，仅承载内核
+//           核心预算（待处理工作、同刻执行链、调用深度、同步推进与历史缓冲），不含宿主队列配置。
 // ============================================================================
 
 using Avls.Kernel.Foundation.Primitives;
@@ -9,11 +9,17 @@ using Avls.Kernel.Foundation.Primitives;
 namespace Avls.Kernel.Runtime.Execution;
 
 /// <summary>
-/// 配置单个 <see cref="KernelRuntime"/> 及可选有界宿主运行的各项安全预算与初始参数。
+/// 配置单个 <see cref="KernelRuntime"/> 的核心安全预算与初始逻辑时间参数。
 /// </summary>
 /// <remarks>
+/// <para>
+/// 依 R3.1 宿主拆分决策（R31-D01），并发外部队列容量、批次接纳、切片步数与异步推进请求预算
+/// 已迁至独立程序集 <c>Avls.Hosting</c> 的 <c>BoundedKernelHostOptions</c>；本类型仅保留核心事务机预算。
+/// </para>
+/// <para>
 /// 所有正整数容量与预算配置均在装配期（<see cref="KernelRuntimeBuilder"/> 构造与 <c>Build</c> 时）
 /// 严格验证，禁止在运行期以截断或静默降级代替显式参数校验。
+/// </para>
 /// </remarks>
 public sealed record KernelRuntimeOptions
 {
@@ -44,7 +50,7 @@ public sealed record KernelRuntimeOptions
     public int MaxInvokeDepth { get; init; } = 16;
 
     /// <summary>
-    /// 获取或初始化单次 <c>AdvanceTo</c> 调用默认允许执行的最大步数（必须严格大于 0；默认 1024）。
+    /// 获取或初始化单次同步 <c>AdvanceTo</c> 调用默认允许执行的最大步数（必须严格大于 0；默认 1024）。
     /// </summary>
     public int MaxStepsPerAdvance { get; init; } = 1024;
 
@@ -52,21 +58,6 @@ public sealed record KernelRuntimeOptions
     /// 获取或初始化有界循环提交历史缓冲区保留的最近提交记录上限（必须大于或等于 0；默认 256）。
     /// </summary>
     public int CommitHistoryCapacity { get; init; } = 256;
-
-    /// <summary>
-    /// 获取或初始化有界宿主外部接纳队列允许保留的最大排队请求数（必须严格大于 0；默认 1024）。
-    /// </summary>
-    public int MaxIngressQueueCapacity { get; init; } = 1024;
-
-    /// <summary>
-    /// 获取或初始化有界宿主每次安全点接纳批次最多排空的外部请求数（必须严格大于 0；默认 32）。
-    /// </summary>
-    public int MaxIngressAdmissionsPerBatch { get; init; } = 32;
-
-    /// <summary>
-    /// 获取或初始化有界宿主每次驱动切片最多推进的步数，以保障接纳与时间推进双向公平（必须严格大于 0；默认 32）。
-    /// </summary>
-    public int MaxAdvanceStepsPerHostSlice { get; init; } = 32;
 
     internal void Validate()
     {
@@ -80,8 +71,5 @@ public sealed record KernelRuntimeOptions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxInvokeDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxStepsPerAdvance);
         ArgumentOutOfRangeException.ThrowIfNegative(CommitHistoryCapacity);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxIngressQueueCapacity);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxIngressAdmissionsPerBatch);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxAdvanceStepsPerHostSlice);
     }
 }

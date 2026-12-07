@@ -18,15 +18,41 @@ internal interface IWorkSerialIssuer
 }
 
 /// <summary>
+/// 由 K1 执行层实现的活跃回调作用域追踪接口，用于在当前线程进入/退出事务、演化、预测、约束、
+/// 查询或可用性谓词回调时登记重入投毒防线，同时避免 K0 反向依赖 K1。
+/// </summary>
+internal interface ICallbackScopeTracker
+{
+    /// <summary>在当前线程压入活跃回调违规处理器。</summary>
+    void PushScope(Action<Exception> onReentrantViolation);
+
+    /// <summary>从当前线程弹出最近压入的活跃回调违规处理器。</summary>
+    void PopScope();
+}
+
+/// <summary>
 /// 由 K1 Dispatch 层实现的内部同步分派与参数隔离接口，解耦 K0 事务会话与 K1 注册表实现。
 /// </summary>
 internal interface ITransactionDispatcher
 {
-    /// <summary>在当前活跃会话的嵌套执行帧中同步调用目标事务并隔离入参及返回值。</summary>
-    TResult InvokeInSession<TArgs, TResult>(TransactionSession session, TransactionToken token, TArgs args);
+    /// <summary>在当前活跃会话的嵌套执行帧中同步调用目标事务，校验调用者权限、公共可用性并隔离入参及返回值。</summary>
+    TResult InvokeInSession<TArgs, TResult>(
+        TransactionSession session,
+        CallerPrincipal caller,
+        TransactionToken token,
+        TArgs args);
 
-    /// <summary>校验并冻结待安排工作项的输入参数。</summary>
-    object? FreezeArgsForSchedule(TransactionToken token, object? args);
+    /// <summary>校验调用者调度权限（含公共路径的动态可用性）并冻结待安排工作项的输入参数。</summary>
+    object? ValidateAndFreezeArgsForSchedule(
+        TransactionSession session,
+        CallerPrincipal caller,
+        TransactionToken token,
+        object? args,
+        bool isPublicPath,
+        out bool effectiveIsPublicPath,
+        out ExportId? resolvedExportId,
+        out bool availabilityRejected,
+        out string? availabilityDiagnostic);
 }
 
 /// <summary>
@@ -45,14 +71,17 @@ internal sealed class TransactionSession
 {
     internal sealed class ExecutionFrame
     {
-        internal ExecutionFrame(OwnerId owner, int callDepth)
+        internal ExecutionFrame(OwnerId owner, CallerPrincipal caller, int callDepth)
         {
             Owner = owner;
+            Caller = caller;
             CallDepth = callDepth;
             IsActive = true;
         }
 
         internal OwnerId Owner { get; }
+
+        internal CallerPrincipal Caller { get; }
 
         internal int CallDepth { get; }
 
@@ -61,6 +90,7 @@ internal sealed class TransactionSession
 
     private readonly IWorkSerialIssuer _workSerialIssuer;
     private readonly ITransactionDispatcher _dispatcher;
+    private readonly ICallbackScopeTracker? _callbackScopeTracker;
     private readonly IReadOnlyList<FinalConstraintEntry> _constraints;
     private readonly int _maxPendingWork;
     private readonly int _maxInvokeDepth;
@@ -78,7 +108,9 @@ internal sealed class TransactionSession
         int maxPendingWork,
         int maxInvokeDepth,
         WorkId? currentWorkId = null,
-        PendingWorkIndex? initialPendingWorkOverride = null)
+        PendingWorkIndex? initialPendingWorkOverride = null,
+        CallerPrincipal origin = default,
+        ICallbackScopeTracker? callbackScopeTracker = null)
     {
         ArgumentNullException.ThrowIfNull(beforeRoot);
         ArgumentNullException.ThrowIfNull(workSerialIssuer);
@@ -88,11 +120,13 @@ internal sealed class TransactionSession
         BeforeRoot = beforeRoot;
         _workSerialIssuer = workSerialIssuer;
         _dispatcher = dispatcher;
+        _callbackScopeTracker = callbackScopeTracker;
         _constraints = constraints;
         _maxPendingWork = maxPendingWork;
         _maxInvokeDepth = maxInvokeDepth;
         OwnerThreadId = Environment.CurrentManagedThreadId;
         CurrentWorkId = currentWorkId;
+        Origin = origin;
 
         var initialPending = initialPendingWorkOverride ?? beforeRoot.PendingWork;
         Draft = new TransactionDraft(beforeRoot, proposedNow, initialPending);
@@ -114,6 +148,10 @@ internal sealed class TransactionSession
     internal int OwnerThreadId { get; }
 
     internal WorkId? CurrentWorkId { get; }
+
+    internal CallerPrincipal Origin { get; }
+
+    internal ICallbackScopeTracker? CallbackScopeTracker => _callbackScopeTracker;
 
     internal ITransactionDispatcher Dispatcher => _dispatcher;
 
@@ -146,9 +184,12 @@ internal sealed class TransactionSession
     }
 
     /// <summary>
-    /// 在当前草稿上压入目标所有者的同步执行帧并运行委托，异常时自动投毒并在退出时恢复外层帧激活状态。
+    /// 在当前草稿上压入目标所有者的同步执行帧并运行委托，记录直接调用主体，异常时自动投毒并在退出时恢复外层帧激活状态。
     /// </summary>
-    internal TResult ExecuteInFrame<TResult>(OwnerId owner, Func<TransactionContext, TResult> action)
+    internal TResult ExecuteInFrame<TResult>(
+        OwnerId owner,
+        Func<TransactionContext, TResult> action,
+        CallerPrincipal caller = default)
     {
         ArgumentNullException.ThrowIfNull(action);
 
@@ -188,10 +229,17 @@ internal sealed class TransactionSession
             parentFrame.IsActive = false;
         }
 
-        var frame = new ExecutionFrame(owner, _frames.Count + 1);
+        var effectiveCaller = caller.IsValid
+            ? caller
+            : (parentFrame is not null
+                ? CallerPrincipal.FromOwner(parentFrame.Owner)
+                : (Origin.IsValid ? Origin : CallerPrincipal.FromOwner(owner)));
+
+        var frame = new ExecutionFrame(owner, effectiveCaller, _frames.Count + 1);
         _frames.Push(frame);
         var context = new TransactionContext(this, frame);
 
+        _callbackScopeTracker?.PushScope(Poison);
         try
         {
             return action(context);
@@ -207,6 +255,8 @@ internal sealed class TransactionSession
         }
         finally
         {
+            _callbackScopeTracker?.PopScope();
+
             // 3. 无论正常返回还是抛出异常，必须失效并弹出当前帧，随后恢复父帧（若仍存在）。
             frame.IsActive = false;
             if (_frames.Count > 0 && ReferenceEquals(_frames.Peek(), frame))
@@ -224,18 +274,18 @@ internal sealed class TransactionSession
     /// <summary>
     /// 在当前草稿上压入目标所有者的同步执行帧并运行无返回值委托。
     /// </summary>
-    internal void ExecuteInFrame(OwnerId owner, Action<TransactionContext> action)
+    internal void ExecuteInFrame(OwnerId owner, Action<TransactionContext> action, CallerPrincipal caller = default)
     {
         ArgumentNullException.ThrowIfNull(action);
         ExecuteInFrame(owner, ctx =>
         {
             action(ctx);
             return Unit.Value;
-        });
+        }, caller);
     }
 
     /// <summary>
-    /// 在当前草稿中暂存一条新的待执行工作安排；校验时间单调性、队列容量、序号溢出与参数隔离。
+    /// 在当前草稿中暂存一条新的待执行工作安排；校验时间单调性、队列容量、序号溢出、调用者授权与参数隔离。
     /// </summary>
     internal WorkId StageSchedule(
         OwnerId issuerOwner,
@@ -244,7 +294,11 @@ internal sealed class TransactionSession
         object? args,
         LogicalInstant dueAt,
         RejectionPolicy? rejectionPolicyOverride,
-        WorkId? causeWorkId)
+        WorkId? causeWorkId,
+        bool isPublicPath = false,
+        ExportId? explicitExportId = null,
+        object? preFrozenArgs = null,
+        bool encodeStructuredResult = false)
     {
         if (_finalized || Environment.CurrentManagedThreadId != OwnerThreadId)
         {
@@ -281,30 +335,91 @@ internal sealed class TransactionSession
             throw ex;
         }
 
-        object? frozenArgs;
-        WorkId workId;
-        try
+        var issuerPrincipal = CallerPrincipal.FromOwner(issuerOwner);
+
+        // 4. 非目标所有者禁止覆盖拒绝策略（防止外部/跨 Owner 把普通可消费能力篡改为会停机的 MustSucceed）。
+        if (rejectionPolicyOverride.HasValue && !token.Owner.Equals(issuerOwner))
         {
-            // 4. 在草稿中冻结参数并分配永不复用的 WorkId；WorkId 即使后续整根回滚也不退回。
-            frozenArgs = _dispatcher.FreezeArgsForSchedule(token, args);
-            workId = _workSerialIssuer.AllocateWorkId();
-        }
-        catch (Exception ex)
-        {
+            var ex = new UnauthorizedAccessException(
+                $"Owner '{issuerOwner}' cannot override RejectionPolicy when scheduling another owner's transaction '{token}'.");
             Poison(ex);
-            throw;
+            throw ex;
+        }
+
+        object? frozenArgs;
+        bool effectiveIsPublicPath = isPublicPath;
+        ExportId? resolvedExportId = explicitExportId;
+        WorkId workId;
+        if (preFrozenArgs is not null || (isPublicPath && explicitExportId is not null))
+        {
+            frozenArgs = preFrozenArgs;
+            try
+            {
+                workId = _workSerialIssuer.AllocateWorkId();
+            }
+            catch (Exception ex)
+            {
+                Poison(ex);
+                throw;
+            }
+        }
+        else
+        {
+            bool availabilityRejected;
+            string? availabilityDiagnostic;
+            try
+            {
+                frozenArgs = _dispatcher.ValidateAndFreezeArgsForSchedule(
+                    this,
+                    issuerPrincipal,
+                    token,
+                    args,
+                    isPublicPath,
+                    out effectiveIsPublicPath,
+                    out resolvedExportId,
+                    out availabilityRejected,
+                    out availabilityDiagnostic);
+            }
+            catch (Exception ex)
+            {
+                Poison(ex);
+                throw;
+            }
+
+            if (availabilityRejected)
+            {
+                var reason = new RejectionReason(
+                    "CAPABILITY_UNAVAILABLE",
+                    availabilityDiagnostic ?? $"Exported capability for '{token}' is currently unavailable.",
+                    token.Owner);
+                MarkRejected(reason);
+                throw new TransactionRejectedException(reason);
+            }
+
+            try
+            {
+                workId = _workSerialIssuer.AllocateWorkId();
+            }
+            catch (Exception ex)
+            {
+                Poison(ex);
+                throw;
+            }
         }
 
         var nextSeq = checked(Draft.LastOrderSequence + 1);
         var effectivePolicy = rejectionPolicyOverride ?? token.DefaultRejectionPolicy;
+        var origin = Origin.IsValid ? Origin : issuerPrincipal;
         var entry = new PendingWorkEntry(
             workId,
             token,
             frozenArgs,
             new WorkOrderKey(dueAt, nextSeq),
-            new WorkIssuer(issuerKind, issuerOwner),
+            new WorkIssuer(issuerKind, issuerPrincipal, origin, effectiveIsPublicPath, resolvedExportId),
             effectivePolicy,
-            causeWorkId);
+            causeWorkId,
+            isImmediateExecute: false,
+            encodeStructuredResult: encodeStructuredResult);
 
         Draft.CurrentPendingWork = Draft.CurrentPendingWork.Add(entry);
         Draft.LastOrderSequence = nextSeq;
@@ -439,6 +554,7 @@ internal sealed class TransactionSession
             BeforeRoot.Scope,
             msg => Poison(new InvalidOperationException(msg)));
 
+        _callbackScopeTracker?.PushScope(Poison);
         try
         {
             foreach (var constraint in _constraints)
@@ -456,6 +572,7 @@ internal sealed class TransactionSession
         }
         finally
         {
+            _callbackScopeTracker?.PopScope();
             beforeView.Invalidate();
             currentView.Invalidate();
         }

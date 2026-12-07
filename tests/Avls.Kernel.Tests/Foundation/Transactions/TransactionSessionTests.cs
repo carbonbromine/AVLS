@@ -6,6 +6,7 @@
 
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
@@ -105,6 +106,39 @@ public sealed class TransactionSessionTests
         var txReg = new TransactionRegistry(scope);
         var issuer = new TestWorkIssuer(scope);
         return (scope, ownerA, ownerB, stateReg, txReg, issuer);
+    }
+
+    private static readonly IStructuredCodec<int> IntStructuredCodec = new DelegateStructuredCodec<int>(
+        elem => elem.TryGetInt32(out int v) ? (true, v, string.Empty) : (false, 0, "Expected int"),
+        v => StructuredPayload.FromJson(v.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+    private static readonly IStructuredCodec<MutableRecord> MutableRecordStructuredCodec = new DelegateStructuredCodec<MutableRecord>(
+        elem =>
+        {
+            var rec = JsonSerializer.Deserialize<MutableRecord>(elem.GetRawText());
+            return rec is not null ? (true, rec, string.Empty) : (false, new MutableRecord(), "Expected MutableRecord");
+        },
+        v => StructuredPayload.FromJson(JsonSerializer.Serialize(v)));
+
+    private static void ExportForRuntimeOwners<TArgs, TResult>(
+        TransactionRegistry txReg,
+        TransactionHandle<TArgs, TResult> handle,
+        string publicName,
+        StructuredSchema inputSchema,
+        IStructuredCodec<TArgs>? argsCodec = null,
+        IStructuredCodec<TResult>? resultCodec = null)
+    {
+        txReg.ExportTransaction(
+            handle,
+            new ExportRegistrationOptions
+            {
+                PublicName = publicName,
+                Description = $"Test export {publicName}",
+                InputSchema = inputSchema,
+                Visibility = ExportVisibility.RuntimeOwners
+            },
+            argsCodec,
+            resultCodec);
     }
 
     private static CommitRoot CreateInitialRoot(RuntimeScopeToken scope, StateRegistry stateReg, TransactionRegistry txReg)
@@ -214,6 +248,7 @@ public sealed class TransactionSessionTests
             RejectionPolicy.MustSucceed,
             null,
             null);
+        ExportForRuntimeOwners(h.TxReg, calleeHandle, "f02.update_b", StructuredSchema.Integer(), IntStructuredCodec, IntStructuredCodec);
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
         var session = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
@@ -274,6 +309,7 @@ public sealed class TransactionSessionTests
             RejectionPolicy.MustSucceed,
             null,
             null);
+        ExportForRuntimeOwners(h.TxReg, childHandle, "f03.child", StructuredSchema.Integer(), IntStructuredCodec, IntStructuredCodec);
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
 
@@ -375,6 +411,7 @@ public sealed class TransactionSessionTests
             RejectionPolicy.MustSucceed,
             codec,
             codec);
+        ExportForRuntimeOwners(h.TxReg, echoHandle, "f04.echo", StructuredSchema.Object([], allowAdditionalProperties: true), MutableRecordStructuredCodec, MutableRecordStructuredCodec);
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
         Assert.Equal(1, root0.CreateSnapshot().Read(stateKey).Count);
@@ -446,6 +483,7 @@ public sealed class TransactionSessionTests
             RejectionPolicy.MustSucceed,
             null,
             resultCodec);
+        ExportForRuntimeOwners(h.TxReg, faultyCallee, "f05.faulty", StructuredSchema.Integer(), IntStructuredCodec, MutableRecordStructuredCodec);
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
 
@@ -578,6 +616,7 @@ public sealed class TransactionSessionTests
             RejectionPolicy.MustSucceed,
             null,
             null);
+        ExportForRuntimeOwners(h.TxReg, repairB, "f07.repair_b", StructuredSchema.Integer(), IntStructuredCodec, UnitStructuredCodec.Instance);
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
         FinalConstraintEntry[] constraints =

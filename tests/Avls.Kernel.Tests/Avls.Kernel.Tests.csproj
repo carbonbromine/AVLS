@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Avls.Kernel\Avls.Kernel.csproj" />
+    <ProjectReference Include="..\..\src\Avls.Hosting\Avls.Hosting.csproj" />
     <ProjectReference Include="..\..\samples\Avls.DeviceSimulation\Avls.DeviceSimulation.csproj" />
     <ProjectReference Include="..\..\samples\Avls.LifeCorePrototype\Avls.LifeCorePrototype.csproj" />
   </ItemGroup>
