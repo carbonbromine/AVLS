@@ -1,0 +1,854 @@
+// ============================================================================
+// 模块分层：Test - K1 Runtime.Execution 核心运行时测试（Avls.Kernel.Tests.Runtime.Execution）
+// 文件职责：覆盖 F10–F18、F22（双实例确定性重放）、F23（关闭后阻断与有界历史缺口检测）与
+//           F24（边界约束及预测权限故障停机），完整验证六阶段 Step、前置优先级、预算与恢复语义。
+// ============================================================================
+
+using Avls.Kernel.Foundation.Primitives;
+using Avls.Kernel.Foundation.State;
+using Avls.Kernel.Foundation.Transactions;
+using Avls.Kernel.Runtime.Dispatch;
+using Avls.Kernel.Runtime.Execution;
+using Avls.Kernel.Runtime.Scheduling;
+
+namespace Avls.Kernel.Tests.Runtime.Execution;
+
+/// <summary>
+/// 针对 <see cref="KernelRuntimeBuilder"/> 与 <see cref="KernelRuntime"/> 的核心执行与反例测试套件（F10–F18, F22–F24）。
+/// </summary>
+public sealed class RuntimeExecutionTests
+{
+    private sealed class MutableBox
+    {
+        public int Value { get; set; }
+        public List<string> Trace { get; set; } = [];
+    }
+
+    private static LogicalInstant InstantMinutes(int minutesFromZero) =>
+        new(TimeSpan.FromMinutes(minutesFromZero).Ticks);
+
+    /// <summary>
+    /// F10：验证空闲 <c>Execute</c> 不推进正时间且返回隔离结果；当当前时刻已存在待处理 <c>Schedule(Now)</c> 工作时，
+    /// <c>Execute</c> 必须遵循 FIFO 顺序排在其后且绝不抢占，同时区分接纳版本与结算版本。
+    /// </summary>
+    [Fact]
+    public void F10_IdleAndBusyExecuteWithSameInstantSchedule_ShouldPreserveFifoAndIsolateReturnValue()
+    {
+        var codec = new JsonValueCodec<MutableBox>();
+        var t0 = InstantMinutes(9 * 60);
+        var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("f10.runtime"),
+            InitialInstant = t0
+        });
+
+        OwnerId owner = builder.RegisterOwner(new NamespaceId("sys"), new SymbolName("worker"));
+        StateKey<MutableBox> boxKey = builder.RegisterState(owner, new SymbolName("box"), new MutableBox { Value = 0 }, codec);
+
+        TransactionHandle<string, MutableBox> op = builder.RegisterTransaction<string, MutableBox>(
+            owner,
+            new NamespaceId("sys"),
+            new SymbolName("append"),
+            (ctx, label) =>
+            {
+                MutableBox cur = ctx.Read(boxKey);
+                cur.Value += 1;
+                cur.Trace.Add(label);
+                ctx.Write(boxKey, cur);
+                return new MutableBox { Value = cur.Value, Trace = [.. cur.Trace] };
+            },
+            TransactionPermissions.All,
+            RejectionPolicy.MustSucceed,
+            argsCodec: null,
+            resultCodec: codec);
+
+        using KernelRuntime rt = builder.Build();
+
+        // 1. 空闲 Execute：零时间推进，返回隔离副本，接纳版 = 1，结算版 = 2。
+        ExecuteReceipt<MutableBox> idleReceipt = rt.Execute(op, "idle");
+        Assert.Equal(ExecuteStatus.Committed, idleReceipt.Status);
+        Assert.Equal(t0, idleReceipt.Now);
+        Assert.Equal(new Revision(1), idleReceipt.AdmissionRevision);
+        Assert.Equal(new Revision(2), idleReceipt.SettlementRevision);
+        Assert.True(idleReceipt.HasResult);
+        Assert.Equal(["idle"], idleReceipt.Result!.Trace);
+
+        // 修改返回对象不得污染内核状态。
+        idleReceipt.Result.Trace.Add("tamper");
+        Assert.Equal(["idle"], rt.GetSnapshot().Read(boxKey).Trace);
+
+        // 2. 先在 Now 安排 s1、s2，再执行 Execute("exec")：必须严格按 s1 -> s2 -> exec 执行。
+        AdmissionReceipt s1 = rt.Schedule(op, "sched1", t0);
+        AdmissionReceipt s2 = rt.Schedule(op, "sched2", t0);
+        Assert.Equal(AdmissionStatus.Accepted, s1.Status);
+        Assert.Equal(AdmissionStatus.Accepted, s2.Status);
+
+        ExecuteReceipt<MutableBox> busyReceipt = rt.Execute(op, "exec");
+        Assert.Equal(ExecuteStatus.Committed, busyReceipt.Status);
+        Assert.Equal(t0, busyReceipt.Now);
+        Assert.Equal(["idle", "sched1", "sched2", "exec"], busyReceipt.Result!.Trace);
+        Assert.Empty(rt.GetPendingWorkSnapshot());
+    }
+
+    /// <summary>
+    /// F11：验证 09:00 推进至 09:10（存在 09:01 预测与 09:02 安排工作）精确切分为
+    /// <c>[09:00,09:01)</c>、<c>[09:01,09:02)</c>、<c>[09:02,09:10)</c> 三个正区间且按序完成所有回调。
+    /// </summary>
+    [Fact]
+    public void F11_PredictionAndScheduleInsideAdvanceWindow_ShouldVisitExactThreePositiveIntervals()
+    {
+        var t0900 = InstantMinutes(9 * 60);
+        var t0901 = InstantMinutes(9 * 60 + 1);
+        var t0902 = InstantMinutes(9 * 60 + 2);
+        var t0910 = InstantMinutes(9 * 60 + 10);
+
+        var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("f11.runtime"),
+            InitialInstant = t0900
+        });
+
+        OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("clock"));
+        StateKey<int> integralKey = builder.RegisterState(owner, new SymbolName("integral"), 0);
+        StateKey<bool> predFiredKey = builder.RegisterState(owner, new SymbolName("pred_fired"), false);
+        StateKey<bool> schedFiredKey = builder.RegisterState(owner, new SymbolName("sched_fired"), false);
+
+        var observedIntervals = new List<LogicalInterval>();
+
+        TransactionHandle<int, Unit> predTx = builder.RegisterTransaction<int>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("on_pred"),
+            (ctx, arg) =>
+            {
+                Assert.Equal(t0901, ctx.Now);
+                Assert.Equal(1, arg);
+                ctx.Write(predFiredKey, true);
+            },
+            TransactionPermissions.Predictable);
+
+        TransactionHandle<int, Unit> schedTx = builder.RegisterTransaction<int>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("on_sched"),
+            (ctx, arg) =>
+            {
+                Assert.Equal(t0902, ctx.Now);
+                Assert.Equal(2, arg);
+                ctx.Write(schedFiredKey, true);
+            },
+            TransactionPermissions.Schedulable);
+
+        builder.RegisterEvolution(owner, (ctx, interval) =>
+        {
+            observedIntervals.Add(interval);
+            int beforeVal = ctx.ReadBefore(integralKey);
+            int minutes = (int)interval.Duration.TotalMinutes;
+            ctx.Write(integralKey, beforeVal + minutes * 10);
+        });
+
+        builder.RegisterPrediction(owner, (state, now, horizon) =>
+        {
+            if (!state.Read(predFiredKey) && now < t0901 && t0901 <= horizon)
+            {
+                return [PredictionCandidate.Create(t0901, predTx, 1)];
+            }
+
+            return [];
+        });
+
+        using KernelRuntime rt = builder.Build();
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(schedTx, 2, t0902).Status);
+
+        AdvanceReceipt adv = rt.AdvanceTo(t0910);
+        Assert.Equal(ExecutionStopReason.Completed, adv.StopReason);
+        Assert.Equal(t0910, adv.EndNow);
+        Assert.Equal(4, adv.StepsExecuted); // 3 个正边界 + 1 个 09:02 到期工作
+        Assert.Equal(4, adv.Commits.Count);
+
+        Assert.Equal(
+            [
+                new LogicalInterval(t0900, t0901),
+                new LogicalInterval(t0901, t0902),
+                new LogicalInterval(t0902, t0910)
+            ],
+            observedIntervals);
+
+        StateSnapshot snap = rt.GetSnapshot();
+        Assert.Equal(100, snap.Read(integralKey)); // 10 分钟 * 10 = 100
+        Assert.True(snap.Read(predFiredKey));
+        Assert.True(snap.Read(schedFiredKey));
+    }
+
+    /// <summary>
+    /// F12：验证旧预测（09:30）在中间安排工作（09:10）或即时执行改变状态后立即失效并基于最新根重预测，
+    /// 旧预测绝不会残留触发。
+    /// </summary>
+    [Fact]
+    public void F12_StalePredictionInvalidatedByScheduleAndExecute_ShouldRepredictAndNeverFireOldBoundary()
+    {
+        var t0900 = InstantMinutes(9 * 60);
+        var t0910 = InstantMinutes(9 * 60 + 10);
+        var t0915 = InstantMinutes(9 * 60 + 15);
+        var t0930 = InstantMinutes(9 * 60 + 30);
+        var t0940 = InstantMinutes(9 * 60 + 40);
+
+        var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("f12.runtime"),
+            InitialInstant = t0900
+        });
+
+        OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("engine"));
+        StateKey<int> modeKey = builder.RegisterState(owner, new SymbolName("mode"), 0);
+        StateKey<int> firedBoundaryTagKey = builder.RegisterState(owner, new SymbolName("fired_tag"), 0);
+
+        TransactionHandle<int, Unit> predEvent = builder.RegisterTransaction<int>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("pred_event"),
+            (ctx, tag) => ctx.Write(firedBoundaryTagKey, tag),
+            TransactionPermissions.Predictable);
+
+        TransactionHandle<int, Unit> switchMode = builder.RegisterTransaction<int>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("switch_mode"),
+            (ctx, newMode) => ctx.Write(modeKey, newMode),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+
+        // mode == 0 -> 预测 09:30 (tag=30)；mode == 1 -> 预测 09:15 (tag=15)；mode == 2 -> 无预测。
+        builder.RegisterPrediction(owner, (state, now, horizon) =>
+        {
+            int mode = state.Read(modeKey);
+            if (mode == 0 && now < t0930 && t0930 <= horizon)
+            {
+                return [PredictionCandidate.Create(t0930, predEvent, 30)];
+            }
+
+            if (mode == 1 && now < t0915 && t0915 <= horizon)
+            {
+                return [PredictionCandidate.Create(t0915, predEvent, 15)];
+            }
+
+            return [];
+        });
+
+        using KernelRuntime rt = builder.Build();
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(switchMode, 1, t0910).Status);
+
+        // 先推进到 09:20：09:00 -> 09:10 (horizon 截断，09:30 未被选中) -> 09:10 执行 switchMode(1) -> 重预测 09:15 (tag=15) -> 09:20。
+        AdvanceReceipt adv1 = rt.AdvanceTo(InstantMinutes(9 * 60 + 20));
+        Assert.Equal(ExecutionStopReason.Completed, adv1.StopReason);
+        Assert.Equal(15, rt.GetSnapshot().Read(firedBoundaryTagKey));
+
+        // 再 Execute(switchMode, 2) 并推进到 09:40：旧 09:30 绝不会触发。
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(switchMode, 2).Status);
+        AdvanceReceipt adv2 = rt.AdvanceTo(t0940);
+        Assert.Equal(ExecutionStopReason.Completed, adv2.StopReason);
+        Assert.Equal(15, rt.GetSnapshot().Read(firedBoundaryTagKey));
+    }
+
+    /// <summary>
+    /// F13：验证同刻多个预测、到达该时刻的安排工作及派生的同刻工作严格按以下顺序执行：
+    /// Evolvers（基于 Before 积分）-> Pred1 -> Pred2（在边界 Current 上累加且不干扰重预测）->
+    /// 可选 BoundaryCoordinator -> 边界提交 -> ScheduledWork -> DerivedWork FIFO。
+    /// </summary>
+    [Fact]
+    public void F13_CoincidentPredictionsScheduledAndDerivedWork_ShouldExecuteInExactSixPhaseOrder()
+    {
+        var codec = new JsonValueCodec<List<string>>();
+        var t0900 = InstantMinutes(9 * 60);
+        var t0905 = InstantMinutes(9 * 60 + 5);
+
+        var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("f13.runtime"),
+            InitialInstant = t0900
+        });
+
+        OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("seq"));
+        StateKey<List<string>> logKey = builder.RegisterState(owner, new SymbolName("log"), new List<string>(), codec);
+        StateKey<bool> boundaryDoneKey = builder.RegisterState(owner, new SymbolName("boundary_done"), false);
+
+        void AppendLog(TransactionContext ctx, string item)
+        {
+            List<string> list = ctx.Read(logKey);
+            list.Add(item);
+            ctx.Write(logKey, list);
+        }
+
+        TransactionHandle<string, Unit> derivedHandle = builder.RegisterTransaction<string>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("derived"),
+            (ctx, tag) => AppendLog(ctx, tag),
+            TransactionPermissions.Schedulable);
+
+        TransactionHandle<string, Unit> pred1Handle = builder.RegisterTransaction<string>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("pred1"),
+            (ctx, tag) =>
+            {
+                AppendLog(ctx, tag);
+                _ = ctx.Schedule(derivedHandle, "derived_from_pred1", ctx.Now);
+            },
+            TransactionPermissions.Predictable);
+
+        TransactionHandle<string, Unit> pred2Handle = builder.RegisterTransaction<string>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("pred2"),
+            (ctx, tag) =>
+            {
+                // Pred2 必须能看到 Evolver 与 Pred1 在同一边界草稿 Current 上的修改，同时 ReadBefore 仍为空。
+                Assert.Empty(ctx.ReadBefore(logKey));
+                Assert.Contains("evolver", ctx.Read(logKey));
+                Assert.Contains("pred1", ctx.Read(logKey));
+                AppendLog(ctx, tag);
+                ctx.Write(boundaryDoneKey, true);
+            },
+            TransactionPermissions.Predictable);
+
+        TransactionHandle<string, Unit> schedHandle = builder.RegisterTransaction<string>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("sched"),
+            (ctx, tag) =>
+            {
+                AppendLog(ctx, tag);
+                _ = ctx.Schedule(derivedHandle, "derived_from_sched", ctx.Now);
+            },
+            TransactionPermissions.Schedulable);
+
+        builder.RegisterEvolution(owner, (ctx, interval) =>
+        {
+            Assert.Equal(t0900, interval.Start);
+            Assert.Equal(t0905, interval.End);
+            AppendLog(ctx, "evolver");
+        });
+
+        builder.RegisterPrediction(owner, (state, now, horizon) =>
+        {
+            if (!state.Read(boundaryDoneKey) && now < t0905 && t0905 <= horizon)
+            {
+                return
+                [
+                    PredictionCandidate.Create(t0905, pred1Handle, "pred1"),
+                    PredictionCandidate.Create(t0905, pred2Handle, "pred2")
+                ];
+            }
+
+            return [];
+        });
+
+        builder.RegisterBoundaryCoordination(owner, (ctx, _) => AppendLog(ctx, "coordinator"));
+
+        using KernelRuntime rt = builder.Build();
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(schedHandle, "scheduled", t0905).Status);
+
+        AdvanceReceipt adv = rt.AdvanceTo(t0905);
+        Assert.Equal(ExecutionStopReason.Completed, adv.StopReason);
+        Assert.Equal(
+            [
+                "evolver",
+                "pred1",
+                "pred2",
+                "coordinator",
+                "scheduled",
+                "derived_from_pred1",
+                "derived_from_sched"
+            ],
+            rt.GetSnapshot().Read(logKey));
+    }
+
+    /// <summary>
+    /// F15：验证无预测器时的单纯区间演化、零长度操作（<c>AdvanceTo(Now)</c>/<c>Execute</c>/<c>Schedule</c>/<c>Cancel</c>）
+    /// 零次演化调用，以及线性演化分段切分与整段推进的数学等价性。
+    /// </summary>
+    [Fact]
+    public void F15_ZeroLengthOperationsAndLinearPiecewiseEquivalence_ShouldHold()
+    {
+        var t0 = InstantMinutes(0);
+        var t3 = InstantMinutes(3);
+        var t7 = InstantMinutes(7);
+        var t10 = InstantMinutes(10);
+
+        KernelRuntime CreateLinearRuntime(out StateKey<int> valKey, out StateKey<int> evoCountKey)
+        {
+            var b = new KernelRuntimeBuilder(new KernelRuntimeOptions
+            {
+                RuntimeId = new RuntimeId("f15.linear"),
+                InitialInstant = t0
+            });
+            OwnerId owner = b.RegisterOwner(new NamespaceId("lin"), new SymbolName("integrator"));
+            StateKey<int> vKey = b.RegisterState(owner, new SymbolName("value"), 0);
+            StateKey<int> cKey = b.RegisterState(owner, new SymbolName("evo_count"), 0);
+            b.RegisterEvolution(owner, (ctx, interval) =>
+            {
+                int mins = (int)interval.Duration.TotalMinutes;
+                ctx.Write(vKey, ctx.ReadBefore(vKey) + mins * 5);
+                ctx.Write(cKey, ctx.ReadBefore(cKey) + 1);
+            });
+            _ = b.RegisterTransaction<int>(owner, new NamespaceId("lin"), new SymbolName("noop"), (_, _) => { });
+            valKey = vKey;
+            evoCountKey = cKey;
+            return b.Build();
+        }
+
+        using KernelRuntime rtDirect = CreateLinearRuntime(out StateKey<int> valDirect, out StateKey<int> countDirect);
+        using KernelRuntime rtSplit = CreateLinearRuntime(out StateKey<int> valSplit, out StateKey<int> countSplit);
+
+        // 1. 零长度 AdvanceTo(Now) / Execute / Schedule / Cancel 绝对不触发演化回调。
+        var noopHandle = default(TransactionHandle<int, Unit>);
+        var bZero = new KernelRuntimeBuilder(new KernelRuntimeOptions { InitialInstant = t0 });
+        OwnerId zOwner = bZero.RegisterOwner(new NamespaceId("z"), new SymbolName("o"));
+        StateKey<int> zEvoCalls = bZero.RegisterState(zOwner, new SymbolName("evo"), 0);
+        bZero.RegisterEvolution(zOwner, (ctx, _) => ctx.Write(zEvoCalls, ctx.ReadBefore(zEvoCalls) + 1));
+        noopHandle = bZero.RegisterTransaction<int>(zOwner, new NamespaceId("z"), new SymbolName("noop"), (_, _) => { });
+        using KernelRuntime zRt = bZero.Build();
+
+        Assert.Equal(ExecutionStopReason.Completed, zRt.AdvanceTo(t0).StopReason);
+        Assert.Equal(ExecuteStatus.Committed, zRt.Execute(noopHandle, 1).Status);
+        AdmissionReceipt sched = zRt.Schedule(noopHandle, 1, t10);
+        Assert.Equal(AdmissionStatus.Accepted, sched.Status);
+        Assert.Equal(CancelStatus.Cancelled, zRt.Cancel(sched.WorkId!.Value).Status);
+        Assert.Equal(0, zRt.GetSnapshot().Read(zEvoCalls));
+
+        // 2. 整段 0->10 与分段 0->3->7->10 的线性积分结果必须完全一致。
+        Assert.Equal(ExecutionStopReason.Completed, rtDirect.AdvanceTo(t10).StopReason);
+        Assert.Equal(ExecutionStopReason.Completed, rtSplit.AdvanceTo(t3).StopReason);
+        Assert.Equal(ExecutionStopReason.Completed, rtSplit.AdvanceTo(t7).StopReason);
+        Assert.Equal(ExecutionStopReason.Completed, rtSplit.AdvanceTo(t10).StopReason);
+
+        Assert.Equal(50, rtDirect.GetSnapshot().Read(valDirect));
+        Assert.Equal(1, rtDirect.GetSnapshot().Read(countDirect));
+        Assert.Equal(50, rtSplit.GetSnapshot().Read(valSplit));
+        Assert.Equal(3, rtSplit.GetSnapshot().Read(countSplit));
+    }
+
+    /// <summary>
+    /// F16：验证 09:01 边界演化或预测事务失败时，<c>Now</c> 保持 09:00、状态置为 <c>Faulted</c>，
+    /// 绝不跳过失败边界推进至 09:02/09:10；同时验证 <c>TryClearFault</c> 恢复与 <c>Closed</c> 不可复活契约。
+    /// </summary>
+    [Fact]
+    public void F16_BoundaryFailureAt0901_ShouldFaultAt0900NeverSkipAndSupportClearFaultUntilClosed()
+    {
+        var t0900 = InstantMinutes(9 * 60);
+        var t0901 = InstantMinutes(9 * 60 + 1);
+        var t0902 = InstantMinutes(9 * 60 + 2);
+        var t0910 = InstantMinutes(9 * 60 + 10);
+
+        var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("f16.runtime"),
+            InitialInstant = t0900
+        });
+
+        OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("ctrl"));
+        StateKey<bool> armedFaultKey = builder.RegisterState(owner, new SymbolName("armed_fault"), true);
+        StateKey<bool> schedRanKey = builder.RegisterState(owner, new SymbolName("sched_ran"), false);
+
+        TransactionHandle<int, Unit> predCrash = builder.RegisterTransaction<int>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("pred_crash"),
+            (ctx, _) =>
+            {
+                if (ctx.Read(armedFaultKey))
+                {
+                    throw new InvalidOperationException("Boundary fault at 09:01!");
+                }
+            },
+            TransactionPermissions.Predictable);
+
+        TransactionHandle<int, Unit> schedWork = builder.RegisterTransaction<int>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("sched_0902"),
+            (ctx, _) => ctx.Write(schedRanKey, true),
+            TransactionPermissions.Schedulable);
+
+        TransactionHandle<bool, Unit> repairTx = builder.RegisterTransaction<bool>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("repair"),
+            (ctx, armed) => ctx.Write(armedFaultKey, armed),
+            TransactionPermissions.ExternalExecutable);
+
+        builder.RegisterPrediction(owner, (state, now, horizon) =>
+        {
+            if (state.Read(armedFaultKey) && now < t0901 && t0901 <= horizon)
+            {
+                return [PredictionCandidate.Create(t0901, predCrash, 1)];
+            }
+
+            return [];
+        });
+
+        using KernelRuntime rt = builder.Build();
+        WorkId schedId = rt.Schedule(schedWork, 1, t0902).WorkId!.Value;
+
+        // 1. 09:01 边界失败：停在 09:00，Faulted，绝不跳去 09:02 或 09:10。
+        AdvanceReceipt advFault = rt.AdvanceTo(t0910);
+        Assert.Equal(ExecutionStopReason.Faulted, advFault.StopReason);
+        Assert.Equal(t0900, advFault.EndNow);
+        Assert.Equal(RuntimeStatus.Faulted, rt.Status);
+        Assert.False(rt.GetSnapshot().Read(schedRanKey));
+
+        // 2. Faulted 状态下，Step/AdvanceTo/Execute/Schedule/Cancel 均保持 Faulted（即使 target < Now 也优先返回 Faulted）。
+        Assert.Equal(ExecutionStopReason.Faulted, rt.Step(t0910).StopReason);
+        Assert.Equal(ExecutionStopReason.Faulted, rt.AdvanceTo(t0900 - TimeSpan.FromTicks(1)).StopReason);
+        Assert.Equal(ExecuteStatus.Faulted, rt.Execute(repairTx, false).Status);
+        Assert.Equal(AdmissionStatus.Faulted, rt.Schedule(schedWork, 2, t0910).Status);
+        Assert.Equal(CancelStatus.Faulted, rt.Cancel(schedId).Status);
+
+        // 3. TryClearFault 清除故障后执行修复并重推至 09:10，随后测试 Close 不可被 TryClearFault 复活。
+        Assert.True(rt.TryClearFault(out string? diag));
+        Assert.Contains("09:01", diag, StringComparison.Ordinal);
+        Assert.Equal(RuntimeStatus.Running, rt.Status);
+        Assert.False(rt.TryClearFault(out _));
+
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(repairTx, false).Status);
+        AdvanceReceipt recovered = rt.AdvanceTo(t0910);
+        Assert.Equal(ExecutionStopReason.Completed, recovered.StopReason);
+        Assert.Equal(t0910, recovered.EndNow);
+        Assert.True(rt.GetSnapshot().Read(schedRanKey));
+
+        rt.Close();
+        Assert.Equal(RuntimeStatus.Closed, rt.Status);
+        Assert.False(rt.TryClearFault(out _));
+        Assert.Equal(RuntimeStatus.Closed, rt.Status);
+    }
+
+    /// <summary>
+    /// F17：验证递归同刻 <c>Schedule(Now)</c> 命中 <c>MaxSameInstantWork</c> 后，
+    /// 重复调用 <c>AdvanceTo(Now)</c> 保持 <c>BudgetExhausted</c>；显式 <c>GrantExtraSameInstantWork</c> 与正时间推进
+    /// 均正确放行/重置；以及深层递归 <c>Invoke</c> 超出 <c>MaxInvokeDepth</c> 干净故障。
+    /// </summary>
+    [Fact]
+    public void F17_SameInstantWorkBudgetAndInvokeDepth_ShouldEnforceLimitsAndPreserveAcrossAdvances()
+    {
+        var t0 = InstantMinutes(1);
+        var t1 = InstantMinutes(2);
+
+        var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("f17.runtime"),
+            InitialInstant = t0,
+            MaxSameInstantWork = 3,
+            MaxInvokeDepth = 2
+        });
+
+        OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("loop"));
+        StateKey<int> runsKey = builder.RegisterState(owner, new SymbolName("runs"), 0);
+
+        TransactionHandle<int, Unit> chain = default;
+        chain = builder.RegisterTransaction<int>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("chain"),
+            (ctx, remaining) =>
+            {
+                ctx.Write(runsKey, ctx.Read(runsKey) + 1);
+                if (remaining > 0)
+                {
+                    _ = ctx.Schedule(chain, remaining - 1, ctx.Now);
+                }
+            },
+            TransactionPermissions.All);
+
+        TransactionHandle<int, int> deepInvoke = default;
+        deepInvoke = builder.RegisterTransaction<int, int>(
+            owner,
+            new NamespaceId("sim"),
+            new SymbolName("deep"),
+            (ctx, depth) => depth <= 0 ? 0 : ctx.Invoke(deepInvoke, depth - 1) + 1,
+            TransactionPermissions.All);
+
+        using KernelRuntime rt = builder.Build();
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(chain, 4, t0).Status); // 共 5 次执行
+
+        // 1. 第一次推进至 t1：最多执行 3 个同刻工作后因 MaxSameInstantWork=3 返回 BudgetExhausted，停在 t0。
+        AdvanceReceipt adv1 = rt.AdvanceTo(t1);
+        Assert.Equal(ExecutionStopReason.BudgetExhausted, adv1.StopReason);
+        Assert.Equal(t0, adv1.EndNow);
+        Assert.Equal(3, rt.GetSnapshot().Read(runsKey));
+
+        // 2. 不授予额外额度再次调用 AdvanceTo(t0) 或 AdvanceTo(t1) 必须保持 BudgetExhausted（计数跨调用保持）。
+        Assert.Equal(ExecutionStopReason.BudgetExhausted, rt.AdvanceTo(t0).StopReason);
+        Assert.Equal(ExecutionStopReason.BudgetExhausted, rt.AdvanceTo(t1).StopReason);
+        Assert.Equal(3, rt.GetSnapshot().Read(runsKey));
+
+        // 3. 显式授予 +2 额外同刻额度后，剩余 2 个工作完成并推进至 t1（且正时间推进重置计数与额外额度）。
+        rt.GrantExtraSameInstantWork(2);
+        AdvanceReceipt adv2 = rt.AdvanceTo(t1);
+        Assert.Equal(ExecutionStopReason.Completed, adv2.StopReason);
+        Assert.Equal(t1, adv2.EndNow);
+        Assert.Equal(5, rt.GetSnapshot().Read(runsKey));
+
+        // 4. 在新时刻 t1 再次运行 3 次同刻工作确认计数已在正时间推进时归零。
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(chain, 2, t1).Status);
+        Assert.Equal(ExecutionStopReason.Completed, rt.AdvanceTo(t1).StopReason);
+        Assert.Equal(8, rt.GetSnapshot().Read(runsKey));
+
+        // 5. 推进至 t2 重置同刻计数后，嵌套 Invoke 超出 MaxInvokeDepth=2 干净进入 Faulted。
+        Assert.Equal(ExecutionStopReason.Completed, rt.AdvanceTo(InstantMinutes(3)).StopReason);
+        ExecuteReceipt<int> deepFail = rt.Execute(deepInvoke, 2);
+        Assert.Equal(ExecuteStatus.Faulted, deepFail.Status);
+        Assert.Equal(RuntimeStatus.Faulted, rt.Status);
+    }
+
+    /// <summary>
+    /// F18：验证 <c>Consumable</c> 拒绝发布 <c>RejectionSettlement</c>、<c>MustSucceed</c> 拒绝保留根与工作并故障、
+    /// <c>Cancel</c> 原子移除工作，以及严格前置优先级（<c>target &lt; Now</c> 抛异常不损坏根与状态、并发/重入防御）。
+    /// </summary>
+    [Fact]
+    public void F18_RejectionSettlementCancelAndPreconditionPrecedence_ShouldHold()
+    {
+        var t0 = InstantMinutes(10);
+        var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("f18.runtime"),
+            InitialInstant = t0
+        });
+
+        OwnerId ownerA = builder.RegisterOwner(new NamespaceId("biz"), new SymbolName("owner_a"));
+        OwnerId ownerB = builder.RegisterOwner(new NamespaceId("biz"), new SymbolName("owner_b"));
+        StateKey<int> valKey = builder.RegisterState(ownerA, new SymbolName("val"), 100);
+
+        TransactionHandle<bool, int> rejectable = builder.RegisterTransaction<bool, int>(
+            ownerA,
+            new NamespaceId("biz"),
+            new SymbolName("work"),
+            (ctx, shouldReject) =>
+            {
+                ctx.Write(valKey, 999);
+                if (shouldReject)
+                {
+                    ctx.Reject("BIZ_NOPE", "rejected cleanly");
+                }
+
+                return 42;
+            },
+            TransactionPermissions.All,
+            RejectionPolicy.Consumable);
+
+        KernelRuntime? capturedRuntime = null;
+        TransactionHandle<int, Unit> reentrantAttempt = builder.RegisterTransaction<int>(
+            ownerA,
+            new NamespaceId("biz"),
+            new SymbolName("reentrant"),
+            (_, _) =>
+            {
+                Assert.Throws<InvalidOperationException>(() => capturedRuntime!.Step(t0));
+                Assert.Throws<InvalidOperationException>(() => capturedRuntime!.Schedule(rejectable, false, t0));
+                Assert.Throws<InvalidOperationException>(() => capturedRuntime!.AdvanceTo(t0));
+            });
+
+        using KernelRuntime rt = builder.Build();
+        capturedRuntime = rt;
+
+        // 1. 重入调用直接抛 InvalidOperationException 且不污染根。
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(reentrantAttempt, 1).Status);
+        Assert.Equal(RuntimeStatus.Running, rt.Status);
+
+        // 2. target < Now 抛出 ArgumentOutOfRangeException，且不更改状态为 Faulted。
+        Assert.Throws<ArgumentOutOfRangeException>(() => rt.Step(t0 - TimeSpan.FromTicks(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => rt.AdvanceTo(t0 - TimeSpan.FromTicks(1)));
+        Assert.Equal(RuntimeStatus.Running, rt.Status);
+
+        // 3. Consumable Execute 显式拒绝 -> ExecuteStatus.Rejected，丢弃 val=999，发布 RejectionSettlement 提交。
+        ExecuteReceipt<int> consumableRes = rt.Execute(rejectable, true);
+        Assert.Equal(ExecuteStatus.Rejected, consumableRes.Status);
+        Assert.Equal("BIZ_NOPE", consumableRes.Rejection!.Code);
+        Assert.Equal(consumableRes.AdmissionRevision.Value + 1, consumableRes.SettlementRevision.Value);
+        Assert.Equal(100, rt.GetSnapshot().Read(valKey));
+        Assert.Empty(rt.GetPendingWorkSnapshot());
+        CommitHistoryPage history = rt.ReadCommitHistory(consumableRes.SettlementRevision);
+        Assert.Equal(CommitSource.RejectionSettlement, history.Commits.Single().Source);
+
+        // 4. Cancel 矩阵：Cancelled / Unauthorized / NotFound / Invalid。
+        WorkId w1 = rt.Schedule(rejectable, false, t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
+        Assert.Equal(CancelStatus.Unauthorized, rt.Cancel(w1, ownerB).Status);
+        Assert.Equal(CancelStatus.Invalid, rt.Cancel(default(WorkId)).Status);
+        Assert.Equal(CancelStatus.Cancelled, rt.Cancel(w1, ownerA).Status);
+        Assert.Equal(CancelStatus.NotFound, rt.Cancel(w1, ownerA).Status);
+
+        // 5. MustSucceed 拒绝保留待处理工作并进入 Faulted。
+        WorkId mustWork = rt.Schedule(rejectable, true, t0, RejectionPolicy.MustSucceed).WorkId!.Value;
+        Assert.Equal(ExecutionStopReason.Faulted, rt.AdvanceTo(t0).StopReason);
+        Assert.Equal(RuntimeStatus.Faulted, rt.Status);
+        Assert.Contains(rt.GetPendingWorkSnapshot(), d => d.Id == mustWork);
+        Assert.Equal(100, rt.GetSnapshot().Read(valKey));
+    }
+
+    /// <summary>
+    /// F22：验证两个独立运行时实例在完全相同的配置与输入序列下产生比特级一致的 <c>Now</c>、
+    /// <c>Revision</c>、待处理工作、提交历史与状态快照。
+    /// </summary>
+    [Fact]
+    public void F22_TwoIndependentRuntimesWithIdenticalInputs_ShouldProduceIdenticalTrajectory()
+    {
+        (KernelRuntime Runtime, StateKey<int> ScoreKey, TransactionHandle<int, int> AddTx) BuildInstance()
+        {
+            var b = new KernelRuntimeBuilder(new KernelRuntimeOptions
+            {
+                RuntimeId = new RuntimeId("f22.deterministic"),
+                InitialInstant = InstantMinutes(0)
+            });
+            OwnerId owner = b.RegisterOwner(new NamespaceId("sim"), new SymbolName("actor"));
+            StateKey<int> scoreKey = b.RegisterState(owner, new SymbolName("score"), 10);
+            TransactionHandle<int, int> addTx = b.RegisterTransaction<int, int>(
+                owner,
+                new NamespaceId("sim"),
+                new SymbolName("add"),
+                (ctx, delta) =>
+                {
+                    int next = ctx.Read(scoreKey) + delta;
+                    ctx.Write(scoreKey, next);
+                    return next;
+                });
+
+            b.RegisterEvolution(owner, (ctx, interval) =>
+                ctx.Write(scoreKey, ctx.ReadBefore(scoreKey) + (int)interval.Duration.TotalMinutes));
+
+            b.RegisterPrediction(owner, (state, now, horizon) =>
+            {
+                var nextAt = InstantMinutes(5);
+                return state.Read(scoreKey) < 50 && now < nextAt && nextAt <= horizon
+                    ? [PredictionCandidate.Create(nextAt, addTx, 7)]
+                    : [];
+            });
+
+            return (b.Build(), scoreKey, addTx);
+        }
+
+        var (rt1, key1, tx1) = BuildInstance();
+        var (rt2, key2, tx2) = BuildInstance();
+        using var d1 = rt1;
+        using var d2 = rt2;
+
+        static (ExecuteReceipt<int> Exec, AdvanceReceipt Adv1, AdmissionReceipt Sched, AdvanceReceipt Adv2) Drive(
+            KernelRuntime rt,
+            TransactionHandle<int, int> tx)
+        {
+            ExecuteReceipt<int> exec = rt.Execute(tx, 3);
+            AdvanceReceipt adv1 = rt.AdvanceTo(InstantMinutes(6));
+            AdmissionReceipt sched = rt.Schedule(tx, 11, InstantMinutes(8));
+            AdvanceReceipt adv2 = rt.AdvanceTo(InstantMinutes(10));
+            return (exec, adv1, sched, adv2);
+        }
+
+        var r1 = Drive(rt1, tx1);
+        var r2 = Drive(rt2, tx2);
+
+        Assert.Equal(r1.Exec.Result, r2.Exec.Result);
+        Assert.Equal(rt1.Now, rt2.Now);
+        Assert.Equal(rt1.Revision, rt2.Revision);
+        Assert.Equal(rt1.GetSnapshot().Read(key1), rt2.GetSnapshot().Read(key2));
+        Assert.Equal(rt1.GetPendingWorkSnapshot().Count, rt2.GetPendingWorkSnapshot().Count);
+
+        CommitHistoryPage h1 = rt1.ReadCommitHistory(new Revision(1));
+        CommitHistoryPage h2 = rt2.ReadCommitHistory(new Revision(1));
+        Assert.Equal(h1.Commits.Select(c => (c.Revision, c.Instant, c.Source, c.Outcome)),
+                     h2.Commits.Select(c => (c.Revision, c.Instant, c.Source, c.Outcome)));
+    }
+
+    /// <summary>
+    /// F23 &amp; F24：验证关闭后操作拦截、提交历史环形覆盖缺口报告（<c>HasGap</c>）、
+    /// 装配期约束/参数校验及并行驱动线程防线（使用 <see cref="ManualResetEventSlim"/> 同步，零 Sleep）。
+    /// </summary>
+    [Fact]
+    public async Task F23AndF24_ClosedBoundsHistoryGapBuilderGuardsAndConcurrentDriverGuard_ShouldHold()
+    {
+        // 1. 非法配置、初始违背约束与单次 Build 限制。
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            _ = new KernelRuntimeBuilder(new KernelRuntimeOptions { MaxPendingWork = 0 }));
+        Assert.Throws<ArgumentException>(() =>
+            _ = new KernelRuntimeBuilder(new KernelRuntimeOptions { RuntimeId = default }));
+
+        var badInitBuilder = new KernelRuntimeBuilder();
+        OwnerId badOwner = badInitBuilder.RegisterOwner(new NamespaceId("ns"), new SymbolName("o"));
+        StateKey<int> negKey = badInitBuilder.RegisterState(badOwner, new SymbolName("neg"), -1);
+        badInitBuilder.RegisterConstraint("Positive", v =>
+        {
+            if (v.Current.Read(negKey) < 0)
+            {
+                throw new InvalidOperationException("Initial state must be non-negative.");
+            }
+        });
+        Assert.Throws<InvalidOperationException>(() => badInitBuilder.Build());
+        Assert.Throws<InvalidOperationException>(() => badInitBuilder.Build());
+
+        // 2. 有界提交历史缓冲区容量 = 2，产生 4 笔提交后验证 HasGap 检测、MaxPendingWork=1 与并发驱动防线。
+        var t0 = InstantMinutes(0);
+        var b = new KernelRuntimeBuilder(new KernelRuntimeOptions
+        {
+            RuntimeId = new RuntimeId("f23.hist"),
+            InitialInstant = t0,
+            CommitHistoryCapacity = 2,
+            MaxPendingWork = 1
+        });
+        OwnerId owner = b.RegisterOwner(new NamespaceId("ns"), new SymbolName("o"));
+        StateKey<int> valKey = b.RegisterState(owner, new SymbolName("val"), 0);
+
+        using var enteredHandler = new ManualResetEventSlim(false);
+        using var allowExitHandler = new ManualResetEventSlim(false);
+
+        TransactionHandle<int, int> blockingTx = b.RegisterTransaction<int, int>(
+            owner,
+            new NamespaceId("ns"),
+            new SymbolName("step"),
+            (ctx, x) =>
+            {
+                if (x == 999)
+                {
+                    enteredHandler.Set();
+                    allowExitHandler.Wait();
+                }
+
+                ctx.Write(valKey, x);
+                return x;
+            });
+
+        using KernelRuntime rt = b.Build();
+
+        // 产生 4 笔提交 (Rev 1..4)
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(blockingTx, 1).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(blockingTx, 2).Status);
+
+        CommitHistoryPage gappedPage = rt.ReadCommitHistory(new Revision(1));
+        Assert.True(gappedPage.HasGap);
+        Assert.Equal(new Revision(3), gappedPage.EarliestRetainedRevision);
+        Assert.Equal(new Revision(4), gappedPage.LatestRevision);
+        Assert.Equal([new Revision(3), new Revision(4)], gappedPage.Commits.Select(c => c.Revision).ToArray());
+
+        CommitHistoryPage exactPage = rt.ReadCommitHistory(new Revision(3));
+        Assert.False(exactPage.HasGap);
+
+        // MaxPendingWork = 1 上限测试。
+        WorkId scheduled1 = rt.Schedule(blockingTx, 10, t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
+        AdmissionReceipt overflowSched = rt.Schedule(blockingTx, 20, t0 + TimeSpan.FromMinutes(1));
+        Assert.Equal(AdmissionStatus.BudgetExhausted, overflowSched.Status);
+        Assert.Equal(CancelStatus.Cancelled, rt.Cancel(scheduled1).Status);
+
+        // 并发双驱动防线（零 Sleep）。
+        Task<ExecuteReceipt<int>> driverTask = Task.Run(() => rt.Execute(blockingTx, 999));
+        enteredHandler.Wait();
+        Assert.Throws<InvalidOperationException>(() => rt.Step(t0));
+        Assert.Throws<InvalidOperationException>(() => rt.AdvanceTo(t0));
+        allowExitHandler.Set();
+        Assert.Equal(ExecuteStatus.Committed, (await driverTask).Status);
+
+        // Close 后全面阻断写与推进。
+        rt.Close();
+        Assert.Equal(ExecutionStopReason.Closed, rt.Step(t0 + TimeSpan.FromMinutes(5)).StopReason);
+        Assert.Equal(ExecutionStopReason.Closed, rt.AdvanceTo(t0 + TimeSpan.FromMinutes(5)).StopReason);
+        Assert.Equal(ExecuteStatus.Closed, rt.Execute(blockingTx, 1).Status);
+        Assert.Equal(AdmissionStatus.Closed, rt.Schedule(blockingTx, 1, t0).Status);
+        Assert.Equal(CancelStatus.Closed, rt.Cancel(scheduled1).Status);
+        Assert.Throws<InvalidOperationException>(() => rt.GrantExtraSameInstantWork(1));
+    }
+}
