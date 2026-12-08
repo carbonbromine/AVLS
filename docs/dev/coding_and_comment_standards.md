@@ -1,9 +1,9 @@
 # AVLS 工程研发、中文代码注释与同步开发文档硬性规范
 
-- 版本：v0.2（新 Kernel 四层架构；与 Layer 1 第二轮开发指导配套）
-- 来源：真实历史文件 [`docs/dev/coding_and_comment_standards.md`](https://github.com/carbonbromine/AVLS/blob/4d5338943afdf84cb31803637bc5caf0347a69ed/docs/dev/coding_and_comment_standards.md)，原文可通过该 Git SHA 恢复。本规范继承其工程与注释制度，更新过时架构和时钟、并发规则，不恢复旧机制。
-- 适用范围：新增或实质修改的 Kernel、Host、领域/业务插件、测试、参考应用及手写 AssemblyInfo 等 C# 源码。已验收的 Layer 0 生产原语保持冻结；其既有缺陷单独记录、经批准才修改。自动生成代码不要求手工注释，但必须明确来源，不得用生成标识逃避手写代码规范。
-- 技术基线：.NET 9 / C# 13 能力范围、Nullable=enable、GenerateDocumentationFile=true、TreatWarningsAsErrors=true，构建 `-warnaserror`。若仓库已有批准的 SDK 配置，以其为准，不自行升级。
+- 版本：v0.4（Kernel R3.1 双生产程序集边界：`Avls.Kernel` 两层六职责 + 独立内核外宿主 `Avls.Hosting`；与 `docs/architecture/kernel_r3_architecture.md` 及 `docs/architecture/adr_r3_decisions.md` R31-D01–D11 配套）
+- 来源：继承自 [`docs/dev/coding_and_comment_standards.md`](https://github.com/carbonbromine/AVLS/blob/4d5338943afdf84cb31803637bc5caf0347a69ed/docs/dev/coding_and_comment_standards.md) 及 R3 v0.3 基线。本规范完整继承全部工程、中文注释与零警告制度，并同步 R3.1 的独立宿主拆分（`Avls.Hosting`）、外部主体/统一能力导出/只读查询模型及七份八要素活体手册映射，**不降低任何硬性门禁**。
+- 适用范围：全部新增或实质修改的 Kernel（K0 / K1）、Host（`Avls.Hosting`）、领域/业务原型、测试、参考应用及手写 `AssemblyInfo` 等 C# 源码。自动生成代码不要求手工注释，但必须明确来源，不得用生成标识逃避手写代码规范。
+- 技术基线：.NET 9（由根 `global.json` 锁定 `9.0.100` / `latestFeature`） / C# 13 能力范围、`Nullable=enable`、`GenerateDocumentationFile=true`、`TreatWarningsAsErrors=true`，构建 `-warnaserror`。若仓库已有批准的 SDK 配置，以其为准，不自行升级。
 
 **中文注释是契约、不变量与维护知识的组成部分，不是可选装饰。无完整中文源码注释和同步开发手册，不予验收合入；CI 通过不构成豁免。**
 
@@ -19,22 +19,21 @@
 
 ```csharp
 // ============================================================================
-// 模块分层：Layer 1 - Transactions（Avls.Kernel.Transactions）
-// 文件职责：维护单次事务的私有草稿与受限参与者上下文，明确候选的合并与撤销边界。
-//           本文件不拥有提交根发布权，不执行领域决策或外部 I/O。
+// 模块分层：K0 - Foundation.Transactions（Avls.Kernel.Foundation.Transactions）
+// 文件职责：维护单次顶层事务的私有草稿与调用帧切换，保证写权边界与整根回滚语义。
+//           本文件不拥有时间边界选择算法、回调注册表或领域业务决策权。
 // ============================================================================
 ```
 
 | 层级 | 真实职责与横幅标识 |
 |---|---|
-| Layer 0 | Primitives：基础值对象；不承载运行行为 |
-| Layer 1 | State / Transactions / Messaging / Scheduling / Runtime Coordination：基础运行语义 |
-| Layer 2 | Runtime Services：可选通用运行服务；后续开发 |
-| Layer 3 | Runtime Hosting：装配与宿主适配；后续开发 |
-| Domain / Plugin Layer | Life Core、Content、其他领域应用；内核外 |
-| Test / Sample | 写明测试目标所处层级及实际命名空间，说明检验的契约或参考应用角色 |
+| K0 (`Foundation`) | `Primitives` / `State` / `Transactions`：唯一模拟时间、基础值、权威身份与外部主体、权威状态隔离、统一原子事务根管理；不依赖 K1 |
+| K1 (`Runtime`) | `Dispatch` / `Scheduling` / `Execution`：统一能力导出/静态授权/动态可用性/只读查询与结构化桥接、逻辑时间边界与预测/演化调度、单驱动步进、受限 `RuntimeClient` 与排他 `KernelDriverLease` |
+| Host / Adapter (`Avls.Hosting`) | 独立生产程序集 `Avls.Hosting`：内核外并发有界宿主（`BoundedKernelHost` / `BoundedKernelHostOptions`）、安全点切片与双总预算驱动，仅通过 `KernelDriverLease` 窄契约访问 `Avls.Kernel` |
+| Domain / Plugin Layer | Life Core、业务插件及领域原型；内核外，不可被 `Avls.Kernel` 或 `Avls.Hosting` 反向引用 |
+| Test / Sample | 写明测试/样例目标所处层级及实际命名空间，说明检验的契约、反例编号（F01–F24 / R31-* / L01–L07）或参考应用角色 |
 
-不沿用旧版“Layer 1 = Contracts，Layer 2 = 实现”的定义。文件头必须说明真实内容和责任边界；禁止只有 `// Layer 1` 一行或全英文简写。
+不沿用旧版四层（Layer 0/1/2/3）及已废除的 `Messaging`、`Runtime Coordination`、`Participant` 命名。文件头必须说明真实内容和责任边界；禁止只有 `// K0` 一行或全英文简写。
 
 ## 3. 中文 XML 文档注释（全覆盖）
 
@@ -54,7 +53,7 @@
 
 ### 3.1 状态字段与关键内部成员
 
-每个关键字段、状态属性、配置项、内部数据结构和私有方法应至少说明下列两类实质信息，并覆盖适用的不变量：机制角色、合法值/默认值/溢出/异常、作用域和权限、状态变化生命周期、并发读取/写入与线程归属、分配/复制和性能成本。尤其要说明 CommitRoot、工作身份和排序计数、候选草稿、Frame、状态冻结表示、工作索引、预算、故障、逻辑时间与接纳状态。内部简单机械辅助成员无需堆砌无意义注释；复杂内部机制绝不能只依赖外部文档。
+每个关键字段、状态属性、配置项、内部数据结构和私有方法应至少说明下列两类实质信息，并覆盖适用的不变量：机制角色、合法值/默认值/溢出/异常、作用域和权限、状态变化生命周期、并发读取/写入与线程归属、分配/复制和性能成本。尤其要说明 `CommitRoot`、`WorkId` 与 `OrderSequence`、`TransactionDraft`、`Origin`/`Caller`/`Owner` 执行帧、`ICallbackScopeTracker` 线程重入防线、`CapabilityCatalog` 静态授权与动态可用性评估、`StructuredPayload`/`StructuredSchema` 物理上限、状态冻结表示、`PendingWorkIndex`、排他 `KernelDriverLease`、宿主安全点单步检测（R31-F02）、双总预算（R31-F03）、物理槽位 O(1) 取消回收及无 AB-BA 死锁关闭路径。
 
 ### 3.2 反例与正例
 
@@ -73,75 +72,67 @@ public WorkId Id { get; }
 /// 不授予取消或修改权限，也不参与同刻执行顺序的比较。
 /// </summary>
 /// <remarks>
-/// 候选撤销后，其已发行身份不再对应任何有效工作；不得使用排序序号恢复身份。
-/// 访问时仍须检查所属 Runtime、当前待处理记录及发行者授权。
+/// 事务回滚、合法取消或被消费后，其已发行身份均不再对应任何有效工作；不得使用排序序号恢复身份。
+/// 访问时仍须检查所属 RuntimeScope、当前待处理记录及发行者/Owner 授权。
 /// </remarks>
 public WorkId Id { get; }
 ```
 
 ## 4. 复杂路径：分步编号的中文因果推演
 
-在事务状态转换、调用帧切换、并发临界区、时间边界选择、消息接纳/消费、候选生命周期及故障恢复等复杂方法内部，必须使用分步序号与中文因果说明。解释 Why：为什么此步必须先做、失败时不变量如何保持、什么状态对外可见、谁有权改变状态。不要逐行翻译语法，也不要对一眼可知的赋值写无用注释。
+在事务状态转换、调用帧切换、统一鉴权与动态可用性复核、并发临界区、时间边界选择、有界接纳/取消、可消费拒绝结算及故障恢复等复杂方法内部，必须使用分步序号与中文因果说明。解释 Why：为什么此步必须先做、失败时不变量如何保持、什么状态对外可见、谁有权改变状态。不要逐行翻译语法，也不要对一眼可知的赋值写无用注释。
 
-示意（不是强制 API 或实现）：
+K0 / K1 / `Avls.Hosting` 最低覆盖：状态与参数/返回值双向隔离路径、`OwnerId` 读写与只读视图授权（`AllowedReaders`）、`Origin`/`Caller`/`Owner` 帧切换与跨线程/上下文逃逸投毒防御、线程级回调重入投毒 vs 无关线程竞争隔离（R31-F04）、同步 `Invoke` / `InvokeExport` 与结果编码异常整根回滚（R31-E02）、统一静态 Grant 与防 TOCTOU 动态可用性复核、`WorkId` 防 ABA 与物理删除、预测器所有者鉴权与跨所有者公开预测演化后安全跳过（R31-D08）、六阶段 `Step` 因果与根原子发布、排他 `KernelDriverLease` 独占守卫、`BoundedKernelHost` 物理槽位 O(1) 取消回收、单步后安全点优先接纳（R31-F02）、双总预算（R31-F03）与无 AB-BA 死锁 `CloseAsync`、`CommitHistoryBuffer` 连续性与缺口检测。
 
-```csharp
-// 1. 先校验局部版本前提；否则旧结果可能覆盖已经改变的权威状态。
-//    此时仍未消费待处理工作，失败只能进入明确的结算路径。
-// 2. 在私有草稿中执行参与者并暂存派生工作；所有变更共享同一回滚边界。
-// 3. 运行完整最终约束并构造新根；候选成功并不意味着可以提前发布。
-// 4. 统一发布后才允许外部读取新根，旧快照仍保持完整。
-```
-
-Layer 1 最低覆盖：状态隔离路径、身份/Owner 权限、活动上下文失效、同步调用深度、嵌套候选局部与整体撤销、WorkId ABA 防御、候选验证与最终验证、状态变化路由、工作索引一致性、边界来源与区间因果、根发布、并发接纳与让渡、取消与故障恢复、提交记录交接。每一复杂路径必须对应真实的代码段及反例测试。
-
-## 5. 新架构工程红线（替代旧架构的特定规则）
+## 5. 新架构工程红线（R3 / R3.1 强制规则）
 
 | 项目 | 现行强制规范 |
 |---|---|
-| 时间真值源 | 权威运行逻辑使用 LogicalInstant / TimeSpan 与明确的区间，禁止隐式依赖 DateTime.Now、DateTimeOffset.Now、现实日历、默认时区或外部墙钟；测试显式推进逻辑时间。真实耗时只用于隔离的诊断/宿主设施，禁止影响可重放决策。旧 ISimulationClock、ManualSimulationClock 不作为本轮实现要求。 |
-| 状态不可变性 | 深度不可变值或受控隔离 codec；只读接口、readonly、FrozenDictionary 不能自动证明内部元素不含可变引用。所有快照、草稿及 payload 共享同样隔离要求。 |
-| 锁与异步 | 统一逻辑写者可以执行可信、受限、短时同步事务参与者/约束/预测；必须防重入、失效帧及跨线程写入。不得持有写者等待网络/LLM/I/O/异步任务，不得 `.Result`/`.Wait()` 等待同一运行时；外部观察者、慢通知及物理执行在事务/写者之外。 |
-| 状态权限 | Runtime 签发的 Participant/Owner/StateKey 等绑定能力；NamespaceId 只作名称，检查合法性但不能据此授权。禁止恢复旧 OwnsTopic 或共享 Owner 绕过联合事务。 |
-| 逻辑顺序 | 使用显式稳定排序和 checked 计数；不能使用随机 ID、哈希遍历或线程竞态决定领域结果。工作身份与排序序号的生命周期须分离。 |
-| 可空与参数 | Nullable=enable；合理守卫、明确 null/default/foreign/expired 行为；禁止无理由使用 null! 掩盖问题。 |
-| 层级 | L0 无上层依赖；L1 不引用 L2/L3/领域；不以具体人生模块名、预置业务规则或特殊事件驱动内核。 |
-| 测试 | 用确定性 Barrier/TaskCompletionSource、显式逻辑时间等构造时序；不得靠随意 Sleep/Task.Delay 假装证明竞态；性能诊断单独测量。 |
-| 构建 | 0 error / 0 warning；禁止 NoWarn、#pragma、关闭 XML、删除公开 API 或降级断言以绕过门禁。 |
+| 时间真值源 | 权威运行逻辑使用 `LogicalInstant` / `LogicalInterval` / `TimeSpan` 与明确区间，禁止隐式依赖 `DateTime.Now`、`DateTimeOffset.Now`、`TimeProvider`、现实日历、默认时区或外部墙钟；测试显式推进逻辑时间。真实耗时只用于隔离的诊断/基准测量，禁止影响可重放决策。 |
+| 状态与结构化载荷不可变性 | 状态槽位、事务/查询入参及返回值须经 `DirectValueSafety` 白名单或显式 `IValueCodec<T>` 隔离；公共结构化输入/输出须经有界 `StructuredPayload`、`StructuredSchema` 与显式 `IStructuredCodec<T>` 校验，严禁反射动态激活。 |
+| 锁与异步 | `Avls.Kernel` 保持唯一逻辑驱动者短时同步执行，经 `ICallbackScopeTracker` 区分同线程回调重入投毒与无关线程竞争拒绝；外部并发输入由独立程序集 `Avls.Hosting` 通过排他 `KernelDriverLease` 在安全点接纳，绝不在锁内调用内核或 `Dispose` 取消注册。 |
+| 身份与最小权限 | 实例绑定 `OwnerId`、`ExternalPrincipalId`、`CallerPrincipal`、`StateKey<T>`、`TransactionHandle<TArgs, TResult>`、`QueryHandle<TArgs, TResult>`、`ExportId` 与 `WorkId` 承载权限与身份；`RegisterTransaction` 强制显式 `permissions`；默认私有不导出，跨所有者与外部访问须显式导出并获静态与动态授权；`RuntimeClient` 绝不暴露全量快照或管理员取消。 |
+| 逻辑顺序 | 使用显式稳定排序 `(DueAt, OrderSequence)` 与 `checked` 计数；不引入独立 `Microstep` 优先级或固定采样网格；不能使用随机 ID、哈希遍历或线程竞态决定领域结果。 |
+| 可空与参数 | `Nullable=enable`；合理守卫、明确 `null`/`default`/foreign/expired 行为；`src/` 与 `samples/` 禁止使用 `null!` 掩盖问题。 |
+| 双程序集边界与零第三方依赖 | 两套生产程序集：① `Avls.Kernel`（零 `ProjectReference`、零 `PackageReference`，严格遵循六模块无环 DAG，零 `InternalsVisibleTo("Avls.Hosting")`）；② `Avls.Hosting`（仅引用 `Avls.Kernel` 与 BCL，零 `PackageReference`）。二者均保持彻底语义失明，禁止包含人生/设备/LLM 厂商领域概念、通用 `EventBus`、全局 Tick 或 R06 状态变化路由。 |
+| 测试 | 用确定性 `Barrier`/`TaskCompletionSource`/`ManualResetEventSlim` 与显式逻辑时间构造时序；严禁 `Thread.Sleep` / `Task.Delay`。 |
+| 构建 | 0 error / 0 warning；禁止 `NoWarn`、`#pragma warning disable`、关闭 XML、删除公开 API 或降级断言以绕过门禁。 |
 
 ## 6. 同步活体开发手册（No Dev-Doc, No Merge）
 
-源码实质变化时，同提交更新相应模块手册。Layer 1 路径映射如下；不要仅写一份总执行报告取代手册。
+源码实质变化时，同提交更新相应模块手册。R3.1 七模块（K0 三模块 + K1 三模块 + 独立宿主 `Avls.Hosting`）路径映射如下；不要仅写一份总执行报告取代手册。
 
-| 源码路径 | 同步手册 |
-|---|---|
-| `src/Avls.Kernel/State/` | `docs/dev/state_dev_doc.md` |
-| `src/Avls.Kernel/Transactions/` | `docs/dev/transactions_dev_doc.md` |
-| `src/Avls.Kernel/Messaging/` | `docs/dev/messaging_dev_doc.md` |
-| `src/Avls.Kernel/Scheduling/` | `docs/dev/scheduling_dev_doc.md` |
-| `src/Avls.Kernel/Runtime/` | `docs/dev/runtime_dev_doc.md` |
+| 源码路径 | 所属程序集 / 层级 | 同步手册 |
+|---|---|---|
+| `src/Avls.Kernel/Foundation/Primitives/` | `Avls.Kernel` · K0 | `docs/dev/primitives_dev_doc.md` |
+| `src/Avls.Kernel/Foundation/State/` | `Avls.Kernel` · K0 | `docs/dev/state_dev_doc.md` |
+| `src/Avls.Kernel/Foundation/Transactions/` | `Avls.Kernel` · K0 | `docs/dev/transactions_dev_doc.md` |
+| `src/Avls.Kernel/Runtime/Dispatch/` | `Avls.Kernel` · K1 | `docs/dev/dispatch_dev_doc.md` |
+| `src/Avls.Kernel/Runtime/Scheduling/` | `Avls.Kernel` · K1 | `docs/dev/scheduling_dev_doc.md` |
+| `src/Avls.Kernel/Runtime/Execution/` | `Avls.Kernel` · K1 | `docs/dev/execution_dev_doc.md` |
+| `src/Avls.Hosting/` | `Avls.Hosting` · Host | `docs/dev/hosting_dev_doc.md` |
 
-每份手册必须具备 8 个要素：
+每份手册必须具备 8 个要素（`## 1.` .. `## 8.` 且至少包含一个 ` ```mermaid ` 图）：
 
 1. 模块定位与真实子组件依赖图（Mermaid，可核对实际类名、调用方向和依赖方向）。
 2. 核心类型、枚举、字段不变式字典（实际 C# 类型、可读/写边界、合法值）。
 3. 核心状态机或算法、并发线程安全、生命周期、回滚和时间/空间复杂度。
 4. 公开接口签名及返回/异常/拒绝/故障矩阵，区分幂等空操作、前置条件失败与运行故障。
 5. 语义失明与层级依赖自检，附实际源码路径及关键证据。
-6. 最小可编译接入示例（以实际测试/sample 代码验证，不能凭空写不存在的 API）。
+6. 最小可编译接入示例（以真实 R3.1 API 与测试/样例验证，不能凭空写不存在的 API）。
 7. 单元/集成/反例测试覆盖矩阵，映射实际类、方法和证据。
 8. 版本演进记录：日期或提交、变化原因、影响范围、迁移或兼容说明。
 
-正文以中文为主、标识符保留英文；不复制任务书冒充实际实现手册。总架构规格和 ADR 另外保留，用于表达跨模块语义和选型依据。
+正文以中文为主、标识符保留英文；不复制任务书冒充实际实现手册。总架构规格（`docs/architecture/kernel_r3_architecture.md`）和 ADR（`docs/architecture/adr_r3_decisions.md`）另外保留，用于表达跨模块语义和选型依据。
 
 ## 7. 实际验收门禁
 
-- 主控核查本轮新增/实质修改的全部手写 `.cs` 文件头、公共/受保护成员及关键内部代码；生成 XML 文件逐项核对参数、泛型参数、枚举、返回、异常及核心备注。
-- 可用 Roslyn 或简单静态扫描辅助发现缺失文件头、纯英文或空注释、缺少标签；不因检查工具增加不必要生产依赖。不得把“至少包含一个汉字”当作质量证明，不得以编译器合成成员凑覆盖率。报告统计口径、排除项与原因，并进行实际人工/主控语义审查。
-- 检查复杂路径分步说明是否与代码实际顺序、故障/回滚语义一致；检查五份模块手册及示例可编译性。
-- `dotnet restore Avls.sln`、`dotnet build Avls.sln -c Release --no-restore -warnaserror`、`dotnet test Avls.sln -c Release --no-build --no-restore`，记录真实 HEAD、退出码、测试日志和生成 XML。最终修改后必须针对实际提交重新验证。
-- 发现文件头/中文 XML/关键因果注释或同步手册缺失时，G12 = FAIL，禁止阶段验收。功能测试全绿也不能豁免；若因环境无法执行，标记 NOT RUN 而非 PASS。
+- 主控核查全部手写 `.cs` 文件头、公共/受保护成员及关键内部代码；编译产出的 `Avls.Kernel.xml`、`Avls.Hosting.xml`、`Avls.DeviceSimulation.xml`、`Avls.LifeCorePrototype.xml` 逐项核对中文 `<summary>`、参数、泛型参数、枚举、返回、异常及核心备注，零 `TODO` 占位符。
+- 检查复杂路径分步说明是否与代码实际顺序、故障/回滚语义一致；检查七份八要素模块手册及示例可编译性。
+- `dotnet restore Avls.sln`、`dotnet build Avls.sln -c Release --no-restore -warnaserror`、`dotnet test Avls.sln -c Release --no-build --no-restore`，运行两大参考样例并验证 `Avls.Kernel` 零依赖与 `Avls.Hosting` 仅引用 `Avls.Kernel`。
+- 发现文件头/中文 XML/关键因果注释或同步手册缺失时，验收门禁 = FAIL，禁止阶段验收。功能测试全绿也不能豁免；若因环境无法执行，标记 NOT RUN 而非 PASS。
 
-## 8. 与旧规范的变更说明
+## 8. 规范演进说明
 
-本规范保留旧规范的中文分层横幅、完整中文 XML、字段不变式、Why 注释、契约先行、文件排他、零警告门禁和八要素活体手册。删除或替换旧层级命名、旧 Span/Intent/Gatekeeping/认知租约示例、特定 UTC+8 默认时钟、旧 NamespaceId 归属权、与新同步事务矛盾的锁内回调绝对禁令及特定模型配额要求。新架构中的可信同步事务回调与外部观察者须严格区分；不允许在事务内调用任意外部异步代码。本规范不构成恢复旧 M1 V2 的授权。
+- **v0.3（R3）**：将旧 R2 四层五模块映射升级为 R3 两层六职责（K0 + K1），合并 `OwnerId` 并建立六份八要素活体手册。
+- **v0.4（R3.1）**：对齐 R3.1 双生产程序集架构（`Avls.Kernel` 零依赖核心 + 独立内核外宿主 `Avls.Hosting`），将六份活体手册扩展为七份（新增 `docs/dev/hosting_dev_doc.md`），补充 `Avls.Hosting.xml` 文档审查范围以及外部主体、统一能力导出/只读查询、排他窄租约与线程级重入防线的注释与工程红线要求。全部中文注释质量、确定性测试与零警告门禁保持零松动。

@@ -3,9 +3,13 @@ name: AVLS Kernel CI
 on:
   push:
     branches:
+      - 'main'
+      - 'kernel_r3_design'
       - 'kernel-redesign/**'
   pull_request:
     branches:
+      - 'main'
+      - 'kernel_r3_design'
       - 'kernel-redesign/**'
   workflow_dispatch:
 
@@ -23,15 +27,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          global-json-file: global.json
       - name: Baseline and environment
         run: |
           git status --short --branch
           git rev-parse HEAD
           git branch --show-current
-          git ls-files
-          git diff --stat
-          git diff --cached --stat
           dotnet --info
           dotnet sln Avls.sln list
       - name: Restore
@@ -40,18 +41,54 @@ jobs:
         run: dotnet build Avls.sln -c Release --no-restore -warnaserror
       - name: Tests
         run: dotnet test Avls.sln -c Release --no-build --no-restore --logger "console;verbosity=normal" --logger "trx" --results-directory "${{ runner.temp }}/avls-test-results"
-      - name: Run independent device reference application
-        run: dotnet run --project samples/Avls.Kernel.DeviceDemo/Avls.Kernel.DeviceDemo.csproj -c Release --no-build --no-restore
-      - name: Compile and dependency inventory
-        run: dotnet msbuild src/Avls.Kernel/Avls.Kernel.csproj -nologo -p:Configuration=Release -getItem:Compile -getItem:ProjectReference -getItem:PackageReference
-      - name: Verify diff and Layer 0 primitive source stability
+      - name: Run non-life device simulation sample
+        run: dotnet run --project samples/Avls.DeviceSimulation/Avls.DeviceSimulation.csproj -c Release --no-build --no-restore
+      - name: Run Life Core prototype sample
+        run: dotnet run --project samples/Avls.LifeCorePrototype/Avls.LifeCorePrototype.csproj -c Release --no-build --no-restore
+      - name: Dependency boundary gate (Avls.Kernel, Avls.Hosting, and Samples)
         run: |
-          base=ec68cdc71b9e8bde583e106a5e995133041b5613
-          git merge-base --is-ancestor "$base" HEAD
-          git diff --check
-          git diff --stat "$base"..HEAD
-          git diff --check "$base"..HEAD -- . ':(exclude)docs/history/**'
-          git diff --exit-code "$base"..HEAD -- 'src/Avls.Kernel/Primitives/*.cs'
+          dotnet msbuild src/Avls.Kernel/Avls.Kernel.csproj -nologo -p:Configuration=Release -getItem:Compile -getItem:ProjectReference -getItem:PackageReference
+          dotnet msbuild src/Avls.Hosting/Avls.Hosting.csproj -nologo -p:Configuration=Release -getItem:Compile -getItem:ProjectReference -getItem:PackageReference
+
+          kernel_deps="$(dotnet msbuild src/Avls.Kernel/Avls.Kernel.csproj -nologo -p:Configuration=Release -getItem:ProjectReference -getItem:PackageReference)"
+          hosting_deps="$(dotnet msbuild src/Avls.Hosting/Avls.Hosting.csproj -nologo -p:Configuration=Release -getItem:ProjectReference -getItem:PackageReference)"
+          device_deps="$(dotnet msbuild samples/Avls.DeviceSimulation/Avls.DeviceSimulation.csproj -nologo -p:Configuration=Release -getItem:ProjectReference -getItem:PackageReference)"
+          life_deps="$(dotnet msbuild samples/Avls.LifeCorePrototype/Avls.LifeCorePrototype.csproj -nologo -p:Configuration=Release -getItem:ProjectReference -getItem:PackageReference)"
+
+          KERNEL_DEPS="$kernel_deps" HOSTING_DEPS="$hosting_deps" DEVICE_DEPS="$device_deps" LIFE_DEPS="$life_deps" python3 - <<'PY'
+          import json, os
+
+          def load_items(env_name):
+              items = json.loads(os.environ[env_name])["Items"]
+              projs = [p["Identity"].replace("\\", "/") for p in items.get("ProjectReference", [])]
+              pkgs = [p["Identity"] for p in items.get("PackageReference", [])]
+              return projs, pkgs
+
+          k_proj, k_pkg = load_items("KERNEL_DEPS")
+          assert len(k_proj) == 0, f"Unexpected ProjectReference in Avls.Kernel: {k_proj}"
+          assert len(k_pkg) == 0, f"Unexpected PackageReference in Avls.Kernel: {k_pkg}"
+
+          h_proj, h_pkg = load_items("HOSTING_DEPS")
+          assert len(h_proj) == 1 and h_proj[0].endswith("Avls.Kernel.csproj"), f"Unexpected ProjectReference in Avls.Hosting: {h_proj}"
+          assert len(h_pkg) == 0, f"Unexpected PackageReference in Avls.Hosting: {h_pkg}"
+
+          d_proj, d_pkg = load_items("DEVICE_DEPS")
+          assert len(d_proj) == 1 and d_proj[0].endswith("Avls.Kernel.csproj"), f"Unexpected ProjectReference in Avls.DeviceSimulation: {d_proj}"
+          assert len(d_pkg) == 0, f"Unexpected PackageReference in Avls.DeviceSimulation: {d_pkg}"
+
+          l_proj, l_pkg = load_items("LIFE_DEPS")
+          l_names = sorted(os.path.basename(p) for p in l_proj)
+          assert l_names == ["Avls.Hosting.csproj", "Avls.Kernel.csproj"], f"Unexpected ProjectReference in Avls.LifeCorePrototype: {l_proj}"
+          assert len(l_pkg) == 0, f"Unexpected PackageReference in Avls.LifeCorePrototype: {l_pkg}"
+
+          print("Verified dependency boundaries:")
+          print("  Avls.Kernel: 0 ProjectReference, 0 PackageReference")
+          print("  Avls.Hosting: 1 ProjectReference (Avls.Kernel), 0 PackageReference")
+          print("  Avls.DeviceSimulation: 1 ProjectReference (Avls.Kernel), 0 PackageReference")
+          print("  Avls.LifeCorePrototype: 2 ProjectReferences (Avls.Kernel, Avls.Hosting), 0 PackageReference")
+          PY
+      - name: Whitespace and diff hygiene check
+        run: git diff --check
       - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@v4
