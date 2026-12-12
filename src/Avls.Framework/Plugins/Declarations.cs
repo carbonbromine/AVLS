@@ -5,6 +5,8 @@
 
 using Avls.Kernel.Foundation.Primitives;
 
+using Avls.Kernel.Runtime.Execution;
+
 namespace Avls.Framework;
 
 /// <summary>显式安装的插件。业务只实现配置，声明实现由生成器提供。</summary>
@@ -89,7 +91,18 @@ public enum CallStatus
 /// <param name="Code">可公开的业务拒绝码。</param>
 /// <param name="AdmissionRevision">已接纳工作所在的版本。</param>
 public sealed record CallResult<T>(CallStatus Status, long Revision, TimeSpan Now, bool HasResult = false,
-    T? Result = default, long? WorkId = null, string? Code = null, long? AdmissionRevision = null);
+    T? Result = default, long? WorkId = null, string? Code = null, long? AdmissionRevision = null)
+{
+    /// <summary>结构化预算来源，独立于工作是否接纳。</summary>
+    /// <value>尚未签发工作时可以按业务键重试，已签发时先检查原工作。</value>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public BudgetLimit Limit { get; init; }
+
+    /// <summary>调用主体可用来查询或申请取消的实例内引用。</summary>
+    /// <value>未接纳时为空，序列化后不能作为工作凭据使用。</value>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public WorkRef? Work { get; init; }
+}
 
 /// <summary>发现时已过滤的单项能力，后续调用仍由内核复核。</summary>
 /// <param name="Name">全限定名称。</param>

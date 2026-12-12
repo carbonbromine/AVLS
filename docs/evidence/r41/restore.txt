@@ -1,0 +1,15 @@
+正在确定要还原的项目…
+  已还原 .\samples\Avls.Life.Perception\Avls.Life.Perception.csproj (用时 79 毫秒)。
+  已还原 .\src\Avls.Framework.Generators\Avls.Framework.Generators.csproj (用时 77 毫秒)。
+  已还原 .\samples\Avls.Life.Attention\Avls.Life.Attention.csproj (用时 79 毫秒)。
+  已还原 .\samples\Avls.Life.Work\Avls.Life.Work.csproj (用时 79 毫秒)。
+  已还原 .\samples\Avls.Life.Health\Avls.Life.Health.csproj (用时 79 毫秒)。
+  已还原 .\tools\Avls.Benchmarks\Avls.Benchmarks.csproj (用时 79 毫秒)。
+  已还原 .\src\Avls.Framework\Avls.Framework.csproj (用时 78 毫秒)。
+  已还原 .\src\Avls.Kernel\Avls.Kernel.csproj (用时 77 毫秒)。
+  已还原 .\samples\Avls.LifeCorePrototype\Avls.LifeCorePrototype.csproj (用时 79 毫秒)。
+  已还原 .\src\Avls.Hosting\Avls.Hosting.csproj (用时 78 毫秒)。
+  已还原 .\samples\Avls.DeviceSimulation\Avls.DeviceSimulation.csproj (用时 78 毫秒)。
+  已还原 .\tests\Avls.Kernel.Tests\Avls.Kernel.Tests.csproj (用时 186 毫秒)。
+  已还原 .\tests\Avls.Framework.Tests\Avls.Framework.Tests.csproj (用时 186 毫秒)。
+  已还原 .\tests\Avls.Framework.Generators.Tests\Avls.Framework.Generators.Tests.csproj (用时 186 毫秒)。

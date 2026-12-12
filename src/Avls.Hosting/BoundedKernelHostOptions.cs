@@ -42,8 +42,18 @@ public sealed record BoundedKernelHostOptions
     /// </summary>
     public int DefaultMaxCommitsPerAdvanceRequest { get; init; } = 2048;
 
+    /// <summary>同一逻辑时刻允许的累计追加量，正时间推进后重新计算。</summary>
+    /// <value>默认 4096，零表示禁止追加。</value>
+    public int MaxExtraWorkPerInstant { get; init; } = 4096;
+
+    /// <summary>同一时刻最多成功授额次数，重复凭据不消耗次数。</summary>
+    /// <value>默认 16，零表示仅可通过业务取消处理。</value>
+    public int MaxRecoveriesPerInstant { get; init; } = 16;
+
     internal void Validate()
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(MaxExtraWorkPerInstant);
+        ArgumentOutOfRangeException.ThrowIfNegative(MaxRecoveriesPerInstant);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxIngressQueueCapacity);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxIngressAdmissionsPerBatch);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxAdvanceStepsPerHostSlice);

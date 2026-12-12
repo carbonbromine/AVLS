@@ -63,6 +63,10 @@ internal sealed class ContractNode
             throw new InvalidOperationException("禁止自定义 JSON 转换器及多态类型。");
 
         // 1. 依据 CLR 的可表达范围确定可空性。显式约束不能让 int 变量接收 null。
+        //    消费端手写集合标注时也要逐层检查，避免把多出的位或拼错的字符静默解释成不可空。
+        if (collectionNullability is { Length: > 0 } &&
+            (!ContractJson.IsCollection(_type) || collectionNullability[0] is not ('0' or '1')))
+            throw new InvalidOperationException("集合元素可空性只能按真实层数依次声明 0 或 1。");
         if (nullable && type.IsValueType && underlying is null && type != typeof(VoidResult))
             throw new InvalidOperationException("不可空值类型须改用 Nullable<T> 才能声明允许空值。");
         _nullable = underlying is not null || nullable;
@@ -210,13 +214,15 @@ internal sealed class ContractNode
         return list;
     }
 
-    internal JsonObject Schema()
+    internal JsonObject Schema(bool forBinding = false)
     {
         var schema = new JsonObject
         {
             ["type"] = _nullable && _kind != "null" ? new JsonArray(_kind, "null") : JsonValue.Create(_kind)
         };
-        if (!string.IsNullOrWhiteSpace(_description)) schema["description"] = _description;
+        if (!forBinding && !string.IsNullOrWhiteSpace(_description)) schema["description"] = _description;
+        // 区间相同的 int 与 long 仍是不同的输入契约。数值宽度仅供受信装配检查，不改变公开 Schema。
+        if (forBinding && _kind is "integer" or "number") schema["x-number-type"] = _type.Name;
         if (_unit is not null) schema["x-unit"] = _unit;
         switch (_kind)
         {
@@ -234,7 +240,8 @@ internal sealed class ContractNode
                 if (_names is not null)
                 {
                     var options = new JsonArray();
-                    foreach (string name in _names) options.Add(name);
+                    IEnumerable<string> names = forBinding ? _names.Order(StringComparer.Ordinal) : _names;
+                    foreach (string name in names) options.Add(name);
                     if (_nullable) options.Add(null);
                     schema["enum"] = options;
                 }
@@ -242,10 +249,10 @@ internal sealed class ContractNode
             case "array":
                 schema["minItems"] = _minimumLength;
                 schema["maxItems"] = _maximumLength;
-                schema["items"] = _element!.Schema();
+                schema["items"] = _element!.Schema(forBinding);
                 break;
             case "object":
-                _dto!.AppendSchema(schema);
+                _dto!.AppendSchema(schema, forBinding);
                 break;
         }
         return schema;
@@ -346,13 +353,15 @@ internal sealed class ContractNode
             return _construct(values);
         }
 
-        internal void AppendSchema(JsonObject schema)
+        internal void AppendSchema(JsonObject schema, bool forBinding)
         {
             var properties = new JsonObject();
             var required = new JsonArray();
-            foreach (var (name, field) in _fields)
+            // required 数组无语义顺序。仅装配比较时排序，正常发现仍按声明顺序显示。
+            IEnumerable<string> names = forBinding ? _fields.Keys.Order(StringComparer.Ordinal) : _fields.Keys;
+            foreach (var name in names)
             {
-                properties[name] = field.Node.Schema();
+                properties[name] = _fields[name].Node.Schema(forBinding);
                 required.Add(name);
             }
             schema["properties"] = properties;

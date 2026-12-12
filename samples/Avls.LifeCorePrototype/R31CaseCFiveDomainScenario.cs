@@ -244,17 +244,17 @@ public sealed partial class TravelPlugin : IAvlsPlugin
         builder.Grant("get_route_status", "llm", Access.Query);
         builder.Grant("get_route_status", "cognition", Access.Query);
         builder.Grant("inspect", "audit", Access.Query);
-        builder.Evolve(Evolve);
+        builder.EvolveFromBefore(Evolve);
         builder.Predict(Predict);
     }
 
-    private void Evolve(PluginTransactionContext ctx, TimeSpan interval)
+    private void Evolve(IntervalContext ctx)
     {
-        var trip = ctx.States.GetBefore(Trip);
+        var trip = ctx.Before.Get(Trip);
         var route = trip.Route;
         if (route.Phase is not (TravelPhase.OnBus or TravelPhase.EnRouteToClinic)) return;
-        var km = route.SpeedKmPerMin * interval.TotalMinutes;
-        ctx.States.Set(Trip, trip with
+        var km = route.SpeedKmPerMin * ctx.Duration.TotalMinutes;
+        ctx.Set(Trip, trip with
         {
             Route = route with { RemainingKm = Math.Max(0, route.RemainingKm - km) },
             MovedKm = trip.MovedKm + km,

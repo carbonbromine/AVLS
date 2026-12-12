@@ -5,6 +5,7 @@
 // ============================================================================
 
 using Avls.Hosting;
+using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Foundation.Primitives;
 using static Avls.Kernel.Tests.Runtime.Execution.TestPayload;
 using Avls.Kernel.Foundation.State;
@@ -22,6 +23,82 @@ namespace Avls.Kernel.Tests.Runtime.Execution;
 /// </remarks>
 public sealed class HostFairnessAndConcurrencyTests
 {
+    /// <summary>A06 手动宿主占住唯一槽，执行、排期及取消都必须在接纳前报告队列满。</summary>
+    [Fact]
+    public async Task R41_IngressLimitNeverIssuesWorkOrReportsKernelFault()
+    {
+        var builder = new KernelRuntimeBuilder();
+        var owner = builder.RegisterOwner(new("queue"), new("owner"));
+        var command = builder.RegisterTransaction(owner, new("queue"), new("run"),
+            FunctionOf<int, int>((_, number) => number),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
+        using var runtime = builder.Build();
+        using var host = new BoundedKernelHost(runtime, new() { MaxIngressQueueCapacity = 1 }, autoDrive: false);
+        var client = runtime.CreateClient(owner);
+        var first = host.SubmitScheduleAsync(client, command, Pack(1), Minutes(1));
+        var submit = await host.SubmitExecuteAsync(client, command, Pack(2));
+        var schedule = await host.SubmitScheduleAsync(client, command, Pack(3), Minutes(1));
+        var cancel = await host.SubmitCancelAsync(client, default);
+        Assert.Equal(BudgetLimit.Ingress, submit.Limit);
+        Assert.Equal(BudgetLimit.Ingress, schedule.Limit);
+        Assert.Equal(BudgetLimit.Ingress, cancel.Limit);
+        Assert.Equal(CancelStatus.BudgetExhausted, cancel.Status);
+        Assert.Null(submit.WorkId);
+        Assert.Null(schedule.WorkId);
+        Assert.True(host.PumpOnce());
+        Assert.Equal(1, (await first).WorkId?.IssuanceSerial);
+        Assert.Equal(RuntimeStatus.Running, host.Status);
+    }
+
+    /// <summary>C03 以处理器入口为屏障，分别让取消排在执行之前和执行期间，结算只能有一个。</summary>
+    /// <param name="before">是否让取消先进入同一安全点。</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task R41_CancellationAndExecutionHaveOneTerminalCommit(bool before)
+    {
+        using var release = new ManualResetEventSlim(before);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = new KernelRuntimeBuilder();
+        var owner = builder.RegisterOwner(new("race"), new("actor"));
+        var command = builder.RegisterTransaction(owner, new("race"), new("work"),
+            FunctionOf<int, int>((_, number) =>
+            {
+                entered.TrySetResult();
+                if (!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("取消屏障未释放。");
+                return number;
+            }), TransactionPermissions.Schedulable, new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
+        using var runtime = builder.Build();
+        using var host = new BoundedKernelHost(runtime, autoDrive: false);
+        var client = runtime.CreateClient(owner);
+        var submission = host.SubmitScheduleAsync(client, command, Pack(1), Minutes(1));
+        host.PumpOnce();
+        var id = (await submission).WorkId!.Value;
+
+        // 1. 先入队的取消可在步进前删除工作。已进入处理器后发出的请求只能在下个安全点被处理。
+        var advancing = host.AdvanceToAsync(Minutes(1));
+        Task<bool>? running = null;
+        if (!before)
+        {
+            running = Task.Run(() => host.PumpOnce());
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        var cancel = host.SubmitCancelAsync(client, id);
+        release.Set();
+        if (running is not null) await running;
+        host.PumpOnce();
+        Assert.Equal(before ? CancelStatus.Cancelled : CancelStatus.NotFound,
+            (await cancel.WaitAsync(TimeSpan.FromSeconds(5))).Status);
+        Assert.Equal(ExecutionStopReason.Completed, (await advancing.WaitAsync(TimeSpan.FromSeconds(5))).StopReason);
+
+        // 2. 不凭队列消失判断赢家，直接验证发布历史中该工作只有唯一的非接纳提交。
+        var record = Assert.Single(host.ReadCommitHistory(new Revision(1)).Commits,
+            item => item.WorkId == id && item.Source != CommitSource.Admission);
+        Assert.Equal(before ? CommitSource.Cancel : CommitSource.ScheduledWork, record.Source);
+        Assert.Empty(host.GetPendingWorkSnapshot());
+    }
+
     private sealed class LargePayload
     {
         public int Id { get; set; }

@@ -118,7 +118,7 @@ internal static class KernelProbes
             double acceptedUs = Stopwatch.GetElapsedTime(tick).TotalMicroseconds;
             long acceptedBytes = GC.GetTotalAllocatedBytes(precise: true) - start;
             Check(results.Count(r => r.Status == AdmissionStatus.Accepted) == capacity &&
-                results.Count(r => r.Status == AdmissionStatus.BudgetExhausted) == overflow &&
+                results.Count(r => r.Status == AdmissionStatus.BudgetExhausted && r.Limit == BudgetLimit.Ingress && r.WorkId is null) == overflow &&
                 results.Count(r => r.Status == AdmissionStatus.Cancelled) == cancelled, "接纳状态不符");
 
             // 2. 等全部未来工作完成接纳才开始计时，区分入队成本与一小时后同刻执行的结算成本。

@@ -38,11 +38,11 @@ public sealed partial class WorkPlugin(bool roguePrediction = false) : IAvlsPlug
         builder.Grant("write_novel", "llm", Access.Execute);
         builder.Grant("get_status", "llm", Access.Query);
         builder.Grant("get_status", "audit", Access.Query);
-        builder.Evolve((ctx, interval) =>
+        builder.EvolveFromBefore(ctx =>
         {
-            var before = ctx.States.GetBefore(Current);
+            var before = ctx.Before.Get(Current);
             if (!before.IsPaused)
-                ctx.States.Set(Current, before with { Progress = before.Progress + interval.TotalMinutes });
+                ctx.Set(Current, before with { Progress = before.Progress + ctx.Duration.TotalMinutes });
         });
         if (roguePrediction)
         {

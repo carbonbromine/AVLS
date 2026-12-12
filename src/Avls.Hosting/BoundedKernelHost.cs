@@ -28,7 +28,7 @@ namespace Avls.Hosting;
 /// 保证返回的 <see cref="AdvanceReceipt.Commits"/> 连续覆盖 <c>(StartRevision, EndRevision]</c> 且绝不无界增长。
 /// </para>
 /// </remarks>
-public sealed class BoundedKernelHost : IDisposable
+public sealed partial class BoundedKernelHost : IDisposable
 {
     private enum IngressRequestState
     {
@@ -184,7 +184,7 @@ public sealed class BoundedKernelHost : IDisposable
                 HasResult: false,
                 Result: default,
                 Rejection: null,
-                Diagnostic: admission.Diagnostic));
+                Diagnostic: admission.Diagnostic) { Limit = admission.Limit });
         }
     }
 
@@ -296,6 +296,7 @@ public sealed class BoundedKernelHost : IDisposable
 
             if (cancelReceipt.Status == CancelStatus.Cancelled)
             {
+                if (!host._lease.HasDueWorkAtNow()) host.EndBlock();
                 ExecuteWaiter? cancelledWaiter;
                 lock (host._queueSync)
                 {
@@ -329,7 +330,8 @@ public sealed class BoundedKernelHost : IDisposable
             ExecuteStatus status,
             LogicalInstant now,
             Revision settlementRevision,
-            string? diagnostic)
+            string? diagnostic,
+            BudgetLimit limit = BudgetLimit.None)
         {
             completion.TrySetResult(new ExecuteReceipt(
                 status,
@@ -340,7 +342,7 @@ public sealed class BoundedKernelHost : IDisposable
                 HasResult: false,
                 Result: default,
                 Rejection: null,
-                Diagnostic: diagnostic));
+                Diagnostic: diagnostic) { Limit = limit });
         }
     }
 
@@ -621,7 +623,7 @@ public sealed class BoundedKernelHost : IDisposable
             {
                 return Task.FromResult(new ExecuteReceipt(
                     ExecuteStatus.BudgetExhausted, null, snap.Now, snap.Revision, snap.Revision, false, default, null,
-                    $"Host ingress queue reached MaxIngressQueueCapacity ({_options.MaxIngressQueueCapacity})."));
+                    $"Host ingress queue reached MaxIngressQueueCapacity ({_options.MaxIngressQueueCapacity}).") { Limit = BudgetLimit.Ingress });
             }
         }
 
@@ -884,7 +886,8 @@ public sealed class BoundedKernelHost : IDisposable
                 throw new InvalidOperationException("Cannot grant extra same-instant work allowance on a closed host.");
             }
 
-            _lease.GrantExtraSameInstantWork(additionalAllowance);
+            if (!GrantUnderGate(additionalAllowance))
+                throw new InvalidOperationException("本时刻追加额度或次数已达上限。");
         }
         finally
         {
@@ -940,7 +943,7 @@ public sealed class BoundedKernelHost : IDisposable
             {
                 return Task.FromResult(new AdmissionReceipt(
                     AdmissionStatus.BudgetExhausted, null, snap.Now, snap.Revision, null,
-                    $"Host ingress queue reached MaxIngressQueueCapacity ({_options.MaxIngressQueueCapacity})."));
+                    $"Host ingress queue reached MaxIngressQueueCapacity ({_options.MaxIngressQueueCapacity}).") { Limit = BudgetLimit.Ingress });
             }
         }
 
@@ -981,8 +984,8 @@ public sealed class BoundedKernelHost : IDisposable
             if (rejectedForCapacity)
             {
                 return Task.FromResult(new CancelReceipt(
-                    CancelStatus.Faulted, workId, snap.Now, snap.Revision, null,
-                    $"Host ingress queue reached MaxIngressQueueCapacity ({_options.MaxIngressQueueCapacity})."));
+                    CancelStatus.BudgetExhausted, workId, snap.Now, snap.Revision, null,
+                    $"Host ingress queue reached MaxIngressQueueCapacity ({_options.MaxIngressQueueCapacity}).") { Limit = BudgetLimit.Ingress });
             }
         }
 
@@ -1100,6 +1103,7 @@ public sealed class BoundedKernelHost : IDisposable
             activeAdvance.Complete(receipt);
         }
 
+        EndBlock();
         _lease.Dispose();
     }
 
@@ -1182,6 +1186,9 @@ public sealed class BoundedKernelHost : IDisposable
                 batch[i].ProcessAdmissionInSlice(this, ref activeAdvance, postSliceCompletions);
             }
 
+            // 接纳本身也可能触发协议故障。唤醒受阻时钟，让其观察真实故障而非永久等候授额。
+            if (Blocked is not null && _lease.Status != RuntimeStatus.Running) EndBlock();
+
             // 2. 阶段 B（有界步进 + 每步后立即检测 ingress）：
             //    在有活跃推进或待结算 Execute 时至少给予一次 Step 机会（防持续输入饿死推进）；
             //    每完成一步立即检查是否有新输入到达队列，一旦非空立即结束步进段转入下一安全点接纳（R31-F02）。
@@ -1223,6 +1230,11 @@ public sealed class BoundedKernelHost : IDisposable
                 var stepTarget = activeAdvance?.Target ?? _lease.Now;
                 var stepResult = _lease.Step(stepTarget);
 
+                // 安全点先发布阻塞代次，随后再交付等待者，避免收到回执却查不到恢复凭据。
+                if (stepResult.Receipt.Limit.HasFlag(BudgetLimit.SameInstant))
+                    ObserveBlock(stepTarget);
+                else if (stepResult.Receipt.StopReason is ExecutionStopReason.Faulted or ExecutionStopReason.Closed)
+                    EndBlock();
                 RecordCommitOnActiveAdvance(activeAdvance, stepResult.Receipt.Commit);
 
                 if (stepResult.Receipt.StopReason == ExecutionStopReason.StepExecuted)
@@ -1313,7 +1325,8 @@ public sealed class BoundedKernelHost : IDisposable
                             mappedExecuteStatus,
                             stepResult.Receipt.Now,
                             stepResult.Receipt.Revision,
-                            stepResult.Receipt.Diagnostic));
+                            stepResult.Receipt.Diagnostic,
+                            stepResult.Receipt.Limit));
                     }
                 }
 
@@ -1325,7 +1338,7 @@ public sealed class BoundedKernelHost : IDisposable
                         stepResult.Receipt.Now,
                         stepResult.Receipt.Revision,
                         stepResult.Receipt.Diagnostic,
-                        postSliceCompletions);
+                        postSliceCompletions, stepResult.Receipt.Limit);
                 }
 
                 break;
@@ -1374,7 +1387,19 @@ public sealed class BoundedKernelHost : IDisposable
             ? null
             : $"AdvanceToAsync reached request budget (steps={activeAdvance.StepsExecuted}/{activeAdvance.MaxSteps}, commits={activeAdvance.CommitsCount}/{activeAdvance.MaxCommits}) before completing target {activeAdvance.Target}.";
 
-        CompleteActiveAdvance(ref activeAdvance, stopReason, currentNow, currentRev, diagnostic, postSliceCompletions);
+        // 短预算恰好耗完时也必须识别同刻硬限制，否则驱动会把每轮空转当成普通让出。
+        var limit = BudgetLimit.None;
+        if (!isCompleted)
+        {
+            if (activeAdvance.StepsExecuted >= activeAdvance.MaxSteps) limit |= BudgetLimit.Steps;
+            if (activeAdvance.CommitsCount >= activeAdvance.MaxCommits) limit |= BudgetLimit.Commits;
+            if (_lease.IsSameInstantBlocked())
+            {
+                limit |= BudgetLimit.SameInstant;
+                ObserveBlock(activeAdvance.Target);
+            }
+        }
+        CompleteActiveAdvance(ref activeAdvance, stopReason, currentNow, currentRev, diagnostic, postSliceCompletions, limit);
     }
 
     private void CompleteActiveAdvance(
@@ -1383,13 +1408,14 @@ public sealed class BoundedKernelHost : IDisposable
         LogicalInstant now,
         Revision revision,
         string? diagnostic,
-        List<Action> postSliceCompletions)
+        List<Action> postSliceCompletions, BudgetLimit limit = BudgetLimit.None)
     {
         if (activeAdvance is null)
         {
             return;
         }
 
+        int due = limit.HasFlag(BudgetLimit.SameInstant) ? _lease.DueCount() : 0;
         var targetRequest = activeAdvance;
         AdvanceReceipt? advanceReceipt = null;
         CancellationTokenRegistration advanceReg = default;
@@ -1397,7 +1423,7 @@ public sealed class BoundedKernelHost : IDisposable
         {
             if (ReferenceEquals(_activeAdvance, targetRequest))
             {
-                advanceReceipt = targetRequest.BuildReceipt(stopReason, now, revision, diagnostic);
+                advanceReceipt = targetRequest.BuildReceipt(stopReason, now, revision, diagnostic) with { Limit = limit, RemainingDue = due };
                 _activeAdvance = null;
                 advanceReg = targetRequest.DetachRegistrationLocked();
             }
@@ -1505,42 +1531,17 @@ public sealed class BoundedKernelHost : IDisposable
 
     private void CollectCancelledInFlightWaiters(StepReceipt stepReceipt, List<Action> postSliceCompletions)
     {
+        // 只处理本次原子发布的取消集合。查询全量待处理表既昂贵，也不能证明消失的原因。
+        var cancelled = stepReceipt.Commit!.CancelledWork;
+        if (cancelled.Count == 0) return;
         lock (_queueSync)
         {
-            if (_inFlightExecuteWaiters.Count == 0)
+            foreach (var id in cancelled)
             {
-                return;
-            }
-
-            var pending = _lease.GetPendingWorkSnapshot();
-            var pendingIds = new HashSet<WorkId>(pending.Count);
-            for (var i = 0; i < pending.Count; i++)
-            {
-                pendingIds.Add(pending[i].Id);
-            }
-
-            List<WorkId>? removedIds = null;
-            foreach (var pair in _inFlightExecuteWaiters)
-            {
-                if (!pendingIds.Contains(pair.Key))
-                {
-                    removedIds ??= [];
-                    removedIds.Add(pair.Key);
-                    var waiter = pair.Value;
+                if (_inFlightExecuteWaiters.Remove(id, out var waiter))
                     postSliceCompletions.Add(() => waiter.CompleteNonSettled(
-                        ExecuteStatus.Cancelled,
-                        stepReceipt.Now,
-                        stepReceipt.Revision,
+                        ExecuteStatus.Cancelled, stepReceipt.Now, stepReceipt.Revision,
                         "Admitted Execute work item was cancelled before execution."));
-                }
-            }
-
-            if (removedIds is not null)
-            {
-                for (var i = 0; i < removedIds.Count; i++)
-                {
-                    _inFlightExecuteWaiters.Remove(removedIds[i]);
-                }
             }
         }
     }

@@ -31,9 +31,9 @@ public sealed class PluginGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(plugins, static (output, result) =>
         {
-            foreach (var error in result.Errors)
+            foreach (var diagnostic in result.Diagnostics)
             {
-                output.ReportDiagnostic(error);
+                output.ReportDiagnostic(diagnostic);
             }
 
             if (result.Text is not null)
@@ -44,7 +44,7 @@ public sealed class PluginGenerator : IIncrementalGenerator
     }
 
     // 采用字符串和诊断作为管线输出，生产阶段无需再持有语义模型或跨项目解析插件。
-    private sealed record Artifact(string FileName, string? Text, IReadOnlyList<Diagnostic> Errors);
+    private sealed record Artifact(string FileName, string? Text, IReadOnlyList<Diagnostic> Diagnostics);
 
     private static Artifact Build(GeneratorAttributeSyntaxContext source, CancellationToken cancel)
     {
@@ -74,9 +74,9 @@ public sealed class PluginGenerator : IIncrementalGenerator
 
         // 2. 无效插件不生成任何可用绑定。诊断保留原文件位置，让使用方修正最早出错的声明。
         var fileName = $"{type.ToDisplayString()}.Manifest.g.cs";
-        if (check.Errors.Count != 0)
+        if (check.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
         {
-            return new Artifact(fileName, null, check.Errors);
+            return new Artifact(fileName, null, check.Diagnostics);
         }
 
         var code = new StringBuilder()
@@ -96,7 +96,7 @@ public sealed class PluginGenerator : IIncrementalGenerator
             .Append(declarations)
             .AppendLine("    }")
             .AppendLine("}");
-        return new Artifact(fileName, code.ToString(), check.Errors);
+        return new Artifact(fileName, code.ToString(), check.Diagnostics);
     }
 
     // 全限定标识避免调用方 using 影响生成结果，保留 nullable 引用标注以支持属性级契约。
@@ -147,9 +147,10 @@ public sealed class PluginGenerator : IIncrementalGenerator
 
         // 2. 注入参数从不出现在工具 Schema 中，void 与无参分别编码为 null 和空对象。
         string available = handler.Predicate is null ? "null" : Member(handler.Predicate);
-        string kind = handler.Query ? "Query" : "Transaction";
+        string kind = handler.Query ? "Query" : "DeclareTransaction";
+        string policy = handler.Consumable is bool value ? Bool(value) : "null";
         string flags = handler.Query ? "" :
-            $"(global::Avls.Framework.Access){handler.Modes}, {Bool(handler.Consumable)}, ";
+            $"(global::Avls.Framework.Access){handler.Modes}, {policy}, ";
         string inputs = string.Concat(arguments.Select((_, i) => $", __args.P{i}"));
         string call = $"{Member(method)}(__ctx{inputs})";
         string body = method.ReturnsVoid ? $"{{ {call}; return default; }}" : call;
@@ -180,4 +181,4 @@ public sealed class PluginGenerator : IIncrementalGenerator
 // 同一项声明同时决定记录、处理器和公开属性，避免诊断与输出各自解释配置。
 internal sealed record Handler(
     IMethodSymbol Method, bool Query, string Name, string Description,
-    int Modes, bool Consumable, bool Exported, IMethodSymbol? Predicate);
+    int Modes, bool? Consumable, bool Exported, IMethodSymbol? Predicate);

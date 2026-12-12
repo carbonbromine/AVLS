@@ -23,7 +23,7 @@ flowchart TD
 
 |对象|权威内容及限制|
 |---|---|
-|`KernelRuntimeOptions`|默认工作上限 4096、同刻 256、嵌套 16、推进 1024 步、历史 256、单值 65536 字节。各项须为正。|
+|`KernelRuntimeOptions`|默认工作上限 4096、同刻 256、嵌套 16、推进 1024 步、历史 256、单值 65536 字节。历史容量允许为零，其余须为正。|
 |`KernelRuntimeBuilder`|单次构建，先注册身份再注册定义，逐项声明读取和能力授权。Build 检查初始约束，冻结注册表。|
 |`PreparedWorkRequest`|不透明包只持有本实例标识、真实调用者、句柄、不可变字节及时间策略。预备不占工作号。|
 |`CommitRoot`|时间、版本、状态、待处理索引和顺序号组成同一只读根。工作身份单独签发，回滚不复用。|
@@ -91,3 +91,9 @@ if (!receipt.HasResult || receipt.Result?.Length != 2)
 R4 删除泛型执行、独立结构化调用及双结果。接纳与执行仍为不同提交。接纳前拒绝不产生工作号，成功的嵌套结果只有在根提交后才能当成最终结果。
 
 控制入口调用 `KernelDriverLease.EnsureOutsideCallback()`，先通过内核现有线程栈判定重入，随后才允许等待切片、排队取消或改变关闭状态。否则回调内的 PumpOnce 会等待当前线程持有的门。见 `HostAndReentrancyR31Tests.C04_HostDefersValidationAndRejectsRecursiveControlBeforeWaiting`，同时验证超长载荷不占槽、排队取消不验证、合法长度的非法内容只在安全点拒绝。
+
+### R4.1 分项预算
+
+`RuntimeReceipts.cs` 增加可组合的 `BudgetLimit`。接纳失败为 Pending，宿主队满为 Ingress，两者均无新工作号。推进切片触及 Steps 或 Commits 时继续原目标。若仍有到期工作而同刻额度耗尽，同时返回 SameInstant 和剩余到期数。完成优先，实际故障保持故障。只有正时间推进会重置当刻额度。可消费拒绝也消耗一次工作。`StepExecutor` 直接在触限分支记录原因，禁止解析诊断文本。
+
+查询原工作时区分 `CommitSource.RejectionSettlement`、Execute、ScheduledWork、Cancel 及父提交的 `CancelledWork`。事务内取消没有独立 Revision，历史缺口不可反推业务结果。详见 [恢复与查询](framework_dev_doc.md) 和 `RecoveryTests`。

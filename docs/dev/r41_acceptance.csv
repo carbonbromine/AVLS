@@ -1,0 +1,46 @@
+﻿编号,关联原项,验收范围,实际执行方法,结果,证据目录
+A01,A01,默认额度 256 项准确完成,RecoveryTests.FifoAtDefaultLimit,通过,docs/evidence/r41/
+A02,A02,257 项手动授额后按序到达原目标,RecoveryTests.FifoAtDefaultLimit,通过,docs/evidence/r41/
+A03,A03,一次脉冲到 60 秒，授额或取消后继续,RecoveryTests.OnePulseWaitsWithoutHoldingAdvanceGate,通过,docs/evidence/r41/
+A04,A04,成功与可消费拒绝都受限，原引用可查,RecoveryTests.AdmittedExecutionKeepsItsReference,通过,docs/evidence/r41/
+A05,A05,受阻代次、追加上限、暂停和并发关停,RecoveryTests.SameTickRequiresFreshAuthorityAndStopsAtCap / RecoveryTests.OnePulseWaitsWithoutHoldingAdvanceGate,通过,docs/evidence/r41/
+A06,A06,队列、待处理、步数、提交、同刻五种原因,HostFairnessAndConcurrencyTests.R41_IngressLimitNeverIssuesWorkOrReportsKernelFault / RecoveryTests.CapacityAndExpiredEvidence / RecoveryTests.ShortLimitsPreserveTargetAndReportHardLimit,通过,docs/evidence/r41/
+B01,B01,模型直排无权，立即失效与受信排期到期失效分别拒绝,ModelPolicyTests.StaleIntent_RejectsWithoutChangingStateOrBlockingLaterWork / WriterR41Tests.StaleImmediateAndAuthorizedScheduleAreConsumed,通过,docs/evidence/r41/
+B02,B02,严格装配拒绝越权、漏声明及代理转发,ModelPolicyTests.ModelGrantViolations_FailDuringBuild / WriterR41Tests.NoForwarderOrAuthorityEscalation / GeneratorTests.DynamicPolicy_PreservesSourceIntentThroughCompilation,通过,docs/evidence/r41/
+B03,B03,合并重复输入、换键与内容冲突、服务超时,WriterR41Tests.RoleTurnKeyContentCheckedAtCommit / WriterR41Tests.CacheAndRateBoundedBeforeHost / WriterR41Tests.NetworkDeadlineDoesNotReadmitOrConsumeSimulationTime,通过,docs/evidence/r41/
+B04,B04,隐藏事件与统一确认、证据时效和双截止,WriterR41Tests.HiddenRevisionAndStaleOutcomeDoNotLeak / WriterR41Tests.NetworkDeadlineDoesNotReadmitOrConsumeSimulationTime,通过,docs/evidence/r41/
+B05,B05,必达失败与违规保持故障优先,ModelPolicyTests.MandatoryOrPoisonedWork_FaultsAndRollsBackRoot / CompetitionR41Tests.MustSucceedAndFatalFailuresPropagate,通过,docs/evidence/r41/
+C01,C01,4094、4095、4096 三种容量及批次原子性,ScheduleBatchR41Tests.C01_ParentAdmissionAndDraftCapacityAreDistinct / BatchSchedulingTests.C01_SdkReportsCapacityWithoutPartialAdmission,通过,docs/evidence/r41/
+C02,C02,预约撤销、回滚、历史及重放,BatchSchedulingTests.C02_ReservationIsResolvedAgainstCurrentDraftAndGeneration / ScheduleBatchR41Tests.C02_CancelEvidenceUsesOnlyCommittedBeforeRootWork,通过,docs/evidence/r41/
+C03,C03,跨实例、越权、执行与撤销竞争,BatchSchedulingTests.C03_EqualSerialInTwoApplicationsCannotAuthorizeCancellation / ScheduleBatchR41Tests.C03_CancellationDoesNotInheritOriginAuthority / HostFairnessAndConcurrencyTests.R41_CancellationAndExecutionHaveOneTerminalCommit,通过,docs/evidence/r41/
+D01,D01,起点读数不依赖安装顺序,TransitionTests.LeftEndpointIsStableAndValidationIsAtomic,通过,docs/evidence/r41/
+D02,D02,09:50 首个阈值 tick 和同刻行动,LifeR41Tests.ExactThresholdAt0950AndSameInstantUse,通过,docs/evidence/r41/
+D03,D03,进度上限、余额、读权与视图失效,TransitionTests.LeftEndpointIsStableAndValidationIsAtomic,通过,docs/evidence/r41/
+E01,E01,启动前发现契约或授权缺口，允许循环和换序,DependencyPolicyTests.Mismatches_AreActionableBeforeStartup / DependencyPolicyTests.RequiredCapabilities_HandleForwardAndCircularReferences,通过,docs/evidence/r41/
+E02,E02,可选查询与必要子拒绝、失败体验分离,BatchSchedulingTests.E02_OptionalQueriesDoNotWeakenNestedRejection / BatchSchedulingTests.E02_CaughtQueryProtocolViolationIsStillFaulted,通过,docs/evidence/r41/
+E03,E03,同刻两位参与者争座和故意拒绝两组,CompetitionR41Tests.SeatOwnerDecidesAfterBothPredictions / CompetitionR41Tests.RejectInsidePredictionRollsBackBothClaims,通过,docs/evidence/r41/
+F01,F01,劳动投入、双手冲突、空间一致和历史上限,LifeR41Tests.SixMinutesOfActualWriting / LifeR41Tests.TwoHandActivityExcludesConcurrentWriting / LifeR41Tests.SameFishingActionRequiresArrival / LifeR41Tests.Over128StimuliAndNoReusedIdentifiersAfterEviction,通过,docs/evidence/r41/
+F02,F02,八日主线、差异报告、断线和无食物,LifeR41Tests.OnePersonEightDaysReportAndExplicitRestart / LifeR41Tests.EightDaysWithoutReplies / LifeR41Tests.HungerRetriesAfterThirtyMinutes,通过,docs/evidence/r41/
+F03,F03,构建、全量回归、双应用、依赖、示例与同机性能,RecoveryTests.ExistingPositionalCallersAndSerializationStayUsable,通过,docs/evidence/r41/
+R01,A04,仅即时工作受阻后推进当前时刻,RecoveryTests.AdmittedExecutionKeepsItsReference,通过,docs/evidence/r41/
+R02,A05,同一时刻第二次受阻拒绝首代和并发旧凭据,RecoveryTests.SameTickRequiresFreshAuthorityAndStopsAtCap,通过,docs/evidence/r41/
+R03,A03/A05,等待解除与暂停、取消、关停,RecoveryTests.OnePulseWaitsWithoutHoldingAdvanceGate / RecoveryTests.SameTickRequiresFreshAuthorityAndStopsAtCap,通过,docs/evidence/r41/
+R04,A06,多预算同时触顶，仍有硬限制需报告,RecoveryTests.ShortLimitsPreserveTargetAndReportHardLimit / RecoveryTests.CapacityAndExpiredEvidence,通过,docs/evidence/r41/
+R05,A04/C02,父根取消证据随提交或回滚,ScheduleBatchR41Tests.C02_CancelEvidenceUsesOnlyCommittedBeforeRootWork,通过,docs/evidence/r41/
+R06,A04/C03,历史 0、1、默认和跨主体查询,RecoveryTests.CapacityAndExpiredEvidence / RecoveryTests.AdmittedExecutionKeepsItsReference / RecoveryTests.ExistingPositionalCallersAndSerializationStayUsable,通过,docs/evidence/r41/
+R07,B01/B02,直排、立即与可信排期权限分离,ModelPolicyTests.StaleIntent_RejectsWithoutChangingStateOrBlockingLaterWork,通过,docs/evidence/r41/
+R08,B02,手写及生成声明区分三态,ModelPolicyTests.ManualRegistrations_ShareStrictPolicy / GeneratorTests.DynamicPolicy_PreservesSourceIntentThroughCompilation,通过,docs/evidence/r41/
+R09,B03,同键 256 次和变键 1000 次受控,WriterR41Tests.CacheAndRateBoundedBeforeHost / WriterR41Tests.NetworkDeadlineDoesNotReadmitOrConsumeSimulationTime,通过,docs/evidence/r41/
+R10,B03,接纳后超时、同键不同内容和回放,WriterR41Tests.NetworkDeadlineDoesNotReadmitOrConsumeSimulationTime / WriterR41Tests.RoleTurnKeyContentCheckedAtCommit,通过,docs/evidence/r41/
+R11,B04,对照模型反馈和观察,WriterR41Tests.HiddenRevisionAndStaleOutcomeDoNotLeak,通过,docs/evidence/r41/
+R12,B04,网络超时不改变模拟截止，关停唤醒,WriterR41Tests.NetworkDeadlineDoesNotReadmitOrConsumeSimulationTime / WriterR41Tests.ShutdownWakesMergedServiceWaits / WriterR41Tests.StaleImmediateAndAuthorizedScheduleAreConsumed,通过,docs/evidence/r41/
+R13,F01,记录超过 128 后保持单调业务代次,LifeR41Tests.Over128StimuliAndNoReusedIdentifiersAfterEviction / LifeR41Tests.JourneyUsesMonotonicIdAfterPruning,通过,docs/evidence/r41/
+R14,D02,阈值前后一个 tick、切分与换序,LifeR41Tests.ExactThresholdAt0950AndSameInstantUse,通过,docs/evidence/r41/
+R15,C01,父根完成与两项工作结算后分别观测,ScheduleBatchR41Tests.C01_ParentAdmissionAndDraftCapacityAreDistinct,通过,docs/evidence/r41/
+R16,C01/C02,预检失败、已签发身份、后项协议错误与容量,ScheduleBatchR41Tests.C01_ProtocolErrorsTakePrecedenceOverNormalFailures / ScheduleBatchR41Tests.C01_C02_BatchIsFrozenBeforeCallbacksAndRejectedIdsAreNeverReused / ScheduleBatchR41Tests.C01_OrderAndIdentityOverflowLeaveNoPartialDraft,通过,docs/evidence/r41/
+R17,D01/D03,初始写集、同值写入、越权及逃逸,TransitionTests.LeftEndpointIsStableAndValidationIsAtomic,通过,docs/evidence/r41/
+R18,E01,公开输入形状与真实返回类型,DependencyPolicyTests.RequiredCapabilities_HandleForwardAndCircularReferences / DependencyPolicyTests.Mismatches_AreActionableBeforeStartup,通过,docs/evidence/r41/
+R19,E02,缺失、不可用与协议故障,BatchSchedulingTests.E02_OptionalQueriesDoNotWeakenNestedRejection / BatchSchedulingTests.E02_CaughtQueryProtocolViolationIsStillFaulted,通过,docs/evidence/r41/
+R20,E03,换序胜者及资源守恒,CompetitionR41Tests.SeatOwnerDecidesAfterBothPredictions / CompetitionR41Tests.RejectInsidePredictionRollsBackBothClaims,通过,docs/evidence/r41/
+R21,F02,八日作息与物资短缺重试,LifeR41Tests.EightDaysWithoutReplies / LifeR41Tests.HungerRetriesAfterThirtyMinutes,通过,docs/evidence/r41/
+R22,F03,兼容字段、解构、枚举、序列化及四阶段基准,RecoveryTests.ExistingPositionalCallersAndSerializationStayUsable,通过,docs/evidence/r41/

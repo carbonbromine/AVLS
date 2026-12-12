@@ -1,0 +1,36 @@
+Microsoft Windows 10.0.22631 X64, .NET 9.0.13, CPU=16, timer=10000000Hz, GC.Server=False
+rounds=3 warmup=20 samples=100
+step plugins=10 n=300 p50_us=255.00 p95_us=414.70 ops_s=3579.5 alloc_B_op=71032
+step plugins=50 n=300 p50_us=1392.40 p95_us=2555.10 ops_s=650.7 alloc_B_op=357102
+step plugins=100 n=300 p50_us=2735.60 p95_us=6214.00 ops_s=311.6 alloc_B_op=724799
+thresholds models=3 levels=10 boundaries=15 candidates=245 actions=30
+threshold_advance n=3 p50_us=756.70 p95_us=757.90 ops_s=1333.1 alloc_B_op=404496
+chain depth=1 rollback=False n=300 p50_us=39.10 p95_us=64.80 ops_s=24619.6 alloc_B_op=8449
+chain depth=1 rollback=True n=300 p50_us=52.60 p95_us=113.60 ops_s=15716.5 alloc_B_op=8253
+probe depth=1 rollback=False encodes=3 validator_calls=3
+probe depth=1 rollback=True encodes=2 validator_calls=2
+chain depth=5 rollback=False n=300 p50_us=94.80 p95_us=161.60 ops_s=9291.5 alloc_B_op=29731
+chain depth=5 rollback=True n=300 p50_us=109.60 p95_us=244.00 ops_s=7885.4 alloc_B_op=29524
+probe depth=5 rollback=False encodes=15 validator_calls=15
+probe depth=5 rollback=True encodes=14 validator_calls=14
+chain depth=20 rollback=False n=300 p50_us=285.10 p95_us=647.90 ops_s=2952.3 alloc_B_op=111582
+chain depth=20 rollback=True n=300 p50_us=308.40 p95_us=596.70 ops_s=2808.4 alloc_B_op=111374
+probe depth=20 rollback=False encodes=60 validator_calls=60
+probe depth=20 rollback=True encodes=59 validator_calls=59
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=30 p50_us=265.50 p95_us=352.20 ops_s=3455.0 alloc_B_op=178846
+host_settlement_batch n=30 p50_us=272.70 p95_us=569.10 ops_s=3140.5 alloc_B_op=150222
+day minute_stride=1 round=1 ms=274.84 commits=1464 requests=1440 exhausted=0 alloc_B=102012544 peak_B=56426496
+day minute_stride=1 round=2 ms=172.64 commits=1464 requests=1440 exhausted=0 alloc_B=102014544 peak_B=56479744
+day minute_stride=1 round=3 ms=145.20 commits=1464 requests=1440 exhausted=0 alloc_B=102061624 peak_B=57188352
+day minute_stride=1440 round=1 ms=1.82 commits=48 requests=3 exhausted=2 alloc_B=1745144 peak_B=57192448
+day minute_stride=1440 round=2 ms=1.71 commits=48 requests=3 exhausted=2 alloc_B=1746456 peak_B=57192448
+day minute_stride=1440 round=3 ms=3.50 commits=48 requests=3 exhausted=2 alloc_B=1746480 peak_B=57192448
+automatic speed=1440 round=1 ms=1.71 commits=48 exhausted=2 alloc_B=1747464 peak_B=58843136
+automatic speed=1440 round=2 ms=1.66 commits=48 exhausted=2 alloc_B=1747464 peak_B=58843136
+automatic speed=1440 round=3 ms=2.10 commits=48 exhausted=2 alloc_B=1747120 peak_B=58843136
+recovery admit_pair n=100 p50_us=25.00 p95_us=46.50 ops_s=35994.5 alloc_B_op=5792
+recovery pending_full n=100 p50_us=11.70 p95_us=19.50 ops_s=76887.6 alloc_B_op=2008
+recovery block n=100 p50_us=21.70 p95_us=32.10 ops_s=43071.9 alloc_B_op=5522
+recovery grant_and_advance n=100 p50_us=24.10 p95_us=41.60 ops_s=36174.2 alloc_B_op=6408
+peak_working_set_bytes=58908672

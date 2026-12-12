@@ -78,7 +78,7 @@ public sealed class TransactionContext
         get
         {
             ValidateActiveFrameAndThread();
-            return _session.Origin.IsValid ? _session.Origin : _frame.Caller;
+            return _session.Origin;
         }
     }
 
@@ -327,6 +327,26 @@ public sealed class TransactionContext
         }
     }
 
+    /// <summary>一次调用允许提交的最大项数，独立于当前容量，限制单帧同步预检和复制成本。</summary>
+    public const int MaxScheduleBatchSize = 4096;
+
+    /// <summary>按输入顺序原子地向当前草稿安排一批工作。返回后由业务决定是否保留本根的其他修改。</summary>
+    /// <remarks>
+    /// 仅在回调所属线程与活动帧内可调用。先冻结请求并校验所有权限、参数、时刻和动态条件，
+    /// 再在同一草稿检查容量。动态不可用与槽位不足均不消费工作号，也不会拒绝整根。
+    /// </remarks>
+    /// <param name="requests">有序非空批次，最多 <see cref="MaxScheduleBatchSize"/> 项。</param>
+    /// <returns>整批暂存成功的工作号，或无任何新增工作的可预期失败。</returns>
+    /// <exception cref="InvalidOperationException">作用域已失效、跨线程、验证回调违规。</exception>
+    /// <exception cref="ArgumentException">项数越界、操作句柄或载荷非法、过去时刻或非法策略。</exception>
+    /// <exception cref="UnauthorizedAccessException">排期或覆盖拒绝策略未获授权。</exception>
+    /// <exception cref="OverflowException">排序计数或工作号已耗尽，根不可提交。</exception>
+    public ScheduleBatchReceipt TryScheduleBatch(params ReadOnlySpan<ScheduleRequest> requests)
+    {
+        ValidateActiveFrameAndThread();
+        return _session.StageScheduleBatch(_frame.Owner, requests);
+    }
+
     /// <summary>
     /// 在当前事务草稿内尝试取消一件待执行工作项；仅在顶层事务最终提交后生效。
     /// </summary>
@@ -344,6 +364,40 @@ public sealed class TransactionContext
         ValidateActiveFrameAndThread();
 
         // 1. 先检查 WorkId 作用域；默认值或跨实例 WorkId 属于协议违例，必须在抛出前投毒。
+        return CanCancel(workId) && _session.StageCancellation(workId);
+    }
+
+    /// <summary>为当前草稿中有权取消的工作创建可编码的实例内定位凭据。</summary>
+    /// <remarks>
+    /// 凭据只能与业务预约代次共同保存在私有状态。它既不授予取消权，也不参与排序或跨实例重放。
+    /// 同一工作重复绑定得到相同凭据，工作回滚、结算或撤销后凭据不再指向任何待处理项。
+    /// </remarks>
+    /// <param name="workId">本实例尚在草稿工作表内的真实工作号。</param>
+    /// <returns>可编码的不透明短字符串，仅在当前运行实例内有效。</returns>
+    /// <exception cref="ArgumentException">工作号无效或属于其他运行实例。</exception>
+    /// <exception cref="UnauthorizedAccessException">当前所有者既不是签发者也不是目标所有者。</exception>
+    /// <exception cref="InvalidOperationException">工作已离开工作表或当前执行帧失效。</exception>
+    public string BindReservation(WorkId workId)
+    {
+        ValidateActiveFrameAndThread();
+        if (!CanCancel(workId)) FailProtocol("Cannot bind a reservation to absent work.");
+        return _session.Scope.BindReservation(workId);
+    }
+
+    /// <summary>在当前草稿按实例内凭据定位工作，再按签发者或目标所有者权限撤销。</summary>
+    /// <param name="reservation">同一实例内此前绑定的凭据，不能用业务序号或裸工作号替代。</param>
+    /// <returns>实际移除为真。过期、损坏、其他实例、已经执行或重复撤销均为假。</returns>
+    /// <exception cref="UnauthorizedAccessException">凭据有效且工作仍在，但当前帧无权撤销。</exception>
+    /// <exception cref="InvalidOperationException">当前帧过期、暂停或跨线程。</exception>
+    public bool CancelReservation(string reservation)
+    {
+        ValidateActiveFrameAndThread();
+        return _session.Scope.TryResolveReservation(reservation, out var id) && Cancel(id);
+    }
+
+    // 两条撤销路径及预约绑定共享同一个权限裁决。不存在与未获授权分开，后者必须使整根投毒。
+    private bool CanCancel(WorkId workId)
+    {
         if (!workId.IsValid || !ReferenceEquals(workId.Scope, _session.Scope))
         {
             var ex = new ArgumentException(
@@ -353,32 +407,15 @@ public sealed class TransactionContext
             throw ex;
         }
 
-        // 2. 若属于本作用域但当前索引中无此工作（如已被回滚、已执行或已取消），
-        //    按 F08 防 ABA 语义干净返回 false，绝不投毒也不误删其他工作。
         if (!_session.Draft.CurrentPendingWork.TryGet(workId, out var entry) || entry is null)
-        {
             return false;
-        }
 
-        // 3. 校验取消权限：仅签发该工作的真实调用主体或目标事务定义的所有者有权取消。
-        var framePrincipal = CallerPrincipal.FromOwner(_frame.Owner);
-        var isIssuer = entry.Issuer.Principal.Equals(framePrincipal);
-        var isTargetOwner = entry.Transaction.Owner.Equals(_frame.Owner);
-        if (!isIssuer && !isTargetOwner)
-        {
-            var ex = new UnauthorizedAccessException(
-                $"Owner '{_frame.Owner}' is not authorized to cancel WorkId '{workId}' issued by '{entry.Issuer.Principal}' for '{entry.Transaction.Owner}'.");
-            _session.Poison(ex);
-            throw ex;
-        }
-
-        if (_session.Draft.CurrentPendingWork.TryRemove(workId, out _, out var updated))
-        {
-            _session.Draft.CurrentPendingWork = updated;
+        if (entry.Issuer.Principal == CallerPrincipal.FromOwner(_frame.Owner) || entry.Transaction.Owner == _frame.Owner)
             return true;
-        }
 
-        return false;
+        var denied = new UnauthorizedAccessException("Current owner is not authorized to cancel this work.");
+        _session.Poison(denied);
+        throw denied;
     }
 
     /// <summary>

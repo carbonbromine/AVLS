@@ -1,0 +1,33 @@
+50 warmup / 500 samples per process
+old
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=500 p50_us=260.50 p95_us=467.50 ops_s=3511.9 alloc_B_op=178299
+host_settlement_batch n=500 p50_us=258.20 p95_us=413.10 ops_s=3629.5 alloc_B_op=148545
+new
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=500 p50_us=220.70 p95_us=381.90 ops_s=3994.2 alloc_B_op=178870
+host_settlement_batch n=500 p50_us=221.20 p95_us=354.10 ops_s=4102.6 alloc_B_op=150247
+new
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=500 p50_us=219.90 p95_us=397.80 ops_s=3993.1 alloc_B_op=178818
+host_settlement_batch n=500 p50_us=222.30 p95_us=355.60 ops_s=4135.9 alloc_B_op=150252
+old
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=500 p50_us=226.30 p95_us=445.50 ops_s=3825.2 alloc_B_op=178315
+host_settlement_batch n=500 p50_us=222.60 p95_us=363.40 ops_s=3991.1 alloc_B_op=148577
+old
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=500 p50_us=263.30 p95_us=466.30 ops_s=3537.1 alloc_B_op=178313
+host_settlement_batch n=500 p50_us=262.50 p95_us=426.10 ops_s=3591.3 alloc_B_op=148573
+new
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=500 p50_us=273.50 p95_us=467.50 ops_s=3517.2 alloc_B_op=178818
+host_settlement_batch n=500 p50_us=265.00 p95_us=402.30 ops_s=3686.9 alloc_B_op=150278
+new
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=500 p50_us=263.70 p95_us=510.80 ops_s=3423.1 alloc_B_op=178863
+host_settlement_batch n=500 p50_us=263.60 p95_us=460.50 ops_s=3450.4 alloc_B_op=150257
+old
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=500 p50_us=257.00 p95_us=446.20 ops_s=3557.0 alloc_B_op=178321
+host_settlement_batch n=500 p50_us=261.50 p95_us=416.10 ops_s=3556.8 alloc_B_op=148549

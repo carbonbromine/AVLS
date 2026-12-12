@@ -1,0 +1,15 @@
+.\tests\Avls.Kernel.Tests\bin\Release\net9.0\Avls.Kernel.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
+.\tests\Avls.Framework.Generators.Tests\bin\Release\net9.0\Avls.Framework.Generators.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
+.\tests\Avls.Framework.Tests\bin\Release\net9.0\Avls.Framework.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
+总共 1 个测试文件与指定模式相匹配。
+总共 1 个测试文件与指定模式相匹配。
+总共 1 个测试文件与指定模式相匹配。
+结果文件: .\TestResults\R41\local_local_2026-12-13_03_56_01.trx
+
+已通过! - 失败:     0，通过:    79，已跳过:     0，总计:    79，持续时间: 385 ms - Avls.Framework.Tests.dll (net9.0)
+结果文件: .\TestResults\R41\local_local_2026-12-13_03_56_02.trx
+
+已通过! - 失败:     0，通过:    26，已跳过:     0，总计:    26，持续时间: 1 s - Avls.Framework.Generators.Tests.dll (net9.0)
+结果文件: .\TestResults\R41\local_local_2026-12-13_03_56_01[1].trx
+
+已通过! - 失败:     0，通过:   192，已跳过:     0，总计:   192，持续时间: 2 s - Avls.Kernel.Tests.dll (net9.0)

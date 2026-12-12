@@ -1,4 +1,4 @@
-# Framework V1 插件装配与运行手册
+# Framework V1.1 插件装配与运行手册
 
 ## 1. 组件与依赖
 
@@ -39,7 +39,7 @@ flowchart TD
 2. 首轮创建 Owner、状态、事务和查询。第二轮处理公开策略、预测、状态读授权与能力授权。检查本地所有权、主体种类和触发模式，随后清除装配期授权清单。装配失败不会交付半成品。
 3. 由生成的参数记录和已声明 DTO 形成受控类型树，驱动说明、Schema、编码、验证与解码。拒绝多余字段、重复键、缺字段、错误 null、非有限数及超限值。无参使用 `{}`，void 结果有独立的 VoidResult 类型。受信构造器和 getter 必须无副作用。详见 [契约及诊断](framework_generators_dev_doc.md)。
 4. 每次 Get 都产生独立业务值，Set 立即编码。内部查询读当前草稿，外部查询读已提交根。嵌套调用的成功只代表当前帧结束。上下文内编解码错误会通过 FailProtocol 标记违规，即使业务捕获异常也不能发布半成品。
-5. 外部宿主调用 Client 时固定身份，仅交付该客户端。模型获得 Discover 返回的描述和 Schema，通过 QueryJson 或 ExecuteJsonAsync 回传名称和参数。每次由内核复核授权、动态条件及实际状态。不得向模型传递应用对象、句柄、调用者选择器或未过滤异常。
+5. 外部宿主调用 Client 时固定身份，仅交付该客户端。严格模型经 [受限适配器](life_r41.md) 获得固定工具和已感知事实。受信适配器保管客户端，禁止向模型转交原始 Discover 元数据和执行回执。每次由内核复核授权、动态条件及实际状态。不得向模型传递应用对象、句柄、调用者选择器或未过滤异常。
 
 ## 4. 接口与失败矩阵
 
@@ -51,14 +51,25 @@ flowchart TD
 |`TryInvoke / Invoke / Query`|按名字或支持的静态引用同步访问|必要 Invoke 无结果时 Reject。对可选公开操作检查 TryInvoke 状态，处理 Unauthorized、InvalidInput、NotAvailable|
 |`ExecuteAsync / Query / ExecuteJsonAsync / QueryJson`|检查 Status 和 HasResult，再读 Result。JSON 返回原始结果文本|未知名字、私有能力不泄露目录。编码失败 InvalidInput，接纳失败可返回 Rejected，回调错误 Faulted|
 |`ScheduleAsync`|绝对时刻，仅确认接纳，回执工作号只作关联|过去时间拒绝，执行时重新检查，不能把接纳当作完成|
-|`StartAsync / AdvanceToAsync / StopAsync`|手动推进返回本次提交。关闭停止新请求，释放租约后逆序清理|手动预算耗尽可再次推进同一目标。自动故障由 ClockCompletion 暴露。停止收集清理异常，已停止不可重启|
+|`StartAsync / AdvanceToAsync / StopAsync`|手动推进返回本次提交。关闭停止新请求，释放租约后逆序清理|手动步数或提交数耗尽可再次推进同一目标。同刻限制须先解除。自动故障由 ClockCompletion 暴露。停止收集清理异常，已停止不可重启|
 
 ## 5. 预测、时钟与依赖检查
 
 - `builder.Linear(level, _ => -1).OnCrossBelow(30, "stop")` 用每秒速率注册。`OnCrossAbove` 同理。模型以起点值建立区间函数，首个满足阈值的正 tick 和演化共用同一公式。初始等于阈值时不重发。同刻按注册和产生次序。自定义 `Model` 由 IIntervalModel 提供精确首交解，框架检查邻近 tick，求解器仍负责全区间首次性。
 - `Predict` 提供候选，`Evolve` 按过去区间积分，`Coordinate` 在边界末尾运行，`Constraint` 校验最终状态。离散伤害直接在写入事务 Invoke 必要调整。插件不能等待下一次时钟修补硬约束。
-- 默认每分钟按单调时间提出目标。`UseManualClock` 禁止自动请求，`UseAcceleratedClock` 使用有限正倍率。Pause 暂停新目标，Resume 重建锚点，SetSpeed 保留旧倍率累计量，已提交请求仍能结算。定时通知合并不会丢失累计时间。单次只推进一个目标，自动预算耗尽让出调度后续推，无版本进展则报告故障。应用的 `AutomaticBudgetExhaustions` 只累计自动目标实际收到的预算耗尽回执。
+- 默认每分钟按单调时间提出目标。`UseManualClock` 禁止自动请求，`UseAcceleratedClock` 使用有限正倍率。Pause 暂停新目标，Resume 重建锚点，SetSpeed 保留旧倍率累计量，已提交请求仍能结算。定时通知合并不会丢失累计时间。单次只推进一个目标，短预算用尽让出调度后续推，同刻硬限制等凭据解除或关闭。应用的 `AutomaticBudgetExhaustions` 只累计自动目标实际收到的预算耗尽回执。
 - Framework 只引用 Kernel 和 Hosting。没有第二份状态、事件队列、最终权限表或时间边界裁决。依赖检查见 `tools/verify_boundaries.py`。
+
+### 同刻恢复与结算
+
+- `WithRuntimeLimits(maxSameInstantWork, maxPendingWork, maxExtraWork, maxRecoveries, historyCapacity)` 分别默认 256、4096、4096、16、256。前两项正数，后三项非负，与 `WithBudgets` 顺序独立。禁止把提升限额当成自动恢复。
+- 受信端读取 `Blocked` 并调用 `RecoverAsync(block, additional)`。过期、越限或已停止返回空，暂停时确认授额并等自动恢复。只允许正增量。即时执行受阻也要推进 Now。自动时钟只保留一个活动目标，原请求的 Steps 与 Commits 是当次切片的实际工作。
+- `client.Inspect(reply.Work)` 校验主体和实例，再查已发布的工作表与历史。Pending 包括真实故障保留下来的工作。Committed、Rejected、Cancelled 只代表已观察到终态。UnknownExpired 下不能假定成功或补发。当前读取成本与待处理量及保留的历史和取消明细总量相关，客户端不缓存载荷。
+- `client.CancelAsync(work)` 和 `app.CancelAsAdminAsync(work)` 通过宿主排队。成功返回是否实际移除，重复取消为 false。模型与无权主体不能取消。取消令牌只撤回未接纳请求。事务内取消、批量排期、可选查询见 [专题](batch_r41.md)，主体声明和契约依赖见 [装配专题](policy_r41.md)。
+
+### 积分和最终验证
+
+用 `EvolveFromBefore(Action<IntervalContext>)` 从 Start、Duration 和 Before 计算本插件 Set 的终值。读取对象与可写对象类型分离。一次性产出必须有业务去重，连续量按整数单位保留余数。旧 Evolve 继续用于确实需要读取当前草稿的规则。用 `ValidateTransition(Action<TransitionContext>)` 核对 Before、Current、Duration 和 WrittenKeys。初始两端相同，无写入。写回同值也计入，写集按可见全名排序，枚举时扫描状态槽。越权、逃逸及不变量破坏都会阻止根发布。
 
 ## 6. 最小可编译示例
 
@@ -94,6 +105,24 @@ public sealed partial class CounterPlugin : IAvlsPlugin
 }
 ```
 
+下面在同一逻辑时刻显式恢复第二次提交。验证过程中不重新发起业务动作。
+
+```csharp
+using Avls.Framework;
+
+await using var limited = AvlsApplication.CreateBuilder().UseManualClock()
+    .WithRuntimeLimits(maxSameInstantWork: 1).AddPrincipal("console").AddPlugin<CounterPlugin>().Build();
+await limited.StartAsync();
+var client = limited.Client("console");
+await client.ExecuteAsync<int>("counter.add", new { delta = 1 });
+var second = await client.ExecuteAsync<int>("counter.add", new { delta = 1 });
+if (limited.Blocked is not { } blocked || second.Work is not { } work ||
+    client.Inspect(work) != WorkState.Pending) throw new InvalidOperationException();
+var resumed = await limited.RecoverAsync(blocked, 1);
+if (resumed?.Status != CallStatus.Succeeded || client.Inspect(work) != WorkState.Committed)
+    throw new InvalidOperationException();
+```
+
 ## 7. 测试映射
 
 |路径|核查点|
@@ -102,7 +131,11 @@ public sealed partial class CounterPlugin : IAvlsPlugin
 |tests/Avls.Framework.Tests/ClockTests.cs|可控单调时钟、十阈值、同刻次序、暂停、预算、错误求解器与自动推进故障传播|
 |tests/Avls.Framework.Generators.Tests/GeneratorTests.cs|真实编译、DTO、严格解码、错误诊断|
 |tests/Avls.Kernel.Tests/Acceptance/LifeCoreAcceptanceTests.cs、R31DomainCasesAcceptanceTests.cs|独立程序集协作、模拟模型、离散与连续路径|
+|tests/Avls.Framework.Tests/RecoveryTests.cs|自动和手动受阻、代次、并发关停、保留期、序列化|
+|tests/Avls.Framework.Tests/TransitionTests.cs|起点积分、写集、约束、视图失效|
 
 ## 8. 演进
+
+2026-12-13，V1.1 增加原工作查询、受信恢复、受限前后视图和严格模型身份。原有位置构造和解构保持，新增属性参与记录相等性。
 
 V1 将 JSON 和业务类型移到可信 SDK。生成器与 Framework 共用声明，手写注册入口供生成代码和诊断负载使用。应用一次装配，不支持运行期换插件、任意程序集激活或持久化恢复。

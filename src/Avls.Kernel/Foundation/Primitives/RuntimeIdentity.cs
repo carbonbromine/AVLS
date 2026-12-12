@@ -4,7 +4,9 @@
 //           合并后的单一权威身份 OwnerId（依 D01 取消独立参与者双身份体系）。
 // ============================================================================
 
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 
 namespace Avls.Kernel.Foundation.Primitives;
 
@@ -35,6 +37,43 @@ internal sealed class RuntimeScopeToken
     /// 获取关联的运行时诊断标识。
     /// </summary>
     internal RuntimeId RuntimeId { get; }
+
+    // 仅在首次绑定时为当前运行生成凭据认证密钥。独立于可重复使用的 RuntimeId，不参与工作排序或业务演算。
+    // 没有预约的运行无额外密钥分配。密钥和凭据均不属于跨实例持久化或确定性重放的输入。
+    private byte[]? _reservationKey;
+    private const int ReservationLength = sizeof(long) + HMACSHA256.HashSizeInBytes;
+
+    /// <summary>实例内工作定位凭据仅保存序号及认证码，不注册额外工作，也不复制截止时间与所有权。</summary>
+    internal string BindReservation(WorkId id)
+    {
+        var key = LazyInitializer.EnsureInitialized(ref _reservationKey,
+            static () => RandomNumberGenerator.GetBytes(HMACSHA256.HashSizeInBytes));
+        Span<byte> token = stackalloc byte[ReservationLength];
+        BinaryPrimitives.WriteInt64BigEndian(token, id.IssuanceSerial);
+        HMACSHA256.HashData(key, token[..sizeof(long)], token[sizeof(long)..]);
+        return Convert.ToHexString(token);
+    }
+
+    /// <summary>严格检查长度、编码、作用域认证码和序号，成功后仍须在权威索引重查角色和待处理状态。</summary>
+    internal bool TryResolveReservation(string? value, out WorkId id)
+    {
+        // 1. 拒绝非规范文本和未经本实例绑定的请求。输入长度上限固定，不因外部字符串增长而分配。
+        id = default;
+        var key = _reservationKey;
+        if (key is null || value is not { Length: ReservationLength * 2 } ||
+            value.AsSpan().ContainsAnyInRange('a', 'f')) return false;
+        Span<byte> token = stackalloc byte[ReservationLength];
+        if (Convert.FromHexString(value, token, out _, out _) != System.Buffers.OperationStatus.Done) return false;
+
+        // 2. 先校验实例内凭据，再恢复原有身份。裸序号、换号、同名实例旧数据均不能定位工作。
+        Span<byte> expected = stackalloc byte[HMACSHA256.HashSizeInBytes];
+        HMACSHA256.HashData(key, token[..sizeof(long)], expected);
+        if (!CryptographicOperations.FixedTimeEquals(expected, token[sizeof(long)..])) return false;
+        var serial = BinaryPrimitives.ReadInt64BigEndian(token);
+        if (serial <= 0) return false;
+        id = new WorkId(this, serial);
+        return true;
+    }
 
     // 每个运行实例独立跟踪同步验证器所在的线程。只在调用的栈帧存活期间占用槽位，
     // 其他线程仍可并发读取同一不可变快照，不能误投毒无关操作。

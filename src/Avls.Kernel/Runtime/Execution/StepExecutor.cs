@@ -104,7 +104,7 @@ internal sealed class StepExecutor
                 currentRoot.Now,
                 currentRoot.Revision,
                 Commit: null,
-                Diagnostic: $"SameInstantWorkCount reached limit ({effectiveLimit}) at instant {currentRoot.Now}.");
+                Diagnostic: $"SameInstantWorkCount reached limit ({effectiveLimit}) at instant {currentRoot.Now}.") { Limit = BudgetLimit.SameInstant };
 
             return new StepExecutionOutcome(
                 currentRoot,

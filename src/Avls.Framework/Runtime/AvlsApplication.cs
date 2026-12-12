@@ -23,7 +23,20 @@ public sealed record CommitInfo(string Source, string? Code, TimeSpan Now, long 
 /// <param name="Revision">最后提交的版本。</param>
 /// <param name="Steps">实际步数。</param>
 /// <param name="Commits">本次推进内的连续发布记录。</param>
-public sealed record AdvanceResult(CallStatus Status, TimeSpan Now, long Revision, int Steps, IReadOnlyList<CommitInfo> Commits);
+public sealed record AdvanceResult(CallStatus Status, TimeSpan Now, long Revision, int Steps, IReadOnlyList<CommitInfo> Commits)
+{
+    /// <summary>此次推进实际触及的限制，可同时命中多个预算。</summary>
+    /// <value>没有中断时为零。</value>
+    public BudgetLimit Limit { get; init; }
+
+    /// <summary>用户或时钟请求的原目标。</summary>
+    /// <value>短预算让出后继续推进到这一时刻。</value>
+    public TimeSpan Target { get; init; }
+
+    /// <summary>触及同刻硬限制时仍待处理的到期数量。</summary>
+    /// <value>取自受阻快照，授额前仍须重检。</value>
+    public int RemainingDue { get; init; }
+}
 
 /// <summary>一个应用持有唯一运行实例和宿主，业务插件只获取各自回调上下文。</summary>
 /// <remarks>显式启动。启动和停止串行且幂等，停止后不能重启。手动和定时目标共用同一推进互斥门。</remarks>
@@ -46,6 +59,9 @@ public sealed class AvlsApplication : IAsyncDisposable
     private long _anchor;
     private TimeSpan _logicalBase;
     private bool _paused;
+    // 暂停信号与倍率共享时钟锁。这里只保存当前暂停周期的等待者，关停通过 Stopping 唤醒。
+    private TaskCompletionSource? _resumeSignal;
+    private readonly IReadOnlySet<string> _models;
     // 只计已成功启动的前缀，失败项由其自身释放尚未交付的资源。
     private int _started;
     private volatile bool _stopped;
@@ -55,7 +71,8 @@ public sealed class AvlsApplication : IAsyncDisposable
     private Task _clock = Task.CompletedTask;
 
     internal AvlsApplication(KernelRuntime runtime, Bindings bindings, Dictionary<string, ExternalPrincipalId> external,
-        IPluginLifetime[] lifetimes, BoundedKernelHostOptions options, TimeSpan? period, double speed, TimeProvider source)
+        IPluginLifetime[] lifetimes, BoundedKernelHostOptions options, TimeSpan? period, double speed, TimeProvider source,
+        IReadOnlySet<string> models)
     {
         _runtime = runtime;
         _table = bindings;
@@ -65,6 +82,7 @@ public sealed class AvlsApplication : IAsyncDisposable
         _period = period;
         _speed = speed;
         _source = source;
+        _models = models;
     }
 
     /// <summary>创建独立的一次性装配器。</summary>
@@ -99,7 +117,7 @@ public sealed class AvlsApplication : IAsyncDisposable
     /// <param name="principal">配置时声明的外部名称，不能冒充插件。</param>
     /// <returns>只能以绑定身份发起操作的客户端。</returns>
     public CapabilityClient Client(string principal) => _external.TryGetValue(principal, out var id)
-        ? new(_runtime.CreateClient(id), Host, _table)
+        ? new(_runtime.CreateClient(id), Host, _table, _models.Contains(principal))
         : throw new UnauthorizedAccessException("未登记的外部身份。");
 
     /// <summary>依次启动插件，全部完成后再开启宿主和时钟。</summary>
@@ -149,21 +167,28 @@ public sealed class AvlsApplication : IAsyncDisposable
         finally { await StopAsync().ConfigureAwait(false); }
     }
 
-    /// <summary>发起一次有界推进。手动模式预算耗尽时再次提交同一目标即可继续。</summary>
+    /// <summary>发起一次有界推进。步数或提交数耗尽时继续原目标，同刻硬限制需受信恢复。</summary>
     /// <param name="target">目标绝对时刻。</param>
     /// <param name="ct">取消本次请求，不撤销已有提交。</param>
     /// <returns>实际结算版本与提交序列。</returns>
     public Task<AdvanceResult> AdvanceToAsync(TimeSpan target, CancellationToken ct = default) =>
         Advance(target, false, ct);
 
-    private async Task<AdvanceResult> Advance(TimeSpan target, bool automatic, CancellationToken ct)
+    private async Task<AdvanceResult> Advance(TimeSpan target, bool automatic, CancellationToken ct, bool recovering = false)
     {
         var host = Host;
+        host.EnsureOutsideCallback();
         await _advance.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            // 其他显式推进可能抢先抵达。只有自动请求会钳制过时目标，手动回退仍报错。
-            if (automatic && target < Now) target = Now;
+            // 其他显式推进可能抢先抵达。只有自动请求和原目标恢复会钳制过时目标，手动回退仍报错。
+            if (automatic || recovering)
+            {
+                // 暂停时不持有推进门。返回控制到原循环，等恢复后继续同一个目标。
+                lock (_clockSync)
+                    if (_paused) return new(CallStatus.Accepted, Now, Revision, 0, []) { Target = target };
+                if (target < Now) target = Now;
+            }
             var receipt = await host.AdvanceToAsync(new(target.Ticks), ct).ConfigureAwait(false);
             if (automatic && receipt.StopReason == ExecutionStopReason.BudgetExhausted)
                 Interlocked.Increment(ref _automaticBudgetExhaustions);
@@ -176,9 +201,47 @@ public sealed class AvlsApplication : IAsyncDisposable
             };
             return new(status, TimeSpan.FromTicks(receipt.EndNow.Ticks), receipt.EndRevision.Value,
                 receipt.StepsExecuted, receipt.Commits.Select(c => new CommitInfo(c.Source.ToString(),
-                    c.Rejection?.Code, TimeSpan.FromTicks(c.Instant.Ticks), c.Revision.Value, c.WorkId?.IssuanceSerial)).ToArray());
+                    c.Rejection?.Code, TimeSpan.FromTicks(c.Instant.Ticks), c.Revision.Value, c.WorkId?.IssuanceSerial)).ToArray())
+            {
+                Limit = receipt.Limit,
+                Target = target,
+                RemainingDue = receipt.RemainingDue
+            };
         }
         finally { _advance.Release(); }
+    }
+
+    /// <summary>查看当前同刻受阻凭据，仅限受信应用。</summary>
+    /// <value>无未解除的同刻受阻时为空，暂停与真实故障独立报告。</value>
+    public WorkBlock? Blocked => _host?.Blocked;
+
+    /// <summary>为本次受阻追加有限额度，并通过原推进门继续目标。相同凭据至多成功一次。</summary>
+    /// <param name="block">本应用当前受阻凭据。</param>
+    /// <param name="additional">严格为正的增量。</param>
+    /// <returns>凭据过期、额度不足或已经停止时为空。暂停时仅确认授额，自动时钟在恢复后继续。</returns>
+    /// <remarks>手动模式下如再次耗尽普通预算，继续推进返回的 Target。受阻期间不保留推进门。</remarks>
+    public async Task<AdvanceResult?> RecoverAsync(WorkBlock block, int additional)
+    {
+        // 1. 先在宿主安全点消费凭据。回调重入会在等待任何门之前被拒绝。
+        if (_stopped || _host is not { } host || !host.TryGrant(block, additional)) return null;
+        // 2. 仅即时工作时也要推进 Now。与已唤醒的时钟共用推进门，先后到达不会重复执行。
+        try
+        {
+            return await Advance(block.Target, false, Stopping, recovering: true).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_stopped) { return null; }
+        catch (InvalidOperationException) when (_stopped) { return null; }
+    }
+
+    /// <summary>受信应用管理取消。通过原宿主排队和工作实例核验，不向插件或模型交付管理能力。</summary>
+    /// <param name="work">本次运行签发的引用。</param>
+    /// <param name="ct">接纳前可撤销的排队信号。</param>
+    /// <returns>处理成功时携带是否实际移除的布尔值。</returns>
+    public async Task<CallResult<bool>> CancelAsAdminAsync(WorkRef work, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return CapabilityClient.CancellationResult(
+            await Host.SubmitCancelAsAdminAsync(work.Id, ct).ConfigureAwait(false));
     }
 
     // 以一个固定锚点计算累计时间，不按唤醒次数累加。暂停和变速时才重建锚点。
@@ -194,6 +257,13 @@ public sealed class AvlsApplication : IAsyncDisposable
             var elapsedTarget = Target(stamp);
             _logicalBase = elapsedTarget < Now ? Now : elapsedTarget;
             _anchor = stamp;
+            if (paused == true && !_paused)
+                _resumeSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (paused == false)
+            {
+                _resumeSignal?.TrySetResult();
+                _resumeSignal = null;
+            }
             _paused = paused ?? _paused;
             _speed = speed ?? _speed;
         }
@@ -230,15 +300,27 @@ public sealed class AvlsApplication : IAsyncDisposable
                 // 1. 保留本次目标直至完成，不让更晚的计时器通知覆盖尚未抵达的边界。
                 while (!Stopping.IsCancellationRequested)
                 {
-                    var previous = Revision;
+                    Task? resumed;
+                    lock (_clockSync) resumed = _resumeSignal?.Task;
+                    if (resumed is not null)
+                    {
+                        await resumed.WaitAsync(Stopping).ConfigureAwait(false);
+                        continue;
+                    }
                     var result = await Advance(target, true, Stopping).ConfigureAwait(false);
                     if (result.Status == CallStatus.Succeeded) break;
+                    if (result.Status == CallStatus.Accepted) continue;
                     if (result.Status != CallStatus.BudgetExhausted)
                         throw new InvalidOperationException($"自动推进停止，状态为 {result.Status}。");
 
-                    // 2. 同刻硬预算需要人工处理。无新提交时停止，避免永远空转。
-                    if (result.Revision == previous) throw new InvalidOperationException("同刻工作预算耗尽，推进无进展。");
-                    await Task.Yield();
+                    // 2. 短预算让出即可。硬限制以宿主发布的代次为准，无关接纳也会改变 Revision。
+                    //    Advance 已释放推进门；先授额后订阅时，凭据已解除或其任务已完成。
+                    if (result.Limit.HasFlag(BudgetLimit.SameInstant))
+                    {
+                        if (_host?.Blocked is { } block)
+                            await block.Released.WaitAsync(Stopping).ConfigureAwait(false);
+                    }
+                    else await Task.Yield();
                 }
             }
         }

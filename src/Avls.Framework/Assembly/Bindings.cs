@@ -178,6 +178,27 @@ public sealed partial class PluginBuilder
     public void Transaction<TArgs, TResult>(string name, string description, Access modes, bool consumable,
         bool exported, Func<PluginReadContext, bool>? available, Func<PluginTransactionContext, TArgs, TResult> handler,
         bool nullableResult, string? resultNullability = null)
+        => DeclareTransaction(name, description, modes, consumable, exported, available, handler,
+            nullableResult, resultNullability);
+
+    /// <summary>声明事务并保留拒绝策略是否出现在源码中的信息，供完整装配核验。</summary>
+    /// <remarks>旧版布尔接口同样委托到这里。声明意图只在构建阶段存在，运行期最终授权归内核。</remarks>
+    /// <typeparam name="TArgs">处理器的输入记录。</typeparam>
+    /// <typeparam name="TResult">返回类型，空返回使用 <see cref="VoidResult"/>。</typeparam>
+    /// <param name="name">当前插件内部名称。</param>
+    /// <param name="description">导出时必需的用途说明。</param>
+    /// <param name="modes">命令可用的触发模式。</param>
+    /// <param name="consumable">空表示未声明，假表示显式必达，真表示可消费拒绝。</param>
+    /// <param name="exported">是否允许配置授权与动态条件。</param>
+    /// <param name="available">只读动态条件，为空时不设门控。</param>
+    /// <param name="handler">同步执行的命令回调。</param>
+    /// <param name="nullableResult">结果是否允许空值。</param>
+    /// <param name="resultNullability">嵌套集合元素的引用可空性。</param>
+    /// <exception cref="InvalidOperationException">声明阶段已结束，或名称、说明、数据契约无效。</exception>
+    /// <exception cref="ArgumentException">触发模式无效或为私有命令设置了公开门控。</exception>
+    public void DeclareTransaction<TArgs, TResult>(string name, string description, Access modes, bool? consumable,
+        bool exported, Func<PluginReadContext, bool>? available, Func<PluginTransactionContext, TArgs, TResult> handler,
+        bool nullableResult, string? resultNullability = null)
     {
         var full = Define(name, "transaction");
         if (description.Length > 512 || (exported && string.IsNullOrWhiteSpace(description)))
@@ -186,11 +207,13 @@ public sealed partial class PluginBuilder
         var output = new ContractCodec<TResult>(nullableResult, collectionNullability: resultNullability);
         if (modes == Access.None || (modes & ~(Access.Invoke | Access.Execute | Access.Schedule | Access.Predict)) != 0)
             throw new ArgumentException("事务触发模式无效。");
+        _policies.Add((full, false), new(exported, available is not null, consumable,
+            input.BindingSchema, output.BindingSchema));
         _declare.Add((kernel, table, owner) =>
         {
             var handle = kernel.RegisterTransaction(owner, new(Id), new(name),
                 (ctx, bytes) => output.Encode(handler(new(table, Id, ctx), input.Decode(bytes))),
-                (TransactionPermissions)modes, new(consumable ? RejectionPolicy.Consumable : RejectionPolicy.MustSucceed,
+                (TransactionPermissions)modes, new(consumable == true ? RejectionPolicy.Consumable : RejectionPolicy.MustSucceed,
                     input.Validate, output.Validate));
             table.Add(new Operation(new(full, description, input.Schema, output.Schema, _version, modes, 0, default),
                 handle, null, typeof(TResult), bytes => output.Decode(bytes)));
@@ -217,6 +240,8 @@ public sealed partial class PluginBuilder
             throw new InvalidOperationException("能力描述为空或过长。");
         var input = new ContractCodec<TArgs>();
         var output = new ContractCodec<TResult>(nullableResult, collectionNullability: resultNullability);
+        _policies.Add((full, true), new(exported, available is not null, null,
+            input.BindingSchema, output.BindingSchema));
         _declare.Add((kernel, table, owner) =>
         {
             var handle = kernel.RegisterQuery(owner, new(Id), new(name),
@@ -254,10 +279,10 @@ public sealed partial class PluginBuilder
                     _bind.Add((_, table, _) => table.Missing(Id, id));
                     continue;
                 }
-                throw new InvalidOperationException($"缺少必需插件 {id}。");
+                throw new InvalidOperationException($"消费者 {Id} 要求提供者 {id}，实际未安装。");
             }
             if (dependency.Version is { } version && version != provider._version)
-                throw new InvalidOperationException($"插件 {id} 版本不兼容。");
+                throw new InvalidOperationException($"消费者 {Id} 要求提供者 {id} 版本 {version}，实际为 {provider._version}。");
         }
     }
 
@@ -290,6 +315,8 @@ public sealed partial class PluginBuilder
             else kernel.GrantAccess(op.Transaction!.Value, who, (CapabilityAccessModes)modes);
         }
         _grants.Clear();
+        _policies.Clear();
+        _requirements.Clear();
         _readers.Clear();
         _declare.Clear();
         _bind.Clear();

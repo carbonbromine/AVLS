@@ -96,11 +96,11 @@ flowchart TD
 | `BoundedKernelHost(KernelDriverLease / KernelRuntime, options?, autoDrive)` | 构造完成的宿主实例 | 租约为 `null` 抛 `ArgumentNullException`；已释放租约抛 `ObjectDisposedException`；`runtime` 已被占用抛 `InvalidOperationException`；任意配置 `<= 0` 抛 `ArgumentOutOfRangeException` | `autoDrive: false` 禁用后台循环，供 `PumpOnce()` 确定性步进 |
 | `SubmitExecuteAsync(client, handle, args, ct)` | `Task<ExecuteReceipt>` | 关闭返回 `Closed`；预取消返回 `Cancelled`；`TryPrepareExecute` 失败返回 `Rejected`；队满返回 `BudgetExhausted`；运行时故障/预算耗尽返回 `Faulted`/`BudgetExhausted`（保留已接纳 `WorkId`） | 绝不无限挂起在途任务 |
 | `SubmitScheduleAsync(client, handle, args, dueAt, policyOverride?, ct)` | `Task<AdmissionReceipt>` | 关闭返回 `Closed`；预取消返回 `Cancelled`；静态鉴权/策略覆盖越权/输入验证失败/`dueAt < Now`/公共不可用返回 `Rejected`；队满返回 `BudgetExhausted` | 接纳成功不等于已执行 |
-| `SubmitCancelAsync(client, workId, ct)` / `SubmitCancelAsAdminAsync(workId, ct)` | `Task<CancelReceipt>` | 关闭返回 `Closed`；`ct` 取消排队请求将任务置为 Canceled；队满返回 `CancelStatus.Faulted` 附容量诊断；其余按内核 `Cancel` / `CancelAsAdmin` 语义返回 | 普通客户端仅可使用 `SubmitCancelAsync` |
+| `SubmitCancelAsync(client, workId, ct)` / `SubmitCancelAsAdminAsync(workId, ct)` | `Task<CancelReceipt>` | 关闭返回 `Closed`；`ct` 取消排队请求将任务置为 Canceled；队满返回 `CancelStatus.BudgetExhausted` 和 `Limit=Ingress`；其余按内核 `Cancel` / `CancelAsAdmin` 语义返回 | 普通客户端仅可使用 `SubmitCancelAsync` |
 | `AdvanceToAsync(target, maxSteps?, maxCommits?, ct)` | `Task<AdvanceReceipt>` | `maxSteps`/`maxCommits <= 0` 或 `target < Now` 抛 `ArgumentOutOfRangeException`；并发双推进抛 `InvalidOperationException`；关闭/故障返回对应 `StopReason`；`ct` 取消置任务为 Canceled | 受双总预算约束（R31-F03），返回连续提交列表 |
 | `PumpOnce()` | `bool`（本切片是否处理了任何工作） | 若宿主已关闭返回 `false` | 同步获取 `_sliceGate` 执行单个完整切片 |
 | `TryClearFault(out string? diagnostic)` | `bool` | 宿主/内核已关闭或未处于 `Faulted` 返回 `false`；否则在 `_sliceGate` 下经 `_lease.TryClearFault` 恢复为 `Running` | 允许宿主安全执行故障恢复而不释放独占租约 |
-| `GrantExtraSameInstantWork(int additionalAllowance)` | `void` | `additionalAllowance <= 0` 抛 `ArgumentOutOfRangeException`；宿主/租约已关闭抛 `InvalidOperationException` | 在 `_sliceGate` 下经 `_lease.GrantExtraSameInstantWork` 放行同刻额度 |
+| `GrantExtraSameInstantWork(int additionalAllowance)` | `void` | `additionalAllowance <= 0` 抛 `ArgumentOutOfRangeException`；宿主/租约已关闭抛 `InvalidOperationException` | 同刻追加次数和总量受限，超过限制抛 InvalidOperationException。异步控制器应使用带代次的 TryGrant |
 | `CloseAsync()` / `Dispose()` | `Task` / `void` | 幂等安全，可并发多次调用共享同一 `_closeTask` | 释放全部排队与在途等待者，关闭内核并释放 `KernelDriverLease` |
 | `GetSnapshot()` / `GetPendingWorkSnapshot()` / `ReadCommitHistory(from)` / `PendingIngressCount` / `Status` | 对应只读诊断快照与计数 | 无锁或短锁读取，不阻塞驱动切片 | 仅限持有宿主实例的受信管理/观测层 |
 
@@ -159,3 +159,9 @@ await host.CloseAsync();
 R3.1 拆出独立有界宿主。R4 合并执行和调度的重复入口，所有 Execute 等待者按工作号使用一个结果类型，取消物理回收、双预算和关闭顺序保持。租约在已占用的直接驱动期间无法取得。
 
 控制入口调用 `KernelDriverLease.EnsureOutsideCallback()`，先通过内核现有线程栈判定重入，随后才允许等待切片、排队取消或改变关闭状态。否则回调内的 PumpOnce 会等待当前线程持有的门。见 `HostAndReentrancyR31Tests.C04_HostDefersValidationAndRejectsRecursiveControlBeforeWaiting`，同时验证超长载荷不占槽、排队取消不验证、合法长度的非法内容只在安全点拒绝。
+
+### R4.1 同刻恢复与等待者
+
+`WorkBlock.cs` 保存一代受阻凭据及累计上限。`Blocked` 为空表示没有已观察到的硬限制。`TryGrant(WorkBlock block, int additional)` 先检查回调重入，在切片安全点重验对象身份、时刻、余量和运行状态。非正增量抛异常，重复、超额、关闭及跨实例返回 false。批准后原目标由控制器继续。`Released` 仅是复查信号，已解除时立即可等待。取消到期项、正常恢复或关闭都不会重建宿主。等待者回调异步派发，切片和推进门不跨受阻等待持有。
+
+旧 `GrantExtraSameInstantWork` 用于受信同步管理，共用每时刻额度和次数。不要把它直接交给会重发的异步输入。`WorkBlock.Due` 是首次受阻时的到期数，`AdvanceReceipt.RemainingDue` 取当次切片的精确到期数。统计按有序索引扫描到首项未来工作。`CollectCancelledInFlightWaiters` 只处理本次根发布的取消明细，成本与实际取消数成正比。参见 `RecoveryTests` 与 `HostFairnessAndConcurrencyTests.R41_IngressLimitNeverIssuesWorkOrReportsKernelFault`。

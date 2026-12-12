@@ -12,17 +12,20 @@ namespace Avls.Framework;
 
 /// <summary>受限的外部调用入口，持有者不能替换身份或获得管理快照。</summary>
 /// <remarks>慢速推理应在调用之间完成。发现结果只是一个版本的视图，执行时再次鉴权。</remarks>
-public sealed class CapabilityClient
+public sealed partial class CapabilityClient
 {
     private readonly RuntimeClient _client;
     private readonly BoundedKernelHost _host;
     private readonly Bindings _table;
 
-    internal CapabilityClient(RuntimeClient client, BoundedKernelHost host, Bindings table)
+    private readonly bool _model;
+
+    internal CapabilityClient(RuntimeClient client, BoundedKernelHost host, Bindings table, bool model = false)
     {
         _client = client;
         _host = host;
         _table = table;
+        _model = model;
     }
 
     /// <summary>列出当前主体在一个已提交根上可用的工具。</summary>
@@ -138,7 +141,11 @@ public sealed class CapabilityClient
         var r = await _host.SubmitExecuteAsync(_client, handle, bytes, ct).ConfigureAwait(false);
         return new(Map(r.Status), r.SettlementRevision.Value, TimeSpan.FromTicks(r.Now.Ticks), r.HasResult,
             r.HasResult ? op.DecodeAs<T>(r.Result!, json) : default, r.WorkId?.IssuanceSerial,
-            r.Rejection?.Code, r.AdmissionRevision.Value);
+            r.Rejection?.Code, r.AdmissionRevision.Value)
+        {
+            Limit = r.Limit,
+            Work = r.WorkId is { } id ? new(id, _client.Principal) : null
+        };
     }
 
     /// <summary>请求登记一个到期动作，执行时复核动态条件。</summary>
@@ -164,7 +171,11 @@ public sealed class CapabilityClient
             _ => CallStatus.Rejected
         };
         return new(status, r.Revision.Value, TimeSpan.FromTicks(r.Now.Ticks), WorkId: r.WorkId?.IssuanceSerial,
-            AdmissionRevision: r.Revision.Value);
+            AdmissionRevision: r.Revision.Value)
+        {
+            Limit = r.Limit,
+            Work = r.WorkId is { } id ? new(id, _client.Principal) : null
+        };
     }
 
     private static CallStatus Map(ExecuteStatus status) => status switch

@@ -109,7 +109,15 @@ public sealed record CommitRecord(
     TransactionHandle? Transaction,
     TransactionOutcome Outcome,
     RejectionReason? Rejection,
-    string? Diagnostic);
+    string? Diagnostic)
+{
+    /// <summary>由本次根执行实际撤销的已接纳工作，按取消顺序排列。</summary>
+    /// <remarks>
+    /// 只有成功提交的根操作才发布此列表，数量不超过根开始时的待处理数。同一草稿中新排后撤的工作尚未对外生效。
+    /// 独立取消仍使用原有的 <see cref="CommitSource.Cancel"/> 和 <see cref="WorkId"/>。历史过期后无法据此推断终态。
+    /// </remarks>
+    public IReadOnlyList<WorkId> CancelledWork { get; internal init; } = Array.Empty<WorkId>();
+}
 
 /// <summary>
 /// 当事务处理函数调用 <see cref="TransactionContext.Reject"/> 时抛出，用于立即中断当前执行流。

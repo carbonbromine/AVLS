@@ -36,7 +36,63 @@ internal static class Program
         await Day(1);
         await Day(1440);
         await AcceleratedDay();
+        await Recovery();
         Console.WriteLine($"peak_working_set_bytes={Peak()}");
+    }
+
+    // 在同一运行上每次前进一个 tick 重置同刻预算，避免把创建装配、宿主或定时器的成本算入恢复。
+    private static async Task Recovery()
+    {
+        await using var app = AvlsApplication.CreateBuilder().UseManualClock().AddPrincipal("probe")
+            .AddPlugin(new Checkpoints()).WithRuntimeLimits(1, 2, 1, 1, 8).Build();
+        await app.StartAsync();
+        var client = app.Client("probe");
+        List<double> admission = [], blocked = [], limited = [], resumed = [];
+        long a = 0, b = 0, c = 0, d = 0;
+        for (int i = -Warmup; i < Samples; i++)
+        {
+            // 1. 两个同刻工作先填满待处理表，第三项未接纳。四个窗口分别测量，预热不计入样本。
+            var now = app.Now;
+            long bytes = GC.GetTotalAllocatedBytes(true);
+            long stamp = Stopwatch.GetTimestamp();
+            var first = await client.ScheduleAsync("checkpoints.mark", now);
+            var second = await client.ScheduleAsync("checkpoints.mark", now);
+            Record(admission, ref a, i, bytes, stamp);
+            Check(first.Status == CallStatus.Accepted && second.Status == CallStatus.Accepted, "双项接纳失败");
+
+            bytes = GC.GetTotalAllocatedBytes(true);
+            stamp = Stopwatch.GetTimestamp();
+            var full = await client.ScheduleAsync("checkpoints.mark", now);
+            Record(limited, ref b, i, bytes, stamp);
+            Check(full.Limit == Avls.Kernel.Runtime.Execution.BudgetLimit.Pending && full.Work is null, "容量应拒绝接纳");
+
+            // 2. 仅处理一个工作后受阻。追加一次应恰好清空剩余工作并兑现原目标。
+            bytes = GC.GetTotalAllocatedBytes(true);
+            stamp = Stopwatch.GetTimestamp();
+            var stop = await app.AdvanceToAsync(now + TimeSpan.FromTicks(1));
+            Record(blocked, ref c, i, bytes, stamp);
+            Check(stop.RemainingDue == 1 && app.Blocked != null && stop.Steps == 1, "同刻限制未生效");
+            bytes = GC.GetTotalAllocatedBytes(true);
+            stamp = Stopwatch.GetTimestamp();
+            var result = await app.RecoverAsync(app.Blocked!, 1);
+            Record(resumed, ref d, i, bytes, stamp);
+            Check(result?.Status == CallStatus.Succeeded && app.Now == stop.Target &&
+                app.PendingWorkCount == 0 && client.Inspect(second.Work!) == WorkState.Committed, "原工作未结算");
+        }
+
+        Print("recovery admit_pair", admission, a);
+        Print("recovery pending_full", limited, b);
+        Print("recovery block", blocked, c);
+        Print("recovery grant_and_advance", resumed, d);
+
+        static void Record(List<double> times, ref long total, int sample, long start, long stamp)
+        {
+            double us = Stopwatch.GetElapsedTime(stamp).TotalMicroseconds;
+            long allocated = GC.GetTotalAllocatedBytes(true) - start;
+            if (sample < 0) return;
+            times.Add(us);
+            total += allocated;
+        }
     }
 
     internal static long Peak()

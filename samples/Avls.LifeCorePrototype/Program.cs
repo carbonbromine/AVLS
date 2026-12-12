@@ -101,3 +101,28 @@ await using (var app = await LifeScenarios.HealthAsync(fast: true))
 }
 
 Console.WriteLine($"[L07] {await SevenDaySimulation.RunAsync()}");
+
+// 模型只拿到两个动作。以下推进、审计和控制权始终由受信宿主持有。
+await using (var day = await ContinuousLife.CreateAsync())
+{
+    var app = day.Runtime;
+    var model = day.Model;
+    async Task Choose(int minute, string action)
+    {
+        Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(minute))).Status, CallStatus.Succeeded);
+        var view = model.Observe() ?? throw new InvalidOperationException("主观观察不可用。");
+        if (await model.SubmitAsync(new(view.Turn, $"k{minute}", action, view.Target)) != "已接收")
+            throw new InvalidOperationException("模型会话无法送达。");
+    }
+    await Choose(0, "write");
+    await Choose(10, "move");
+    await Choose(27, "read");
+    await Choose(60, "write");
+    Expect((await app.AdvanceToAsync(start + TimeSpan.FromDays(8))).Status, CallStatus.Succeeded);
+    var audit = app.Client("audit");
+    var routine = Read<RoutineState>(audit, "routine.inspect");
+    var decisions = Read<DecisionLog>(audit, "mind.inspect");
+    if (decisions.Charges != 4 || routine.Sleeps != 8 || routine.Meals != 24 || routine.Rests != 24)
+        throw new InvalidOperationException("连续八日场景结算不符。");
+    Console.WriteLine($"[R4.1] Decisions={decisions.Charges}, Meals={routine.Meals}, Rests={routine.Rests}, Sleeps={routine.Sleeps}");
+}

@@ -31,7 +31,8 @@ public sealed class TransactionAttribute(string name) : Attribute
     /// <summary>选择可触发该命令的入口，跨所有者访问还需导出和授权。</summary>
     public Access Modes { get; set; } = Access.Invoke;
 
-    /// <summary>指定业务拒绝是否允许仅消费工作并回滚草稿，默认按必要工作处理。</summary>
+    /// <summary>业务拒绝时是否允许仅消费工作并回滚草稿。省略时保留必要工作语义。</summary>
+    /// <remarks>严格装配要求动态导出的执行或排期命令明确选择，模型意图必须显式为真。投毒始终是协议故障。</remarks>
     public bool Consumable { get; set; }
 }
 

@@ -32,6 +32,7 @@ public sealed record AdviceReport(List<AdviceRequest> Requests, List<string> App
 [Plugin("cognition")]
 public sealed partial class AdvicePlugin : IAvlsPlugin
 {
+    private static readonly StateRef<int> LastId = StateRef.Define("last_id", 0);
     private static readonly StateRef<AdviceReport> Ledger = StateRef.Define("ledger", new AdviceReport([], [], []));
 
     /// <summary>模型可读待处理项和提交建议，不能写入超时日志。</summary>
@@ -52,10 +53,13 @@ public sealed partial class AdvicePlugin : IAvlsPlugin
     private void Create(PluginTransactionContext ctx, [Description("刺激摘要")] string reason)
     {
         var ledger = ctx.States.Get(Ledger);
-        int id = ledger.Requests.Count + 1;
+        // 次序来自独立单调序号，淘汰历史不重用身份。活跃请求满时拒绝可选复核。
+        if (ledger.Requests.Count(r => r.Status == CognitiveRequestStatus.Pending) >= Retention.ActiveLimit) return;
+        int id = checked(ctx.States.Get(LastId) + 1);
+        ctx.States.Set(LastId, id);
         var expiry = ctx.Now + TimeSpan.FromMinutes(5);
         var route = ctx.Query<RouteView>("travel.get_route_status");
-        ledger.Requests.Add(new(id, route.RouteGeneration, reason, ctx.Now.Ticks, expiry.Ticks, CognitiveRequestStatus.Pending, null));
+        ledger.Requests.Add(new(id, route.RouteGeneration, Retention.Summary(reason), ctx.Now.Ticks, expiry.Ticks, CognitiveRequestStatus.Pending, null));
         ctx.States.Set(Ledger, ledger);
         ctx.Schedule("timeout", expiry, new { id });
     }
@@ -65,16 +69,19 @@ public sealed partial class AdvicePlugin : IAvlsPlugin
     {
         // 1. 同刻到站边界先于到期任务。响应已完成时只消费排期，不能覆盖既有结果。
         var ledger = ctx.States.Get(Ledger);
-        var request = ledger.Requests[id - 1];
+        int index = ledger.Requests.FindIndex(r => r.RequestId == id);
+        if (index < 0) return;
+        var request = ledger.Requests[index];
         if (request.Status != CognitiveRequestStatus.Pending) return;
         var route = ctx.Query<RouteView>("travel.get_route_status");
         bool atStop = route.Phase == TravelPhase.AtStopB;
-        ledger.Requests[id - 1] = request with
+        ledger.Requests[index] = request with
         {
             Status = CognitiveRequestStatus.TimedOutFallback,
             Resolution = atStop ? "fallback:clinic-route-from-StopB" : "fallback:ack"
         };
-        ledger.TimeoutAuditLog.Add($"timeout_fallback@{ctx.Now}:location={route.Location}:stopB_already_arrived={atStop}");
+        Retention.Append(ledger.TimeoutAuditLog, $"timeout_fallback@{ctx.Now}:location={route.Location}:stopB_already_arrived={atStop}", 32);
+        Retention.Trim(ledger.Requests);
         ctx.States.Set(Ledger, ledger);
         // 2. 只在已抵达乙站的严重事件中安排后续行程，普通复查超时不得重复请求重症照护。
         if (atStop && request.Reason == "acute-severe-illness-on-bus")
@@ -96,8 +103,9 @@ public sealed partial class AdvicePlugin : IAvlsPlugin
         // 1. 响应序号、时效和路线各自校验，不能用时间新鲜度代替路线代次。
         var ledger = ctx.States.Get(Ledger);
         if (ledger.AppliedKeys.Contains(responseKey)) return "duplicate-idempotent";
-        if (requestId > ledger.Requests.Count) ctx.Reject("REQUEST_NOT_FOUND", "请求不存在。");
-        var request = ledger.Requests[requestId - 1];
+        int index = ledger.Requests.FindIndex(r => r.RequestId == requestId);
+        if (index < 0) ctx.Reject("REQUEST_NOT_FOUND", "请求不存在。");
+        var request = ledger.Requests[index];
         if (request.Status == CognitiveRequestStatus.TimedOutFallback || ctx.Now.Ticks > request.ExpiresAt)
             ctx.Reject("REQUEST_EXPIRED", "已到期。");
         if (request.Status != CognitiveRequestStatus.Pending) return "already-settled-idempotent";
@@ -116,8 +124,9 @@ public sealed partial class AdvicePlugin : IAvlsPlugin
         }
 
         // 3. 只有成功动作能消耗请求和幂等键，任何上层拒绝都回滚二者。
-        ledger.AppliedKeys.Add(responseKey);
-        ledger.Requests[requestId - 1] = request with { Status = CognitiveRequestStatus.Completed, Resolution = actionName };
+        Retention.Append(ledger.AppliedKeys, responseKey, 16);
+        ledger.Requests[index] = request with { Status = CognitiveRequestStatus.Completed, Resolution = actionName };
+        Retention.Trim(ledger.Requests);
         ctx.States.Set(Ledger, ledger);
         return $"accepted:{actionName}";
     }

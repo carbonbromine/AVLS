@@ -103,3 +103,7 @@ if (!result.HasResult || result.Result?.ToArray()[0] != 0) throw new InvalidOper
 ## 8. 版本演进
 
 R3 引入不可变单根、草稿与拒绝结算。R3.1 增加三身份模型和线程级回调保护。2026-12-13 的 R4 将工作参数改为 `EncodedValue`，写入清单直接保存状态句柄，去掉公共路径标志，增加受限最终约束和只读回调期间暂停写权。
+
+### R4.1 批量排期与取消
+
+`TransactionSession.StageScheduleBatch` 复用单项的签发者、权限和动态可用性判定。按原根与草稿的差别记录已发布工作的真实取消，约束通过后才交付明细。详见[批量排期、预约取消及可选查询](batch_r41.md)和 `ScheduleBatchR41Tests`。

@@ -106,6 +106,21 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
         return root.PendingWork.TryPeekEarliestDue(root.Now, out _);
     }
 
+    // 仅在驱动安全点读取额外额度。同刻仍有到期工作才构成阻塞，恰好用完最后一份额度仍可前进。
+    internal bool IsSameInstantBlocked()
+    {
+        var root = ReadRoot();
+        return root.SameInstantWorkCount >= (long)_options.MaxSameInstantWork + _grantedExtraSameInstantWork
+            && root.PendingWork.TryPeekEarliestDue(root.Now, out _);
+    }
+
+    // 只在受阻回执上支付枚举成本。使用同一已发布根，避免后续取消改变诊断结果。
+    internal int DueCount()
+    {
+        var root = ReadRoot();
+        return root.PendingWork.CountDue(root.Now);
+    }
+
     private CommitRoot ReadRoot()
     {
         _scope.EnsureOutsideValidation();
@@ -397,7 +412,11 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
                         endRoot.Revision,
                         stepsExecuted,
                         commits,
-                        receipt.Diagnostic);
+                        receipt.Diagnostic)
+                    {
+                        Limit = receipt.Limit,
+                        RemainingDue = receipt.Limit.HasFlag(BudgetLimit.SameInstant) ? DueCount() : 0
+                    };
                 }
 
                 stepsExecuted++;
@@ -406,6 +425,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             var finalRoot = Volatile.Read(ref _currentRoot);
             var isCompleted = finalRoot.Now == target && !finalRoot.PendingWork.TryPeekEarliestDue(finalRoot.Now, out _);
 
+            bool blocked = !isCompleted && IsSameInstantBlocked();
             return new AdvanceReceipt(
                 isCompleted ? ExecutionStopReason.Completed : ExecutionStopReason.BudgetExhausted,
                 startRoot.Now,
@@ -416,7 +436,12 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
                 commits,
                 isCompleted
                     ? null
-                    : $"AdvanceTo reached maxSteps budget ({stepBudget}) before completing target {target}.");
+                    : $"AdvanceTo reached maxSteps budget ({stepBudget}) before completing target {target}.")
+            {
+                Limit = isCompleted ? BudgetLimit.None : BudgetLimit.Steps |
+                    (blocked ? BudgetLimit.SameInstant : BudgetLimit.None),
+                RemainingDue = blocked ? DueCount() : 0
+            };
         }
         finally
         {
@@ -746,7 +771,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
                     HasResult: false,
                     Result: default,
                     Rejection: detail.Rejection,
-                    Diagnostic: detail.Receipt.Diagnostic);
+                    Diagnostic: detail.Receipt.Diagnostic) { Limit = detail.Receipt.Limit };
             }
 
             if (detail.Receipt.StopReason != ExecutionStopReason.StepExecuted)
@@ -764,7 +789,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
                     HasResult: false,
                     Result: default,
                     Rejection: null,
-                    Diagnostic: detail.Receipt.Diagnostic);
+                    Diagnostic: detail.Receipt.Diagnostic) { Limit = detail.Receipt.Limit };
             }
 
             if (!Volatile.Read(ref _currentRoot).PendingWork.TryGet(workId, out _))
@@ -792,7 +817,10 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             HasResult: false,
             Result: default,
             Rejection: null,
-            Diagnostic: $"Execute exceeded MaxStepsPerAdvance ({_options.MaxStepsPerAdvance}) while draining preceding due work at {instantTarget}.");
+            Diagnostic: $"Execute exceeded MaxStepsPerAdvance ({_options.MaxStepsPerAdvance}) while draining preceding due work at {instantTarget}.")
+        {
+            Limit = BudgetLimit.Steps | (IsSameInstantBlocked() ? BudgetLimit.SameInstant : BudgetLimit.None)
+        };
     }
 
     private AdmissionReceipt AdmitPreparedWithoutDriverGuard(PreparedWorkRequest prepared)
@@ -872,7 +900,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
                 root.Now,
                 root.Revision,
                 null,
-                $"Pending work count reached MaxPendingWork ({_options.MaxPendingWork}).");
+                $"Pending work count reached MaxPendingWork ({_options.MaxPendingWork}).") { Limit = BudgetLimit.Pending };
         }
 
         if (root.Revision.Value == long.MaxValue)
@@ -1150,7 +1178,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             HasResult: false,
             Result: default,
             Rejection: null,
-            Diagnostic: admission.Diagnostic);
+            Diagnostic: admission.Diagnostic) { Limit = admission.Limit };
 
     private void PublishCommittedRoot(CommitRoot nextRoot, CommitRecord? record)
     {

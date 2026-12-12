@@ -14,14 +14,14 @@ namespace Avls.Framework.Generators;
 internal sealed class PluginChecks
 {
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
-    internal List<Diagnostic> Errors { get; } = [];
+    internal List<Diagnostic> Diagnostics { get; } = [];
 
     // 错误代码按修复位置划分。诊断消息只附着到源码符号，不拼接未经转义的 C# 片段。
     private void Error(Location? location, string code, string message)
     {
         var descriptor = new DiagnosticDescriptor(code, "无效的 AVLS 插件声明", "{0}",
             "AVLS", DiagnosticSeverity.Error, isEnabledByDefault: true);
-        Errors.Add(Diagnostic.Create(descriptor, location, message));
+        Diagnostics.Add(Diagnostic.Create(descriptor, location, message));
     }
 
     private void Error(ISymbol symbol, string code, string message) =>
@@ -170,8 +170,18 @@ internal sealed class PluginChecks
         {
             Error(method, "AVLS002", "事务触发模式须包含明确的命令入口，不能声明 Query。");
         }
-        return new Handler(method, query is not null, name, description, modes,
-            Option(marker, "Consumable") is true, exported, predicate);
+        // 4. NamedArguments 只包含源码实际写出的选项。缺省与显式 false 在旧内核的效果相同，
+        //    在严格模型装配中却有不同的声明责任。编译期尚无主体信息，只提示风险并保留原声明。
+        bool? consumable = Option(marker, "Consumable") as bool?;
+        if (command is not null && exported && predicate is not null && (modes & (1 | 4)) != 0 &&
+            consumable is null)
+        {
+            var risk = new DiagnosticDescriptor("AVLS010", "动态入口未声明拒绝策略",
+                "动态导出命令 {0} 可执行或排期，严格装配须显式指定 Consumable。",
+                "AVLS", DiagnosticSeverity.Info, isEnabledByDefault: true);
+            Diagnostics.Add(Diagnostic.Create(risk, method.Locations.FirstOrDefault(), name));
+        }
+        return new Handler(method, query is not null, name, description, modes, consumable, exported, predicate);
     }
 
     private void ValidateType(ITypeSymbol type, ISymbol member)

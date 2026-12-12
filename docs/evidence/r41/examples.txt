@@ -1,0 +1,31 @@
+正在确定要还原的项目…
+  已还原 .\TestResults\Handbook\Handbook.csproj (用时 87 毫秒)。
+  4 个项目(共 5 个)是最新的，无法还原。
+  Avls.Kernel -> .\src\Avls.Kernel\bin\Release\net9.0\Avls.Kernel.dll
+  Avls.Hosting -> .\src\Avls.Hosting\bin\Release\net9.0\Avls.Hosting.dll
+  Avls.Framework -> .\src\Avls.Framework\bin\Release\net9.0\Avls.Framework.dll
+  Avls.Framework.Generators -> .\src\Avls.Framework.Generators\bin\Release\net9.0\Avls.Framework.Generators.dll
+  Handbook -> .\TestResults\Handbook\bin\Release\net9.0\Handbook.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:01.16
+dispatch_dev_doc
+execution_dev_doc
+framework_dev_doc
+framework_dev_doc
+framework_generators_dev_doc
+hosting_dev_doc
+3
+primitives_dev_doc
+10
+scheduling_dev_doc
+state_dev_doc
+0 7
+transactions_dev_doc
+batch_r41
+policy_r41
+1
+Committed

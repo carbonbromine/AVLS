@@ -115,7 +115,10 @@ public enum CancelStatus
     Faulted = 4,
 
     /// <summary>运行时已关闭，无法提交新的取消变更。</summary>
-    Closed = 5
+    Closed = 5,
+
+    /// <summary>宿主接入队列满，此次取消没有接纳，原工作保持原状。</summary>
+    BudgetExhausted = 6
 }
 
 /// <summary>
@@ -131,7 +134,12 @@ public sealed record StepReceipt(
     LogicalInstant Now,
     Revision Revision,
     CommitRecord? Commit,
-    string? Diagnostic);
+    string? Diagnostic)
+{
+    /// <summary>由实际触限分支填入。无预算中断时为零，不能据此判断工作是否已接纳。</summary>
+    /// <value>同一切片可能同时触及步数、提交数与同刻限制。</value>
+    public BudgetLimit Limit { get; init; }
+}
 
 /// <summary>
 /// 描述一次 <see cref="KernelRuntime.AdvanceTo"/> 或宿主异步推进区间内全部真实提交的连续回执。
@@ -154,7 +162,16 @@ public sealed record AdvanceReceipt(
     Revision EndRevision,
     int StepsExecuted,
     IReadOnlyList<CommitRecord> Commits,
-    string? Diagnostic);
+    string? Diagnostic)
+{
+    /// <summary>同刻硬限制发生时，在驱动安全点统计的剩余到期工作量。</summary>
+    /// <value>仅当预算原因包含 SameInstant 时有效。</value>
+    public int RemainingDue { get; init; }
+
+    /// <summary>由实际触限分支填入。无预算中断时为零，不能据此判断工作是否已接纳。</summary>
+    /// <value>同一切片可能同时触及步数、提交数与同刻限制。</value>
+    public BudgetLimit Limit { get; init; }
+}
 
 /// <summary>
 /// 描述外部 <c>Schedule</c> 或接纳操作的结果回执。
@@ -171,7 +188,12 @@ public sealed record AdmissionReceipt(
     LogicalInstant Now,
     Revision Revision,
     CommitRecord? Commit,
-    string? Diagnostic);
+    string? Diagnostic)
+{
+    /// <summary>由实际触限分支填入。无预算中断时为零，不能据此判断工作是否已接纳。</summary>
+    /// <value>同一切片可能同时触及步数、提交数与同刻限制。</value>
+    public BudgetLimit Limit { get; init; }
+}
 
 /// <summary>
 /// 描述外部编码立即执行请求（<c>Execute</c>）从接纳到最终结算的完整回执。
@@ -194,7 +216,12 @@ public sealed record ExecuteReceipt(
     bool HasResult,
     EncodedValue? Result,
     RejectionReason? Rejection,
-    string? Diagnostic);
+    string? Diagnostic)
+{
+    /// <summary>由实际触限分支填入。无预算中断时为零，不能据此判断工作是否已接纳。</summary>
+    /// <value>同一切片可能同时触及步数、提交数与同刻限制。</value>
+    public BudgetLimit Limit { get; init; }
+}
 
 /// <summary>
 /// 描述外部取消待处理工作请求的结果回执。
@@ -211,7 +238,12 @@ public sealed record CancelReceipt(
     LogicalInstant Now,
     Revision Revision,
     CommitRecord? Commit,
-    string? Diagnostic);
+    string? Diagnostic)
+{
+    /// <summary>由实际触限分支填入。无预算中断时为零，不能据此判断工作是否已接纳。</summary>
+    /// <value>同一切片可能同时触及步数、提交数与同刻限制。</value>
+    public BudgetLimit Limit { get; init; }
+}
 
 /// <summary>
 /// 表示从有界提交历史缓冲区读取的一页连续提交记录，并显式报告是否发生覆盖缺口。
@@ -288,4 +320,23 @@ public sealed record DriverStepResult(
         return new(status, SettledWorkId, Receipt.Now, admissionRevision, Receipt.Revision, committed,
             committed ? Result : null, Rejection, Receipt.Diagnostic);
     }
+}
+
+/// <summary>区分驱动请求的短期预算与跨请求持续生效的硬限制。</summary>
+/// <remarks>允许多个标记同时出现。已完成目标优先，否则同刻限制需要受信处理。</remarks>
+[Flags]
+public enum BudgetLimit
+{
+    /// <summary>未触限。</summary>
+    None = 0,
+    /// <summary>宿主接入队列没有空槽，尚未接纳。</summary>
+    Ingress = 1,
+    /// <summary>工作索引已满，尚未签发工作。</summary>
+    Pending = 2,
+    /// <summary>本次请求的步数已用完。</summary>
+    Steps = 4,
+    /// <summary>本次请求的提交记录数已用完。</summary>
+    Commits = 8,
+    /// <summary>当前时刻仍有到期工作，但额度不足。</summary>
+    SameInstant = 16
 }

@@ -29,6 +29,9 @@ internal sealed class ContractCodec<T>
 
     internal string Schema { get; }
 
+    // 只在 Build 核对显式依赖时生成。与对外 Schema 共用相同节点，去掉注释并保留精确数值宽度。
+    internal System.Text.Json.Nodes.JsonObject BindingSchema() => _root.Schema(forBinding: true);
+
     internal EncodedValue Encode(T value)
     {
         var encoded = ContractJson.Encode(value);

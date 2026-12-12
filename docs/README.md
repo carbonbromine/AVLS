@@ -1,6 +1,8 @@
-# Kernel R4 与 Framework V1 文档索引
+# Kernel R4.1 与 Framework V1.1 文档索引
 
 ## 当前版本
+
+从 [v1.1 修正指导书](architecture/r41_guide.md) 开始，查看 [本轮开发报告](dev/r41_report.md)、[验收索引](dev/r41_acceptance.csv)、[批量排期与预约](dev/batch_r41.md)、[装配与授权](dev/policy_r41.md)、[连续生活](dev/life_r41.md)。
 
 |用途|文档|
 |---|---|

@@ -79,13 +79,97 @@ public sealed class GeneratorTests
                 void global::Avls.Framework.IAvlsPlugin.Declare(global::Avls.Framework.PluginBuilder __builder)
                 {
                     __builder.RegisterState(global::Demo.@Flag);
-                    __builder.Transaction<__AvlsArgs0, global::Avls.Framework.VoidResult>(
-                        "clear", "", (global::Avls.Framework.Access)2, false, false, null,
+                    __builder.DeclareTransaction<__AvlsArgs0, global::Avls.Framework.VoidResult>(
+                        "clear", "", (global::Avls.Framework.Access)2, null, false, null,
                         (__ctx, __args) => { this.@Clear(__ctx); return default; }, false, "");
                 }
             }
             """.ReplaceLineEndings(), generated.SourceText.ToString().TrimEnd().ReplaceLineEndings());
         Assert.True(typeof(IAvlsPlugin).IsAssignableFrom(Emit(compilation).GetType("Demo")));
+    }
+
+    /// <summary>同一套真实生成源码验证省略、显式必达、显式可消费在旧入口和严格装配中的不同结果。</summary>
+    /// <param name="syntax">属性参数原文，空串只在省略时传入。</param>
+    /// <param name="modelIntent">将被测声明作为模型意图，或仅作为受信方的到期入口。</param>
+    /// <param name="error">严格模式预期的错误片段，空表示允许。</param>
+    /// <returns>等待非严格应用和通过严格核验的应用释放。</returns>
+    [Theory]
+    [InlineData("", true, "缺少显式")]
+    [InlineData(", Consumable = false", true, "Consumable = true")]
+    [InlineData(", Consumable = true", true, null)]
+    [InlineData("", false, "缺少显式")]
+    [InlineData(", Consumable = false", false, null)]
+    [InlineData(", Consumable = true", false, null)]
+    public async Task DynamicPolicy_PreservesSourceIntentThroughCompilation(string syntax, bool modelIntent, string? error)
+    {
+        string target = modelIntent ? "intent" : "settle";
+        string mode = modelIntent ? "Execute" : "Schedule";
+        var (result, compilation) = Compile($$"""
+            [Plugin("policy")]
+            public sealed partial class Fixture : IAvlsPlugin
+            {
+                public void Configure(PluginBuilder b)
+                {
+                    b.Grant("observe", "pilot", Access.Query);
+                    b.Grant("{{(modelIntent ? target : "other")}}", "pilot", Access.Execute);
+                    b.Grant("{{target}}", "trusted", Access.{{mode}});
+                }
+
+                private bool Open(PluginReadContext ctx) => true;
+
+                [Query("observe", Description = "观察"), Export]
+                private bool Observe(PluginQueryContext ctx) => true;
+
+                [Transaction("other", Description = "提交普通意图", Modes = Access.Execute, Consumable = true), Export]
+                private void Other(PluginTransactionContext ctx) { }
+
+                [Transaction("{{target}}", Description = "门控操作", Modes = Access.{{mode}}{{syntax}}),
+                    Export, AvailableWhen(nameof(Open))]
+                private void Run(PluginTransactionContext ctx) => ctx.Reject("STALE", "目标已失效。");
+            }
+            """);
+        if (syntax.Length == 0)
+        {
+            var risk = Assert.Single(result.Diagnostics);
+            Assert.Equal("AVLS010", risk.Id);
+            Assert.Equal(DiagnosticSeverity.Info, risk.Severity);
+            Assert.Contains(target, risk.GetMessage());
+        }
+        else Assert.Empty(result.Diagnostics);
+        var plugin = Assert.IsAssignableFrom<IAvlsPlugin>(Emit(compilation).CreateInstance("Fixture"));
+        AvlsApplicationBuilder Application() => AvlsApplication.CreateBuilder().UseManualClock()
+            .AddPlugin(plugin).AddPrincipal("trusted");
+
+        // 1. 旧应用仅注册普通主体，省略仍为必达，不能因识别到动态谓词就自动改变失败语义。
+        await using var legacy = Application().AddPrincipal("pilot").Build();
+        await legacy.StartAsync();
+        var trusted = legacy.Client("trusted");
+        bool consumable = syntax.EndsWith("true", StringComparison.Ordinal);
+        if (modelIntent)
+        {
+            var receipt = await trusted.ExecuteAsync("policy.intent");
+            Assert.Equal(consumable ? CallStatus.Rejected : CallStatus.Faulted, receipt.Status);
+        }
+        else
+        {
+            var due = TimeSpan.FromTicks(1);
+            Assert.Equal(CallStatus.Accepted, (await trusted.ScheduleAsync("policy.settle", due)).Status);
+            var receipt = await legacy.AdvanceToAsync(due);
+            Assert.Equal(consumable ? CallStatus.Succeeded : CallStatus.Faulted, receipt.Status);
+        }
+
+        // 2. 严格装配在生成之后检查真实授权，受信主体可以显式选择必达，模型意图只能消费拒绝。
+        var strict = Application().AddModelPrincipal("pilot", "policy.observe", modelIntent ? "policy.intent" : "policy.other");
+        if (error is not null)
+        {
+            var failure = Assert.Throws<InvalidOperationException>(() => strict.Build());
+            Assert.Contains(error, failure.Message);
+            Assert.Contains("policy." + target, failure.Message);
+            return;
+        }
+        await using var app = strict.Build();
+        await app.StartAsync();
+        Assert.Equal(2, app.Client("pilot").Discover().Count);
     }
 
     /// <summary>每个非法接口必须通过编译期诊断终止，不能留下部分可调用的绑定。</summary>
@@ -284,7 +368,7 @@ public sealed class GeneratorTests
     public async Task GeneratedAssembly_EnforcesSchemaBoundariesAndReturnsIndependentGraphs()
     {
         var (result, compilation) = Compile(Sample);
-        Assert.Empty(result.Diagnostics);
+        Assert.Equal("AVLS010", Assert.Single(result.Diagnostics).Id);
         var assembly = Emit(compilation);
         var plugin = Assert.IsAssignableFrom<IAvlsPlugin>(assembly.CreateInstance("Hospital"));
         await using var app = AvlsApplication.CreateBuilder().AddPlugin(plugin)

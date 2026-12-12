@@ -62,6 +62,14 @@ public sealed class KernelDriverLease : IDisposable
     /// <returns>若存在 <c>DueAt &lt;= Now</c> 的待处理工作则返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
     public bool HasDueWorkAtNow() => _runtime.HasDueWorkAtNow();
 
+    /// <summary>由独占驱动在步进之间判断当前同刻额度是否已经阻止下一项工作。</summary>
+    /// <returns>仅当仍有到期工作且额度已用完时为真。</returns>
+    public bool IsSameInstantBlocked() => _runtime.IsSameInstantBlocked();
+
+    /// <summary>在驱动安全点获取受阻诊断，普通推进不做全表扫描。</summary>
+    /// <returns>按当前根统计的到期工作总数。</returns>
+    public int DueCount() => _runtime.DueCount();
+
     /// <summary>获取当前最新已提交根的不可变只读状态快照（支持并发读取）。</summary>
     /// <returns>冻结的不可变 <see cref="StateSnapshot"/>。</returns>
     public StateSnapshot GetSnapshot() => _runtime.GetSnapshot();

@@ -4,6 +4,7 @@
 // ============================================================================
 
 using System.ComponentModel;
+using System.Text;
 using Avls.Framework;
 
 namespace Avls.Life.Perception;
@@ -36,7 +37,8 @@ public sealed partial class PerceptionPlugin(bool journey = false) : IAvlsPlugin
     private void Record(PluginTransactionContext ctx, [Description("主体能够感知的摘要")] string summary)
     {
         var list = ctx.States.Get(Signals);
-        list.Add(summary);
+        if (list.Count == 32) list.RemoveAt(0);
+        list.Add(string.Concat(summary.EnumerateRunes().Take(64)));
         ctx.States.Set(Signals, list);
         if (journey) ctx.Invoke("cognition.create_request", new { reason = summary });
     }

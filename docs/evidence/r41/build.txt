@@ -1,0 +1,20 @@
+Avls.Framework.Generators -> .\src\Avls.Framework.Generators\bin\Release\net9.0\Avls.Framework.Generators.dll
+  Avls.Kernel -> .\src\Avls.Kernel\bin\Release\net9.0\Avls.Kernel.dll
+  Avls.Hosting -> .\src\Avls.Hosting\bin\Release\net9.0\Avls.Hosting.dll
+  Avls.DeviceSimulation -> .\samples\Avls.DeviceSimulation\bin\Release\net9.0\Avls.DeviceSimulation.dll
+  Avls.Framework -> .\src\Avls.Framework\bin\Release\net9.0\Avls.Framework.dll
+  Avls.Life.Work -> .\samples\Avls.Life.Work\bin\Release\net9.0\Avls.Life.Work.dll
+  Avls.Life.Attention -> .\samples\Avls.Life.Attention\bin\Release\net9.0\Avls.Life.Attention.dll
+  Avls.Life.Perception -> .\samples\Avls.Life.Perception\bin\Release\net9.0\Avls.Life.Perception.dll
+  Avls.Benchmarks -> .\tools\Avls.Benchmarks\bin\Release\net9.0\Avls.Benchmarks.dll
+  Avls.Life.Health -> .\samples\Avls.Life.Health\bin\Release\net9.0\Avls.Life.Health.dll
+  Avls.Framework.Generators.Tests -> .\tests\Avls.Framework.Generators.Tests\bin\Release\net9.0\Avls.Framework.Generators.Tests.dll
+  Avls.Framework.Tests -> .\tests\Avls.Framework.Tests\bin\Release\net9.0\Avls.Framework.Tests.dll
+  Avls.LifeCorePrototype -> .\samples\Avls.LifeCorePrototype\bin\Release\net9.0\Avls.LifeCorePrototype.dll
+  Avls.Kernel.Tests -> .\tests\Avls.Kernel.Tests\bin\Release\net9.0\Avls.Kernel.Tests.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:02.75

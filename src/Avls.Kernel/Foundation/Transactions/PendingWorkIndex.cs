@@ -193,6 +193,22 @@ internal sealed class PendingWorkIndex
         return false;
     }
 
+    /// <summary>统计给定时刻仍到期的工作，仅用于驱动受阻时从同一不可变根提取诊断。</summary>
+    /// <remarks>
+    /// 排序键先比较到期时刻，首条未来记录之后不可能再有到期项。遍历不构建描述符或工作列表，
+    /// 成本随到期前缀长度增长，计数上限为索引自身的项数。
+    /// </remarks>
+    internal int CountDue(LogicalInstant now)
+    {
+        int count = 0;
+        foreach (var pair in _ordered)
+        {
+            if (pair.Key.DueAt > now) break;
+            count++;
+        }
+        return count;
+    }
+
     /// <summary>
     /// 窥视当前时刻 <paramref name="now"/> 已到期（<c>DueAt &lt;= now</c>）的 FIFO 首项。
     /// </summary>

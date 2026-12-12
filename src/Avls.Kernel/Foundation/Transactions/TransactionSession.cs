@@ -88,6 +88,8 @@ internal sealed class TransactionSession
     private readonly Stack<ExecutionFrame> _frames = new();
     private Exception? _poisonFault;
     private RejectionReason? _rejection;
+    // 仅在第一次撤销已接纳工作时分配。每条旧工作只能删除一次，明细的上界为本根起点的工作数。
+    private List<WorkId>? _cancelledWork;
     private bool _finalized;
 
     internal TransactionSession(
@@ -117,7 +119,7 @@ internal sealed class TransactionSession
         _maxInvokeDepth = maxInvokeDepth;
         OwnerThreadId = Environment.CurrentManagedThreadId;
         CurrentWorkId = currentWorkId;
-        Origin = origin;
+        _origin = origin;
 
         var initialPending = initialPendingWorkOverride ?? beforeRoot.PendingWork;
         Draft = new TransactionDraft(beforeRoot, proposedNow, initialPending);
@@ -140,7 +142,11 @@ internal sealed class TransactionSession
 
     internal WorkId? CurrentWorkId { get; }
 
-    internal CallerPrincipal Origin { get; }
+    // 来源属于整条同步调用链。边界中的独立入口各自使用最外层帧的 Caller，
+    // 外部工作的真实来源优先。嵌套只保留帧引用，避免每层重复复制完整主体。
+    private readonly CallerPrincipal _origin;
+    private ExecutionFrame? _entry;
+    internal CallerPrincipal Origin => _origin.IsValid || _entry is null ? _origin : _entry.Caller;
 
     internal ICallbackScopeTracker? CallbackScopeTracker => _callbackScopeTracker;
 
@@ -254,7 +260,9 @@ internal sealed class TransactionSession
                 ? CallerPrincipal.FromOwner(parentFrame.Owner)
                 : (Origin.IsValid ? Origin : CallerPrincipal.FromOwner(owner)));
 
+        // 外部工作具有固定来源；演化、预测及末端协调各自从其真实入口调用者建立来源。
         var frame = new ExecutionFrame(owner, effectiveCaller, _frames.Count + 1);
+        if (parentFrame is null) _entry = frame;
         _frames.Push(frame);
         var context = new TransactionContext(this, frame);
 
@@ -288,6 +296,11 @@ internal sealed class TransactionSession
             {
                 parentFrame.IsActive = true;
             }
+            else
+            {
+                // 清空入口，防止一个预测的来源被同边界内的后续演化或协调继承。
+                _entry = null;
+            }
         }
     }
 
@@ -316,69 +329,30 @@ internal sealed class TransactionSession
         RejectionPolicy? rejectionPolicyOverride,
         WorkId? causeWorkId)
     {
-        if (_finalized || Environment.CurrentManagedThreadId != OwnerThreadId)
-        {
-            var ex = new InvalidOperationException("Cannot stage scheduled work outside the owning active session thread.");
-            Poison(ex);
-            throw ex;
-        }
-
-        // 1. 严格禁止安排早于当前草稿时刻的历史工作；违反时投毒并抛出 ArgumentOutOfRangeException。
-        if (dueAt < Draft.Now)
-        {
-            var ex = new ArgumentOutOfRangeException(
-                nameof(dueAt),
-                dueAt,
-                $"Scheduled dueAt ({dueAt}) cannot be earlier than current transaction Now ({Draft.Now}).");
-            Poison(ex);
-            throw ex;
-        }
-
-        // 2. 校验待处理工作容量上限，防止无限同刻或未来派生撑爆工作表。
-        if (Draft.CurrentPendingWork.Count >= _maxPendingWork)
-        {
-            var ex = new InvalidOperationException(
-                $"Pending work count reached MaxPendingWork ({_maxPendingWork}).");
-            Poison(ex);
-            throw ex;
-        }
-
-        // 3. 校验安排序号不发生有符号 64 位回绕溢出；该序号仅随草稿提交而生效。
-        if (Draft.LastOrderSequence == long.MaxValue)
-        {
-            var ex = new OverflowException("OrderSequence overflowed Int64.MaxValue.");
-            Poison(ex);
-            throw ex;
-        }
-
-        var issuerPrincipal = CallerPrincipal.FromOwner(issuerOwner);
-
-        // 4. 非目标所有者禁止覆盖拒绝策略（防止外部/跨 Owner 把普通可消费能力篡改为会停机的 MustSucceed）。
-        if (rejectionPolicyOverride.HasValue && !token.Owner.Equals(issuerOwner))
-        {
-            var ex = new UnauthorizedAccessException(
-                $"Owner '{issuerOwner}' cannot override RejectionPolicy when scheduling another owner's transaction '{token}'.");
-            Poison(ex);
-            throw ex;
-        }
-
-        // 5. 授权与验证先于工作号签发。动态不可用沿用业务拒绝；其他异常不可降级为拒绝。
-        WorkId workId;
         try
         {
-            if (rejectionPolicyOverride is { } policy && !Enum.IsDefined(policy))
-            {
-                throw new ArgumentOutOfRangeException(nameof(rejectionPolicyOverride));
-            }
+            // 1. 必达路径保留原有时间、满表与计数异常，绝不改成可消费的容量失败。
+            EnsureSchedulingThread();
+            if (dueAt < Draft.Now) throw new ArgumentOutOfRangeException(nameof(dueAt));
+            if (Draft.CurrentPendingWork.Count >= _maxPendingWork)
+                throw new InvalidOperationException($"Pending work count reached MaxPendingWork ({_maxPendingWork}).");
+            var sequence = checked(Draft.LastOrderSequence + 1);
 
-            if (!RunReadOnly(() => _dispatcher.ValidateSchedule(this, issuerPrincipal, token, args)))
+            // 2. 两种入口都经同一调度器校验。单项动态不可用仍须显式拒绝整个根。
+            var request = new ScheduleRequest(token, args, dueAt, rejectionPolicyOverride);
+            var issuer = SchedulingIssuer(issuerKind, issuerOwner);
+            if (!ValidateScheduledRequest(issuer, request))
             {
                 var reason = new RejectionReason("CAPABILITY_UNAVAILABLE", "Capability unavailable.", token.Owner);
                 MarkRejected(reason);
                 throw new TransactionRejectedException(reason);
             }
 
-            workId = _workSerialIssuer.AllocateWorkId();
+            // 3. 工作身份独立于可回滚的顺序号。索引构造成功后才替换草稿。
+            Draft.CurrentPendingWork = AppendScheduled(Draft.CurrentPendingWork, issuer, request,
+                sequence, causeWorkId, out var workId);
+            Draft.LastOrderSequence = sequence;
+            return workId;
         }
         catch (TransactionRejectedException) when (IsRejected)
         {
@@ -389,23 +363,102 @@ internal sealed class TransactionSession
             Poison(ex);
             throw;
         }
+    }
 
-        var nextSeq = checked(Draft.LastOrderSequence + 1);
-        var effectivePolicy = rejectionPolicyOverride ?? token.DefaultRejectionPolicy;
-        var origin = Origin.IsValid ? Origin : issuerPrincipal;
-        var entry = new PendingWorkEntry(
-            workId,
-            token,
-            args,
-            new WorkOrderKey(dueAt, nextSeq),
-            new WorkIssuer(issuerKind, issuerPrincipal, origin),
-            effectivePolicy,
-            causeWorkId,
-            isImmediateExecute: false);
+    /// <summary>冻结整批请求，预检结束前不签发身份；候选不可变索引构造完成前不更新草稿。</summary>
+    internal ScheduleBatchReceipt StageScheduleBatch(OwnerId owner, ReadOnlySpan<ScheduleRequest> requests)
+    {
+        try
+        {
+            // 1. 限制调用方提供的项数，复制后再触发用户回调，避免验证期间改写后续条目。
+            EnsureSchedulingThread();
+            if (requests.Length is < 1 or > TransactionContext.MaxScheduleBatchSize)
+                throw new ArgumentOutOfRangeException(nameof(requests));
+            var batch = requests.ToArray();
+            var issuer = SchedulingIssuer(WorkIssuerKind.Owner, owner);
 
-        Draft.CurrentPendingWork = Draft.CurrentPendingWork.Add(entry);
-        Draft.LastOrderSequence = nextSeq;
-        return workId;
+            // 2. 不对不可用结果短路。即使首条暂不可用，后续越权、非法载荷和计数溢出也必须投毒。
+            var available = true;
+            foreach (var item in batch)
+                available &= ValidateScheduledRequest(issuer, item);
+            var last = checked(Draft.LastOrderSequence + batch.Length);
+            if (!available) return new(ScheduleBatchStatus.NotAvailable);
+            if (batch.Length > _maxPendingWork - Draft.CurrentPendingWork.Count)
+                return new(ScheduleBatchStatus.CapacityExceeded);
+
+            // 3. 签号器不可回滚。即使中途抛错，现有索引与排序计数也保持原状，已签发的号永久作废。
+            var candidate = Draft.CurrentPendingWork;
+            var ids = new WorkId[batch.Length];
+            for (int i = 0; i < batch.Length; i++)
+            {
+                candidate = AppendScheduled(candidate, issuer, batch[i], checked(Draft.LastOrderSequence + i + 1),
+                    CurrentWorkId, out ids[i]);
+            }
+
+            // 4. 内核单驱动保证两次赋值之间没有回调或观察者。拒绝或最终约束失败仍会丢弃整个草稿。
+            var result = new ScheduleBatchReceipt(ScheduleBatchStatus.Accepted, ids);
+            Draft.CurrentPendingWork = candidate;
+            Draft.LastOrderSequence = last;
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Poison(ex);
+            throw;
+        }
+    }
+
+    // 外层已经验证活动帧；此处继续守住内部调用边界，不允许跨线程或在结算期分配工作号。
+    private void EnsureSchedulingThread()
+    {
+        if (_finalized || Environment.CurrentManagedThreadId != OwnerThreadId)
+            throw new InvalidOperationException("Cannot stage scheduled work outside the owning active session thread.");
+    }
+
+    // 签发者始终取当前所有者，原始来源只供因果追溯，不会借给当前帧用于授权。
+    private WorkIssuer SchedulingIssuer(WorkIssuerKind kind, OwnerId owner)
+    {
+        var principal = CallerPrincipal.FromOwner(owner);
+        var origin = Origin.IsValid ? Origin : principal;
+        return new WorkIssuer(kind, principal, origin);
+    }
+
+    // 只读预检复用 K1 的句柄校验、静态授权、输入契约与动态谓词。切换视图期间暂停父帧。
+    private bool ValidateScheduledRequest(WorkIssuer issuer, ScheduleRequest request)
+    {
+        if (request.DueAt < Draft.Now)
+            throw new ArgumentOutOfRangeException(nameof(request.DueAt));
+        if (request.RejectionPolicyOverride is { } policy)
+        {
+            if (request.Handle.Owner != issuer.Owner)
+                throw new UnauthorizedAccessException("Only the target owner can override the rejection policy.");
+            if (!Enum.IsDefined(policy))
+                throw new ArgumentOutOfRangeException(nameof(request.RejectionPolicyOverride));
+        }
+
+        var available = RunReadOnly(() =>
+            _dispatcher.ValidateSchedule(this, issuer.Principal, request.Handle, request.Args));
+        if (IsPoisoned) throw new InvalidOperationException("Cannot schedule work from a poisoned transaction.");
+        return available;
+    }
+
+    // 每次仅构造不可变候选值；无论何种排期路径，关联、排序、拒绝策略都在这里一次确定。
+    private PendingWorkIndex AppendScheduled(PendingWorkIndex pending, WorkIssuer issuer, ScheduleRequest request,
+        long sequence, WorkId? causeWorkId, out WorkId id)
+    {
+        id = _workSerialIssuer.AllocateWorkId();
+        return pending.Add(new PendingWorkEntry(id, request.Handle, request.Args,
+            new WorkOrderKey(request.DueAt, sequence), issuer,
+            request.RejectionPolicyOverride ?? request.Handle.DefaultRejectionPolicy, causeWorkId));
+    }
+
+    /// <summary>将撤销明细和索引更新作为同一草稿操作；尚未对外接纳的工作不产生取消历史。</summary>
+    internal bool StageCancellation(WorkId id)
+    {
+        if (!Draft.CurrentPendingWork.TryRemove(id, out _, out var updated)) return false;
+        if (BeforeRoot.PendingWork.TryGet(id, out _)) (_cancelledWork ??= []).Add(id);
+        Draft.CurrentPendingWork = updated;
+        return true;
     }
 
     /// <summary>
@@ -585,7 +638,13 @@ internal sealed class TransactionSession
             transaction,
             TransactionOutcome.Committed,
             null,
-            null);
+            null)
+        {
+            // 此处已经通过所有拒绝、投毒和约束检查。复制隔断会话可变列表，历史读者只取得不可修改视图。
+            CancelledWork = _cancelledWork is null
+                ? Array.Empty<WorkId>()
+                : Array.AsReadOnly(_cancelledWork.ToArray())
+        };
 
         var committedRoot = new CommitRoot(
             BeforeRoot.Scope,

@@ -194,16 +194,21 @@ public sealed partial class BehaviorPlugin(List<ActivityEntry> initial, bool spo
         builder.Grant("resume", "events", Access.Execute);
         builder.Grant("inspect", "audit", Access.Query);
         builder.Predict(Predict);
-        builder.Evolve((ctx, interval) =>
+        builder.EvolveFromBefore(ctx =>
         {
-            var entries = ctx.States.GetBefore(_activities);
+            var entries = ctx.Before.Get(_activities);
             for (int i = 0; i < entries.Count; i++)
             {
                 var activity = entries[i];
-                var value = activity.Progress + Rate(activity) * interval.TotalMinutes;
+                // 满速与半速积累按半刻度换算，消除常用速率在逐秒切分时的漂移。
+                double rate = Rate(activity);
+                double value = rate is 1 or 0.5
+                    ? (Math.Round(activity.Progress * (2L * TimeSpan.TicksPerMinute)) + rate * 2 * ctx.Duration.Ticks)
+                        / (2L * TimeSpan.TicksPerMinute)
+                    : activity.Progress + rate * ctx.Duration.TotalMinutes;
                 entries[i] = activity with { Progress = Math.Min(value, activity.Definition.Target ?? value) };
             }
-            ctx.States.Set(_activities, entries);
+            ctx.Set(_activities, entries);
         });
     }
 

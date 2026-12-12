@@ -166,36 +166,74 @@ public class PluginReadContext
 /// <summary>一等查询的作用域，只能读取和继续发起授权查询。</summary>
 public class PluginQueryContext : PluginReadContext
 {
-    private readonly Func<QueryHandle, EncodedValue, QueryReceipt> _query;
+    // 当前帧只能来自下列两种上下文之一。直接引用活动视图，避免为每次演化分配查询和取版本的委托。
+    // 前置失败也使用同一活动帧的版本，禁止临时改读全局快照。
+    private readonly QueryContext? _query;
+    private readonly TransactionContext? _transaction;
 
     internal PluginQueryContext(Bindings table, string id, QueryContext ctx)
-        : base(table, id, ctx, ctx.Caller) => _query = ctx.Query;
+        : base(table, id, ctx, ctx.Caller)
+    {
+        _query = ctx;
+    }
 
     internal PluginQueryContext(Bindings table, string id, TransactionContext ctx)
-        : base(table, id, new TransactionStates(table, id, ctx), ctx.Caller) => _query = ctx.Query;
+        : base(table, id, new TransactionStates(table, id, ctx), ctx.Caller)
+    {
+        _transaction = ctx;
+    }
+
+    /// <summary>在当前读视图尝试查询，可选依赖缺失或动态不可用时允许调用者继续。</summary>
+    /// <remarks>
+    /// 只有显式声明为可选且缺失的依赖才返回缺失状态。其他未知名称、返回类型不匹配与无权访问统一隐藏为未授权。
+    /// 查询回调或解码故障仍使所属查询失败或当前事务投毒，捕获异常无法将其降级成可选失败。
+    /// </remarks>
+    /// <typeparam name="T">目标查询绑定的真实返回类型。</typeparam>
+    /// <param name="name">本地或全限定查询名。</param>
+    /// <param name="args">按目标契约验证的参数对象，省略时传入空对象。</param>
+    /// <returns>当前视图的受限回执，只有成功时带结果。事务中的返回值随根结算。</returns>
+    /// <exception cref="InvalidOperationException">视图失效、跨线程、编解码失败或内部查询协议故障。</exception>
+    public CallResult<T> TryQuery<T>(string name, object? args = null)
+    {
+        // 1. 先访问活动视图，再解析声明。未知目标也不能通过缓存的目录绕过回调作用域。
+        var now = Now;
+        var op = Table.Find(Bindings.Full(Id, name), true);
+        if (op?.Query is not { } handle || op.ResultType != typeof(T))
+            return new(Table.IsMissing(Id, name) ? CallStatus.NotAvailable : CallStatus.Unauthorized,
+                (_query?.Revision ?? _transaction!.PendingRevision).Value, now);
+
+        // 2. 底层以当前帧所有者授权。已发生的协议错误由查询或会话记录，不向业务提供降级分支。
+        var bytes = States.ConvertValue(() => ContractJson.EncodeArguments(args));
+        var receipt = _query is null ? _transaction!.Query(handle, bytes) : _query.Query(handle, bytes);
+        if (receipt.Status == QueryStatus.Faulted)
+            throw new InvalidOperationException("查询处理器违反协议。");
+        if (receipt.HasResult)
+            return new(CallStatus.Succeeded, receipt.Revision.Value, now, true,
+                States.ConvertValue(() => op.DecodeAs<T>(receipt.Result!)));
+        return new(receipt.Status switch
+        {
+            QueryStatus.NotAvailable => CallStatus.NotAvailable,
+            QueryStatus.InvalidInput => CallStatus.InvalidInput,
+            _ => CallStatus.Unauthorized
+        }, receipt.Revision.Value, now);
+    }
 
     /// <summary>从当前视图执行同步只读查询。</summary>
     /// <typeparam name="T">查询声明的返回类型。</typeparam>
     /// <param name="name">本地或全限定查询名。</param>
     /// <param name="args">参数对象，省略时使用空对象。</param>
     /// <returns>查询结果副本。</returns>
-    /// <exception cref="InvalidOperationException">只读查询不可用、被拒绝或结果类型不匹配。</exception>
+    /// <exception cref="InvalidOperationException">只读查询不可用、被拒绝、协议失败或结果类型不匹配。</exception>
     public T Query<T>(string name, object? args = null)
     {
-        _ = Now;
-        var op = Table.Find(Bindings.Full(Id, name), true);
-        if (op?.Query is { } handle && op.ResultType == typeof(T))
-        {
-            var receipt = _query(handle, States.ConvertValue(() => ContractJson.EncodeArguments(args)));
-            if (receipt.HasResult) return States.ConvertValue(() => op.DecodeAs<T>(receipt.Result!));
-        }
-        throw new InvalidOperationException("查询不可用。");
+        var receipt = TryQuery<T>(name, args);
+        return receipt.HasResult ? receipt.Result! : throw new InvalidOperationException("查询不可用。");
     }
 }
 
 /// <summary>仅在当前事务执行帧有效的同步能力。嵌套结果随外层整根回滚。</summary>
 /// <remarks>禁止跨线程持有、等待外部请求或传递自选调用主体。</remarks>
-public sealed class PluginTransactionContext : PluginQueryContext
+public sealed partial class PluginTransactionContext : PluginQueryContext
 {
     private readonly TransactionContext _ctx;
     internal PluginTransactionContext(Bindings table, string id, TransactionContext ctx) : base(table, id, ctx) => _ctx = ctx;
@@ -278,11 +316,5 @@ public sealed class PluginTransactionContext : PluginQueryContext
     /// <param name="at">不早于当前时刻的逻辑时间。</param>
     /// <param name="args">立即编码的入参。</param>
     /// <returns>永不复用的工作序号，外层回滚后无效。</returns>
-    public long Schedule(string name, TimeSpan at, object? args = null)
-    {
-        _ = Now;
-        var op = Table.Find(Bindings.Full(Id, name), false);
-        if (op?.Transaction is not { } handle) throw new InvalidOperationException("调度目标不可用。");
-        return _ctx.Schedule(handle, States.ConvertValue(() => ContractJson.EncodeArguments(args)), new(at.Ticks)).IssuanceSerial;
-    }
+    public long Schedule(string name, TimeSpan at, object? args = null) => ScheduleWork(name, at, args).Serial;
 }

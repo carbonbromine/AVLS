@@ -12,7 +12,7 @@ namespace Avls.Framework;
 
 /// <summary>安装插件、外部主体和时间策略的可信装配入口。</summary>
 /// <remarks>每次构建产生独立目录，构建失败后也不可复用。插件无法获得此对象。</remarks>
-public sealed class AvlsApplicationBuilder
+public sealed partial class AvlsApplicationBuilder
 {
     private readonly List<IAvlsPlugin> _plugins = [];
     private readonly List<string> _principals = [];
@@ -21,6 +21,7 @@ public sealed class AvlsApplicationBuilder
     private double _speed = 1;
     private TimeProvider _source = TimeProvider.System;
     private int _depth = 16;
+    private KernelRuntimeOptions _limits = new();
     private BoundedKernelHostOptions _host = new();
     private bool _built;
 
@@ -113,12 +114,39 @@ public sealed class AvlsApplicationBuilder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCommits);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(queueCapacity);
         _depth = maxDepth;
-        _host = new()
+        _host = _host with
         {
             DefaultMaxStepsPerAdvanceRequest = maxSteps,
             DefaultMaxCommitsPerAdvanceRequest = maxCommits,
             MaxIngressQueueCapacity = queueCapacity
         };
+        return this;
+    }
+
+    /// <summary>设置持续跨请求生效的容量和管理限额，独立于单次推进预算。</summary>
+    /// <param name="maxSameInstantWork">每个逻辑时刻可消费的到期项数，须为正。</param>
+    /// <param name="maxPendingWork">待处理表容量，须为正。</param>
+    /// <param name="maxExtraWork">同刻可追加的累计额度，零禁止追加。</param>
+    /// <param name="maxRecoveries">同刻允许追加的总次数，零禁止追加。</param>
+    /// <param name="historyCapacity">保留提交数，零表示只查询未决项。</param>
+    /// <returns>当前一次性装配器，调用顺序不影响其他预算。</returns>
+    /// <exception cref="ArgumentOutOfRangeException">额度不在声明范围内。</exception>
+    public AvlsApplicationBuilder WithRuntimeLimits(int maxSameInstantWork = 256, int maxPendingWork = 4096,
+        int maxExtraWork = 4096, int maxRecoveries = 16, int historyCapacity = 256)
+    {
+        Check();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSameInstantWork);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxPendingWork);
+        ArgumentOutOfRangeException.ThrowIfNegative(maxExtraWork);
+        ArgumentOutOfRangeException.ThrowIfNegative(maxRecoveries);
+        ArgumentOutOfRangeException.ThrowIfNegative(historyCapacity);
+        _limits = _limits with
+        {
+            MaxSameInstantWork = maxSameInstantWork,
+            MaxPendingWork = maxPendingWork,
+            CommitHistoryCapacity = historyCapacity
+        };
+        _host = _host with { MaxExtraWorkPerInstant = maxExtraWork, MaxRecoveriesPerInstant = maxRecoveries };
         return this;
     }
 
@@ -153,7 +181,7 @@ public sealed class AvlsApplicationBuilder
         foreach (var plan in plans) plan.Validate(plugins);
 
         // 3. 第一次绑定分配所有主体和定义，第二次绑定安装公开属性、授权与模型。
-        var kernel = new KernelRuntimeBuilder(new() { InitialInstant = new(_initial.Ticks), MaxInvokeDepth = _depth });
+        var kernel = new KernelRuntimeBuilder(_limits with { InitialInstant = new(_initial.Ticks), MaxInvokeDepth = _depth });
         var people = new Dictionary<string, CallerPrincipal>();
         foreach (var plan in plans)
             people.Add(plan.Id, CallerPrincipal.FromOwner(kernel.RegisterOwner(new("plugin"), new(plan.Id))));
@@ -161,11 +189,13 @@ public sealed class AvlsApplicationBuilder
             people.Add(id, CallerPrincipal.FromExternal(kernel.RegisterExternalPrincipal(new("client"), new(id))));
         var table = new Bindings();
         foreach (var plan in plans) plan.Register(kernel, table, people[plan.Id].Owner);
+        ValidatePolicies(plans, table);
         foreach (var plan in plans) plan.Bind(kernel, table, people);
         table.Freeze();
 
         // 4. 初始根有任何错误就整体丢弃，此时尚未创建宿主或取得驱动租约。
         return new(kernel.Build(), table, _principals.ToDictionary(id => id, id => people[id].ExternalPrincipal),
-            _plugins.OfType<IPluginLifetime>().ToArray(), _host, _interval, _speed, _source);
+            _plugins.OfType<IPluginLifetime>().ToArray(), _host, _interval, _speed, _source,
+            _principals.Where(IsModel).ToHashSet(StringComparer.Ordinal));
     }
 }

@@ -1,0 +1,12 @@
+Avls.Framework  members=249
+Avls.Framework.Generators  members=3
+Avls.Hosting  members=39
+Avls.Kernel  members=701
+Avls.Benchmarks  members=15
+Avls.DeviceSimulation  members=108
+Avls.Life.Attention  members=6
+Avls.Life.Health  members=21
+Avls.Life.Perception  members=3
+Avls.Life.Work  members=11
+Avls.LifeCorePrototype  members=289
+Chinese summary / inheritdoc and changed source headers: 0 findings
