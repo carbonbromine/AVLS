@@ -1,136 +1,103 @@
 // ============================================================================
-// 模块分层：Sample - Life Core 原型与 R3.1 领域场景控制台入口（Avls.LifeCorePrototype）
-// 文件职责：通过独立宿主 Avls.Hosting 演示原有 L01–L05 Life Core 原型、Case A 健康动态 ICU、
-//           Case B 职业迁移与调度失效以及 Case C 五领域 + 脚本化 LLM + Fishing 插件端到端闭环。
+// 模块分层：Sample - 统一应用入口（Avls.LifeCorePrototype）
+// 文件职责：运行活动、健康、职业、通勤、异步模型和七日演示，核对实际结算。
 // ============================================================================
 
-using Avls.Hosting;
-using Avls.Kernel.Foundation.Primitives;
-using Avls.Kernel.Runtime.Dispatch;
-using Avls.Kernel.Runtime.Execution;
+using Avls.Framework;
+using Avls.Life.Health;
+using Avls.Life.Work;
 using Avls.LifeCorePrototype;
 
-// 1. 运行基础 Life Core 原型（L01–L05）：09:00->10:00 重伤预测截断、无倒算进度及独立 Sports 插件。
+// 各场景只与被授权的客户端交互。脚本遇到异常回执直接失败，不把错误折叠成默认输出。
+static T Read<T>(CapabilityClient client, string name) where T : class =>
+    client.Query<T>(name).Result ?? throw new InvalidOperationException($"读取 {name} 失败。");
+
+static void Expect(CallStatus status, CallStatus expected = CallStatus.Committed)
 {
-    TransactionHandle<Unit, Unit> sportsFatigueTx = default;
-
-    using var world = LifeCorePrototypeFactory.Create(
-        initialActivities:
-        [
-            new ActivityDefinition("work", Priority: 1, Demand: 80.0, MinViableAllocation: 50.0, ProgressRatePerMinute: 1.0),
-            new ActivityDefinition("music", Priority: 2, Demand: 20.0, MinViableAllocation: 10.0, ProgressRatePerMinute: 1.0, TargetProgress: 20.0)
-        ],
-        pluginInstallers:
-        [
-            (builder, contracts) =>
-            {
-                var sportsOwner = builder.RegisterOwner(new NamespaceId("plugin.sports"), new SymbolName("runner"));
-                var (tx, exportId) = builder.RegisterTool<Unit, Unit>(
-                    sportsOwner,
-                    new NamespaceId("plugin.sports"),
-                    new SymbolName("fatigue"),
-                    (ctx, _) =>
-                    {
-                        ctx.Invoke(contracts.ApplyCapacityEffectTx, new CapacityEffectArgs(
-                            "sports.fatigue",
-                            CapacityDelta: -15.0,
-                            CognitiveDelta: 0.0,
-                            Reason: "post-sport-fatigue"));
-                        return Unit.Value;
-                    },
-                    TransactionPermissions.ExternalExecutable,
-                    new ExportRegistrationOptions
-                    {
-                        PublicName = "plugin.sports.fatigue",
-                        Description = "施加独立运动疲劳容量影响。",
-                        InputSchema = StructuredSchema.EmptyObject(),
-                        Visibility = ExportVisibility.ExplicitGrantsOnly
-                    },
-                    UnitStructuredCodec.Instance,
-                    UnitStructuredCodec.Instance);
-                builder.GrantAccess(exportId, contracts.HostPrincipal, CapabilityAccessModes.Execute);
-                sportsFatigueTx = tx;
-            }
-        ]);
-
-    using var host = new BoundedKernelHost(world.Runtime, autoDrive: true);
-
-    var t0900 = world.Runtime.Now;
-    var t1000 = t0900 + TimeSpan.FromMinutes(60);
-
-    var adv1 = await host.AdvanceToAsync(t1000);
-    var snapAfterInjury = host.GetSnapshot();
-    var health = snapAfterInjury.Read(world.HealthKey);
-    var attention = snapAfterInjury.Read(world.AttentionKey);
-    var behavior = snapAfterInjury.Read(world.BehaviorKey);
-    var cognition = snapAfterInjury.Read(world.CognitionKey);
-
-    var sportsReceipt = await host.SubmitExecuteAsync(world.HostClient, sportsFatigueTx, Unit.Value);
-    var snapAfterSports = host.GetSnapshot();
-
-    Console.WriteLine(
-        $"[LifeCore:L01-L05] Stop={adv1.StopReason}, Health={health.Health:F1}, EffCap={attention.EffectiveCapacity:F0}->{snapAfterSports.Read(world.AttentionKey).EffectiveCapacity:F0}, " +
-        $"WorkProgress={behavior.Activities["work"].Progress:F1}, WorkMode={behavior.Activities["work"].Mode}, " +
-        $"CogRequests={cognition.Requests.Count}, SportsStatus={sportsReceipt.Status}");
-
-    await host.CloseAsync();
+    if (status != expected) throw new InvalidOperationException($"期望 {expected}，实际 {status}。");
 }
 
-// 2. 运行 R31-L01（Case A）：健康私有重病预测、主观知识门控 ICU 及康复关闭。
-using (var caseA = CaseAHealthScenarioFactory.Create())
+var start = LifeScenarios.Start;
+await using (var app = await LifeScenarios.ActivitiesAsync(sports: true))
 {
-    var t0900 = caseA.Runtime.Now;
-    caseA.Runtime.AdvanceTo(t0900 + TimeSpan.FromMinutes(5));
-    var cogBeforeConfirm = caseA.CognitionClient.Discover().Exports.Any(e => e.Name == "health.request_icu");
-    var emgBeforeConfirm = caseA.EmergencyClient.Discover().Exports.Any(e => e.Name == "health.request_icu");
-    caseA.Runtime.ExecuteExport(caseA.EmergencyClient, "health.confirm_diagnosis", StructuredPayload.EmptyObject);
-    var cogAfterConfirm = caseA.CognitionClient.Discover().Exports.Any(e => e.Name == "health.request_icu");
-    caseA.Runtime.ExecuteExport(caseA.CognitionClient, "health.request_icu", StructuredPayload.EmptyObject);
-    caseA.Runtime.AdvanceTo(t0900 + TimeSpan.FromMinutes(12));
-    var cogAfterRecover = caseA.CognitionClient.Discover().Exports.Any(e => e.Name == "health.request_icu");
-
-    Console.WriteLine(
-        $"[R31-L01:CaseA] IcuVisible(Cog0905={cogBeforeConfirm}, Emg0905={emgBeforeConfirm}, CogConfirmed={cogAfterConfirm}, CogRecovered={cogAfterRecover}), " +
-        $"WorkProgress={caseA.Runtime.GetSnapshot().Read(caseA.WorkKey).Progress:F1}");
+    var audit = app.Client("audit");
+    Expect((await app.AdvanceToAsync(start + TimeSpan.FromHours(1))).Status, CallStatus.Succeeded);
+    var health = Read<InjuryStatus>(audit, "health.inspect");
+    var plan = Read<Plan>(audit, "attention.inspect");
+    var work = Read<List<ActivityEntry>>(audit, "behavior.inspect").Single();
+    Expect((await app.Client("events").ExecuteAsync("sports.fatigue")).Status);
+    var next = Read<Plan>(audit, "attention.inspect");
+    var report = Read<MindReport>(audit, "mind.inspect");
+    Console.WriteLine($"[L01-L05] Health={health.Health:F1}, Capacity={plan.EffectiveCapacity}->{next.EffectiveCapacity}, " +
+        $"Progress={work.Progress:F1}, Mode={work.Mode}, Requests={report.Requests.Count}");
 }
 
-// 3. 运行 R31-L02（Case B）：职业切换与已调度写作过时消费拒绝。
-using (var caseB = CaseBWorkScenarioFactory.Create())
+await using (var app = await LifeScenarios.HealthAsync())
 {
-    var t0900 = caseB.Runtime.Now;
-    caseB.Runtime.ExecuteExport(caseB.ModelClient, "work.accept_job", StructuredPayload.FromJson("{\"targetProfession\":\"Writer\"}"));
-    caseB.Runtime.ScheduleExport(caseB.PlannerClient, caseB.WriteNovelExportId, StructuredPayload.FromJson("{\"chapterTitle\":\"Ch1\"}"), t0900 + TimeSpan.FromMinutes(60));
-    caseB.Runtime.AdvanceTo(t0900 + TimeSpan.FromMinutes(30));
-    caseB.Runtime.ExecuteExport(caseB.ModelClient, "work.resign", StructuredPayload.EmptyObject);
-    var adv1000 = caseB.Runtime.AdvanceTo(t0900 + TimeSpan.FromMinutes(60));
-
-    Console.WriteLine(
-        $"[R31-L02:CaseB] Profession={caseB.Runtime.GetSnapshot().Read(caseB.WorkKey).Profession}, " +
-        $"ScheduledConsumedRejections={adv1000.Commits.Count(c => c.Source == Avls.Kernel.Foundation.Transactions.CommitSource.RejectionSettlement)}");
+    var model = app.Client("llm");
+    var emergency = app.Client("emergency");
+    static bool Icu(CapabilityClient client) => client.Discover().Any(c => c.Name == "health.request_icu");
+    Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(5))).Status, CallStatus.Succeeded);
+    bool before = Icu(model), rescue = Icu(emergency);
+    Expect((await emergency.ExecuteAsync("health.confirm_diagnosis")).Status);
+    bool confirmed = Icu(model);
+    Expect((await model.ExecuteAsync("health.request_icu")).Status);
+    Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(12))).Status, CallStatus.Succeeded);
+    Console.WriteLine($"[Case A] Visible={before}, Emergency={rescue}, Confirmed={confirmed}, Recovered={Icu(model)}, " +
+        $"Progress={Read<WorkReport>(app.Client("audit"), "work.get_status").Progress}");
 }
 
-// 4. 运行 R31-L03/L04（Case C + Fishing 插件）：五领域协作、脚本化 LLM 外部决策与零入侵插件发现。
-using (var caseC = CaseCFiveDomainFactory.Create(pluginInstallers: [FishingPlugin.Install]))
-using (var host = new BoundedKernelHost(caseC.Runtime, autoDrive: true))
+await using (var app = await LifeScenarios.CareerAsync())
 {
-    var t0900 = caseC.Runtime.Now;
-    await host.SubmitScheduleAsync(caseC.WorldClient, caseC.WorldRoadClosureTx, Unit.Value, t0900 + TimeSpan.FromMinutes(2));
-    await host.SubmitScheduleAsync(caseC.WorkClient, caseC.WorkDeadlineTx, Unit.Value, t0900 + TimeSpan.FromMinutes(7));
-    await host.SubmitScheduleAsync(caseC.WorldClient, caseC.WorldCloseStopATx, Unit.Value, t0900 + TimeSpan.FromMinutes(8));
-
-    await host.AdvanceToAsync(t0900 + TimeSpan.FromMinutes(9));
-    var staleDecision = caseC.LlmAdapter.BuildDecisionPayload(1, expectedRouteGeneration: 1, "demo-stale", "travel.request_exit_at", "StopA");
-    var staleReceipt = await host.SubmitExecuteExportAsync(caseC.LlmAdapter.Client, "cognition.submit_decision", staleDecision);
-
-    await host.AdvanceToAsync(t0900 + TimeSpan.FromMinutes(25));
-    await host.SubmitExecuteExportAsync(caseC.LlmAdapter.Client, "fishing.arrive_at_river", StructuredPayload.EmptyObject);
-    var fishReceipt = await host.SubmitExecuteExportAsync(caseC.LlmAdapter.Client, "fishing.cast_line", StructuredPayload.EmptyObject);
-
-    var snap = host.GetSnapshot();
-    Console.WriteLine(
-        $"[R31-L03/L04:CaseC] StaleStopA={staleReceipt.Status}, Location={snap.Read(caseC.TravelKey).Location}, " +
-        $"Health={snap.Read(caseC.HealthKey).HealthValue:F1}, WorkMode={snap.Read(caseC.AttentionKey).Activities["work"].Mode}, " +
-        $"FishingStatus={fishReceipt.Status}");
-
-    await host.CloseAsync();
+    var model = app.Client("llm");
+    Expect((await model.ExecuteAsync("work.accept_job", new { targetProfession = "Writer" })).Status);
+    Expect((await app.Client("planner").ScheduleAsync("work.write_novel", start + TimeSpan.FromHours(1),
+        new { chapterTitle = "Ch1" })).Status, CallStatus.Accepted);
+    Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(30))).Status, CallStatus.Succeeded);
+    Expect((await model.ExecuteAsync("work.resign")).Status);
+    var end = await app.AdvanceToAsync(start + TimeSpan.FromHours(1));
+    Expect(end.Status, CallStatus.Succeeded);
+    Console.WriteLine($"[Case B] Profession={Read<WorkPendingTasksView>(model, "work.get_pending_tasks").Profession}, " +
+        $"Consumed={end.Commits.Count(c => c.Source == "RejectionSettlement")}");
 }
+
+await using (var app = await LifeScenarios.JourneyAsync(new FishingPlugin()))
+{
+    var events = app.Client("events");
+    var model = app.Client("llm");
+    var audit = app.Client("audit");
+    Expect((await events.ScheduleAsync("world.road_closure", start + TimeSpan.FromMinutes(2))).Status, CallStatus.Accepted);
+    Expect((await events.ScheduleAsync("work.deadline", start + TimeSpan.FromMinutes(7))).Status, CallStatus.Accepted);
+    Expect((await events.ScheduleAsync("world.close_stop", start + TimeSpan.FromMinutes(8))).Status, CallStatus.Accepted);
+    Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(9))).Status, CallStatus.Succeeded);
+    var stale = await new ScriptedLlmAdapter(model).DecideAsync(1, 1, "late", "travel.request_exit_at", "StopA");
+    Expect(stale.Status, CallStatus.Rejected);
+    Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(25))).Status, CallStatus.Succeeded);
+    Expect((await model.ExecuteAsync("fishing.arrive_at_river")).Status);
+    var catchResult = await model.ExecuteAsync<FishingStatus>("fishing.cast_line");
+    Expect(catchResult.Status);
+    Console.WriteLine($"[Case C] Stale={stale.Status}, Location={Read<RouteView>(model, "travel.get_route_status").Location}, " +
+        $"Health={Read<HealthReport>(audit, "health.inspect").HealthValue:F1}, Paused={Read<WorkReport>(model, "work.get_status").IsPaused}, " +
+        $"Catch={catchResult.Result?.FishCaught}");
+}
+
+await using (var app = await LifeScenarios.HealthAsync(fast: true))
+{
+    var model = app.Client("llm");
+    var tool = model.Discover().Single(c => c.Name == "work.write_novel");
+    var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+    async Task<CallStatus> ThinkAsync() => (await model.ExecuteAsync(await response.Task)).Status;
+    var pending = ThinkAsync();
+    Expect((await app.Client("events").ScheduleAsync("work.checkpoint", start + TimeSpan.FromMinutes(1))).Status, CallStatus.Accepted);
+    var advance = await app.AdvanceToAsync(start + TimeSpan.FromMinutes(2));
+    Expect(advance.Status, CallStatus.Succeeded);
+    var severeAt = advance.Commits.Single(c => c.Now == start + TimeSpan.FromSeconds(90) && c.Source == "TimeBoundary").Now;
+    if (pending.IsCompleted) throw new InvalidOperationException("模拟响应不应已完成。");
+    response.SetResult(tool.Name);
+    Expect(await pending, CallStatus.Rejected);
+    var work = Read<WorkReport>(model, "work.get_status");
+    Console.WriteLine($"[R4] Checkpoint={TimeSpan.FromTicks(work.Checkpoints.Single())}, Severe={severeAt}, Progress={work.Progress:F1}, " +
+        $"Paused={work.IsPaused}, Now={app.Now}, LateTool=Rejected");
+}
+
+Console.WriteLine($"[L07] {await SevenDaySimulation.RunAsync()}");

@@ -1,19 +1,18 @@
 // ============================================================================
 // 模块分层：K0 - Foundation.Primitives（Avls.Kernel.Foundation.Primitives）
-// 文件职责：定义零载荷不可变单位值类型 Unit，用于表示无额外返回数据的同步事务结果。
+// 文件职责：定义内部单位值 Unit，供无返回值控制回调复用同一帧管理逻辑。
 // ============================================================================
 
 namespace Avls.Kernel.Foundation.Primitives;
 
 /// <summary>
-/// 表示无额外有效载荷的单位返回类型，供无返回值事务注册签名使用。
+/// 供演化和末端协调的内部控制回调复用泛型帧切换流程。
 /// </summary>
 /// <remarks>
 /// <see cref="Unit"/> 仅有一个合法取值 <see cref="Value"/>（等价于 <c>default(Unit)</c>），
-/// 已标记为深度不可变，可直接跨越事务返回值边界而无需编解码器。
+/// 不充当业务返回值。所有事务返回值仍须显式提供 <see cref="EncodedValue"/>。
 /// </remarks>
-[KernelProvenImmutable]
-public readonly record struct Unit : IComparable<Unit>
+internal readonly record struct Unit : IComparable<Unit>
 {
     /// <summary>
     /// 获取唯一的单位值，与 <c>default(Unit)</c> 等价。

@@ -6,6 +6,7 @@
 
 using Avls.Hosting;
 using Avls.Kernel.Foundation.Primitives;
+using static Avls.Kernel.Tests.Runtime.Execution.TestPayload;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Runtime.Dispatch;
 using Avls.Kernel.Runtime.Execution;
@@ -30,13 +31,12 @@ public sealed class HostFairnessAndConcurrencyTests
     private static LogicalInstant Minutes(int m) => new(TimeSpan.FromMinutes(m).Ticks);
 
     /// <summary>
-    /// F10（经由宿主）：验证并发运行期间通过 <see cref="BoundedKernelHost.SubmitExecuteAsync{TArgs, TResult}"/>
+    /// F10（经由宿主）：验证并发运行期间通过 <see cref="BoundedKernelHost.SubmitExecuteAsync"/>
     /// 提交的请求不抢占既有同刻工作、区分接纳版本与结算版本，且返回深度隔离的值。
     /// </summary>
     [Fact]
     public async Task F10_BusyHostExecute_ShouldRespectFifoAndIsolateResult()
     {
-        var codec = new JsonValueCodec<List<string>>();
         var t0 = Minutes(0);
         var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
         {
@@ -45,30 +45,28 @@ public sealed class HostFairnessAndConcurrencyTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sys"), new SymbolName("log"));
-        StateKey<List<string>> logKey = builder.RegisterState(owner, new SymbolName("log"), new List<string>(), codec);
-        TransactionHandle<string, List<string>> appendTx = builder.RegisterTransaction<string, List<string>>(
+        StateHandle logKey = builder.RegisterState(owner, new SymbolName("log"), Pack(new List<string>()), new(Valid<List<string>>));
+        TransactionHandle appendTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sys"),
             new SymbolName("append"),
-            (ctx, item) =>
+            FunctionOf<string, List<string>>((ctx, item) =>
             {
-                List<string> list = ctx.Read(logKey);
+                List<string> list = ctx.Read(logKey).Unpack<List<string>>();
                 list.Add(item);
-                ctx.Write(logKey, list);
+                ctx.Write(logKey, Pack(list));
                 return [.. list];
-            },
+            }),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            argsCodec: null,
-            resultCodec: codec);
+            new(RejectionPolicy.MustSucceed, Valid<string>, Valid<List<string>>));
 
         using KernelRuntime runtime = builder.Build();
         RuntimeClient client = runtime.CreateClient(owner);
         using var host = new BoundedKernelHost(runtime, autoDrive: false);
 
-        Task<AdmissionReceipt> s1 = host.SubmitScheduleAsync(client, appendTx, "first", t0);
-        Task<AdmissionReceipt> s2 = host.SubmitScheduleAsync(client, appendTx, "second", t0);
-        Task<ExecuteReceipt<List<string>>> exec = host.SubmitExecuteAsync(client, appendTx, "host_exec");
+        Task<AdmissionReceipt> s1 = host.SubmitScheduleAsync(client, appendTx, Pack("first"), t0);
+        Task<AdmissionReceipt> s2 = host.SubmitScheduleAsync(client, appendTx, Pack("second"), t0);
+        Task<ExecuteReceipt> exec = host.SubmitExecuteAsync(client, appendTx, Pack("host_exec"));
 
         while (host.PumpOnce())
         {
@@ -77,15 +75,15 @@ public sealed class HostFairnessAndConcurrencyTests
         Assert.Equal(AdmissionStatus.Accepted, (await s1).Status);
         Assert.Equal(AdmissionStatus.Accepted, (await s2).Status);
 
-        ExecuteReceipt<List<string>> execReceipt = await exec;
+        ExecuteReceipt execReceipt = await exec;
         Assert.Equal(ExecuteStatus.Committed, execReceipt.Status);
         Assert.Equal(t0, execReceipt.Now);
         Assert.True(execReceipt.SettlementRevision > execReceipt.AdmissionRevision);
         Assert.True(execReceipt.HasResult);
-        Assert.Equal(["first", "second", "host_exec"], execReceipt.Result!);
+        Assert.Equal(["first", "second", "host_exec"], execReceipt.Result.Unpack<List<string>>());
 
-        execReceipt.Result!.Add("caller_mutated");
-        Assert.Equal(["first", "second", "host_exec"], host.GetSnapshot().Read(logKey));
+        execReceipt.Result.Unpack<List<string>>().Add("caller_mutated");
+        Assert.Equal(["first", "second", "host_exec"], host.GetSnapshot().Read(logKey).Unpack<List<string>>());
     }
 
     /// <summary>
@@ -105,23 +103,24 @@ public sealed class HostFairnessAndConcurrencyTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("fair"));
-        StateKey<int> countKey = builder.RegisterState(owner, new SymbolName("count"), 0);
-        TransactionHandle<int, int> incTx = builder.RegisterTransaction<int, int>(
+        StateHandle countKey = builder.RegisterState(owner, new SymbolName("count"), Pack(0), new(Valid<int>));
+        TransactionHandle incTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("inc"),
-            (ctx, delta) =>
+            FunctionOf<int, int>((ctx, delta) =>
             {
-                int next = ctx.Read(countKey) + delta;
-                ctx.Write(countKey, next);
+                int next = ctx.Read(countKey).Unpack<int>() + delta;
+                ctx.Write(countKey, Pack(next));
                 return next;
-            },
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            }),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         builder.RegisterEvolution(owner, (ctx, interval) =>
         {
             // 每分钟仅 1 个增量，便于追踪步数切分。
-            ctx.Write(countKey, ctx.ReadBefore(countKey) + (int)interval.Duration.TotalMinutes);
+            ctx.Write(countKey, Pack(ctx.ReadBefore(countKey).Unpack<int>() + (int)interval.Duration.TotalMinutes));
         });
 
         using KernelRuntime runtime = builder.Build();
@@ -140,7 +139,7 @@ public sealed class HostFairnessAndConcurrencyTests
         var scheduledTasks = new List<Task<AdmissionReceipt>>();
         for (int i = 1; i <= 6; i++)
         {
-            scheduledTasks.Add(host.SubmitScheduleAsync(client, incTx, 10, Minutes(i)));
+            scheduledTasks.Add(host.SubmitScheduleAsync(client, incTx, Pack(10), Minutes(i)));
         }
 
         Task<AdvanceReceipt> advanceTask = host.AdvanceToAsync(t20);
@@ -150,7 +149,7 @@ public sealed class HostFairnessAndConcurrencyTests
         Assert.Equal(4, host.PendingIngressCount);
 
         // 在推进中途继续并发注入 SubmitExecuteAsync，验证不会饿死且能穿插接纳结算。
-        Task<ExecuteReceipt<int>> midExecute = host.SubmitExecuteAsync(client, incTx, 100);
+        Task<ExecuteReceipt> midExecute = host.SubmitExecuteAsync(client, incTx, Pack(100));
 
         int slices = 1;
         while (!advanceTask.IsCompleted)
@@ -174,7 +173,7 @@ public sealed class HostFairnessAndConcurrencyTests
         }
 
         // 20 分钟演化 (+20) + 6 次调度 (+60) + 1 次 Execute (+100) = 180。
-        Assert.Equal(180, host.GetSnapshot().Read(countKey));
+        Assert.Equal(180, host.GetSnapshot().Read(countKey).Unpack<int>());
 
         // 2. 验证 MaxPendingWork 满载时不发生头阻塞：填满待处理队列后，
         //    先入队的 Execute/Schedule 迅速失败为 BudgetExhausted 并释放槽位，紧跟的 Cancel 立即成功腾空并让后续 Execute 通过。
@@ -185,12 +184,13 @@ public sealed class HostFairnessAndConcurrencyTests
             MaxPendingWork = 2
         });
         OwnerId holOwner = holBuilder.RegisterOwner(new NamespaceId("hol"), new SymbolName("o"));
-        TransactionHandle<int, int> holTx = holBuilder.RegisterTransaction<int, int>(
+        TransactionHandle holTx = holBuilder.RegisterTransaction(
             holOwner,
             new NamespaceId("hol"),
             new SymbolName("op"),
-            (_, x) => x,
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            FunctionOf<int, int>((_, x) => x),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
         using KernelRuntime holRuntime = holBuilder.Build();
         RuntimeClient holClient = holRuntime.CreateClient(holOwner);
         using var holHost = new BoundedKernelHost(
@@ -198,8 +198,8 @@ public sealed class HostFairnessAndConcurrencyTests
             new BoundedKernelHostOptions { MaxIngressAdmissionsPerBatch = 8 },
             autoDrive: false);
 
-        Task<AdmissionReceipt> fill1 = holHost.SubmitScheduleAsync(holClient, holTx, 1, Minutes(10));
-        Task<AdmissionReceipt> fill2 = holHost.SubmitScheduleAsync(holClient, holTx, 2, Minutes(10));
+        Task<AdmissionReceipt> fill1 = holHost.SubmitScheduleAsync(holClient, holTx, Pack(1), Minutes(10));
+        Task<AdmissionReceipt> fill2 = holHost.SubmitScheduleAsync(holClient, holTx, Pack(2), Minutes(10));
         while (holHost.PumpOnce())
         {
         }
@@ -207,10 +207,10 @@ public sealed class HostFairnessAndConcurrencyTests
         WorkId w1 = (await fill1).WorkId!.Value;
         Assert.Equal(AdmissionStatus.Accepted, (await fill2).Status);
 
-        Task<ExecuteReceipt<int>> blockedExec = holHost.SubmitExecuteAsync(holClient, holTx, 10);
-        Task<AdmissionReceipt> blockedSched = holHost.SubmitScheduleAsync(holClient, holTx, 20, Minutes(10));
+        Task<ExecuteReceipt> blockedExec = holHost.SubmitExecuteAsync(holClient, holTx, Pack(10));
+        Task<AdmissionReceipt> blockedSched = holHost.SubmitScheduleAsync(holClient, holTx, Pack(20), Minutes(10));
         Task<CancelReceipt> cancelW1 = holHost.SubmitCancelAsync(holClient, w1);
-        Task<ExecuteReceipt<int>> unblockedExec = holHost.SubmitExecuteAsync(holClient, holTx, 30);
+        Task<ExecuteReceipt> unblockedExec = holHost.SubmitExecuteAsync(holClient, holTx, Pack(30));
 
         while (holHost.PumpOnce())
         {
@@ -219,9 +219,9 @@ public sealed class HostFairnessAndConcurrencyTests
         Assert.Equal(ExecuteStatus.BudgetExhausted, (await blockedExec).Status);
         Assert.Equal(AdmissionStatus.BudgetExhausted, (await blockedSched).Status);
         Assert.Equal(CancelStatus.Cancelled, (await cancelW1).Status);
-        ExecuteReceipt<int> unblockedReceipt = await unblockedExec;
+        ExecuteReceipt unblockedReceipt = await unblockedExec;
         Assert.Equal(ExecuteStatus.Committed, unblockedReceipt.Status);
-        Assert.Equal(30, unblockedReceipt.Result);
+        Assert.Equal(30, unblockedReceipt.Result.Unpack<int>());
     }
 
     /// <summary>
@@ -243,11 +243,11 @@ public sealed class HostFairnessAndConcurrencyTests
         var stepEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var allowStepExit = new ManualResetEventSlim(false);
 
-        TransactionHandle<int, int> gateTx = builder.RegisterTransaction<int, int>(
+        TransactionHandle gateTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sys"),
             new SymbolName("gate"),
-            (_, x) =>
+            FunctionOf<int, int>((_, x) =>
             {
                 if (x == 1)
                 {
@@ -256,8 +256,9 @@ public sealed class HostFairnessAndConcurrencyTests
                 }
 
                 return x * 10;
-            },
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            }),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime runtime = builder.Build();
         RuntimeClient client = runtime.CreateClient(owner);
@@ -271,14 +272,14 @@ public sealed class HostFairnessAndConcurrencyTests
             autoDrive: true);
 
         // 1. 同批次提交两笔 Execute：第一笔 (1) 进入运行并阻塞在 allowStepExit，第二笔 (2) 同批被接纳进入 PendingWork/_inFlightExecuteWaiters。
-        Task<ExecuteReceipt<int>> inFlightRunning = host.SubmitExecuteAsync(client, gateTx, 1);
-        Task<ExecuteReceipt<int>> inFlightPending = host.SubmitExecuteAsync(client, gateTx, 2);
+        Task<ExecuteReceipt> inFlightRunning = host.SubmitExecuteAsync(client, gateTx, Pack(1));
+        Task<ExecuteReceipt> inFlightPending = host.SubmitExecuteAsync(client, gateTx, Pack(2));
 
         await stepEntered.Task;
 
         // 2. 在驱动线程正阻塞于第一笔步骤内时，再排队一批未接纳请求并立即调用 CloseAsync。
-        Task<ExecuteReceipt<int>> queuedExec = host.SubmitExecuteAsync(client, gateTx, 3);
-        Task<AdmissionReceipt> queuedSched = host.SubmitScheduleAsync(client, gateTx, 4, Minutes(5));
+        Task<ExecuteReceipt> queuedExec = host.SubmitExecuteAsync(client, gateTx, Pack(3));
+        Task<AdmissionReceipt> queuedSched = host.SubmitScheduleAsync(client, gateTx, Pack(4), Minutes(5));
         Task<CancelReceipt> queuedCancel = host.SubmitCancelAsync(client, default);
 
         Task closeTask = host.CloseAsync();
@@ -287,18 +288,18 @@ public sealed class HostFairnessAndConcurrencyTests
         Assert.Equal(ExecuteStatus.Closed, (await queuedExec).Status);
         Assert.Equal(AdmissionStatus.Closed, (await queuedSched).Status);
         Assert.Equal(CancelStatus.Closed, (await queuedCancel).Status);
-        Assert.Equal(ExecuteStatus.Closed, (await host.SubmitExecuteAsync(client, gateTx, 5)).Status);
-        Assert.Equal(AdmissionStatus.Closed, (await host.SubmitScheduleAsync(client, gateTx, 6, Minutes(5))).Status);
+        Assert.Equal(ExecuteStatus.Closed, (await host.SubmitExecuteAsync(client, gateTx, Pack(5))).Status);
+        Assert.Equal(AdmissionStatus.Closed, (await host.SubmitScheduleAsync(client, gateTx, Pack(6), Minutes(5))).Status);
 
         // 4. 放行正在进行的单步后，CloseAsync 应完成；第一笔完成为 Committed，第二笔（已接纳未结算）完成为 Closed 并保留在 PendingWork。
         allowStepExit.Set();
         await closeTask;
 
-        ExecuteReceipt<int> firstReceipt = await inFlightRunning;
-        ExecuteReceipt<int> secondReceipt = await inFlightPending;
+        ExecuteReceipt firstReceipt = await inFlightRunning;
+        ExecuteReceipt secondReceipt = await inFlightPending;
 
         Assert.Equal(ExecuteStatus.Committed, firstReceipt.Status);
-        Assert.Equal(10, firstReceipt.Result);
+        Assert.Equal(10, firstReceipt.Result.Unpack<int>());
 
         Assert.Equal(ExecuteStatus.Closed, secondReceipt.Status);
         Assert.NotNull(secondReceipt.WorkId);
@@ -315,7 +316,6 @@ public sealed class HostFairnessAndConcurrencyTests
     [Fact]
     public async Task F20_BlockedDriver10000SubmitCancelCycles_ShouldNeverExceedQueueCapacityOrLeakNodes()
     {
-        var codec = new JsonValueCodec<LargePayload>();
         var t0 = Minutes(0);
         const int queueCap = 64;
 
@@ -326,28 +326,28 @@ public sealed class HostFairnessAndConcurrencyTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("mem"), new SymbolName("o"));
-        TransactionHandle<LargePayload, int> workTx = builder.RegisterTransaction<LargePayload, int>(
+        TransactionHandle workTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("mem"),
             new SymbolName("process"),
-            (_, arg) => arg.Id,
+            FunctionOf<LargePayload, int>((_, arg) => arg.Id),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            argsCodec: codec);
+            new(RejectionPolicy.MustSucceed, Valid<LargePayload>, Valid<int>));
 
         var driverBlocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var allowDriverContinue = new ManualResetEventSlim(false);
-        TransactionHandle<int, int> blockerTx = builder.RegisterTransaction<int, int>(
+        TransactionHandle blockerTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("mem"),
             new SymbolName("block"),
-            (_, x) =>
+            FunctionOf<int, int>((_, x) =>
             {
                 driverBlocked.TrySetResult();
                 allowDriverContinue.Wait();
                 return x;
-            },
-            TransactionPermissions.ExternalExecutable);
+            }),
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime runtime = builder.Build();
         RuntimeClient client = runtime.CreateClient(owner);
@@ -356,7 +356,7 @@ public sealed class HostFairnessAndConcurrencyTests
             new BoundedKernelHostOptions { MaxIngressQueueCapacity = queueCap },
             autoDrive: true);
 
-        Task<ExecuteReceipt<int>> blockerTask = host.SubmitExecuteAsync(client, blockerTx, 1);
+        Task<ExecuteReceipt> blockerTask = host.SubmitExecuteAsync(client, blockerTx, Pack(1));
         await driverBlocked.Task;
 
         // 分 200 批 * 每批 60 项 = 12,000 次 Submit + Cancel，队列容量仅 64，若未物理释放必定在第二批即超限失败。
@@ -368,19 +368,19 @@ public sealed class HostFairnessAndConcurrencyTests
         for (int b = 0; b < batchCount; b++)
         {
             using var cts = new CancellationTokenSource();
-            var tasks = new List<Task<ExecuteReceipt<int>>>(batchSize);
+            var tasks = new List<Task<ExecuteReceipt>>(batchSize);
 
             for (int i = 0; i < batchSize; i++)
             {
                 var payload = new LargePayload { Id = b * batchSize + i, Blob = payloadBlob };
-                tasks.Add(host.SubmitExecuteAsync(client, workTx, payload, cts.Token));
+                tasks.Add(host.SubmitExecuteAsync(client, workTx, Pack(payload), cts.Token));
                 Assert.InRange(host.PendingIngressCount, 0, queueCap);
             }
 
             cts.Cancel();
             Assert.Equal(0, host.PendingIngressCount);
 
-            ExecuteReceipt<int>[] receipts = await Task.WhenAll(tasks);
+            ExecuteReceipt[] receipts = await Task.WhenAll(tasks);
             for (int i = 0; i < receipts.Length; i++)
             {
                 Assert.Equal(ExecuteStatus.Cancelled, receipts[i].Status);
@@ -395,9 +395,9 @@ public sealed class HostFairnessAndConcurrencyTests
         allowDriverContinue.Set();
         Assert.Equal(ExecuteStatus.Committed, (await blockerTask).Status);
 
-        ExecuteReceipt<int> postCheck = await host.SubmitExecuteAsync(client, workTx, new LargePayload { Id = 777, Blob = "ok" });
+        ExecuteReceipt postCheck = await host.SubmitExecuteAsync(client, workTx, Pack(new LargePayload { Id = 777, Blob = "ok" }));
         Assert.Equal(ExecuteStatus.Committed, postCheck.Status);
-        Assert.Equal(777, postCheck.Result);
+        Assert.Equal(777, postCheck.Result.Unpack<int>());
     }
 
     /// <summary>
@@ -428,11 +428,11 @@ public sealed class HostFairnessAndConcurrencyTests
             var gateEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var allowGateExit = new ManualResetEventSlim(false);
 
-            TransactionHandle<int, int> gateTx = builder.RegisterTransaction<int, int>(
+            TransactionHandle gateTx = builder.RegisterTransaction(
                 owner,
                 new NamespaceId("sys"),
                 new SymbolName("gate"),
-                (_, x) =>
+                FunctionOf<int, int>((_, x) =>
                 {
                     if (autoDrive && x == 0)
                     {
@@ -441,25 +441,26 @@ public sealed class HostFairnessAndConcurrencyTests
                     }
 
                     return x;
-                },
-                TransactionPermissions.ExternalExecutable);
+                }),
+                TransactionPermissions.ExternalExecutable,
+                new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
             using KernelRuntime runtime = builder.Build();
             RuntimeClient client = runtime.CreateClient(owner);
             using var host = new BoundedKernelHost(runtime, autoDrive: autoDrive);
 
-            Task<ExecuteReceipt<int>>? gateTask = null;
+            Task<ExecuteReceipt>? gateTask = null;
             if (autoDrive)
             {
-                gateTask = host.SubmitExecuteAsync(client, gateTx, 0);
+                gateTask = host.SubmitExecuteAsync(client, gateTx, Pack(0));
                 await gateEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }
 
             using var cts = new CancellationTokenSource();
-            var queuedTasks = new Task<ExecuteReceipt<int>>[4];
+            var queuedTasks = new Task<ExecuteReceipt>[4];
             for (int q = 0; q < queuedTasks.Length; q++)
             {
-                queuedTasks[q] = host.SubmitExecuteAsync(client, gateTx, q + 1, cts.Token);
+                queuedTasks[q] = host.SubmitExecuteAsync(client, gateTx, Pack(q + 1), cts.Token);
             }
 
             Task<AdvanceReceipt> advanceTask = host.AdvanceToAsync(t10, cts.Token);
@@ -493,7 +494,7 @@ public sealed class HostFairnessAndConcurrencyTests
 
             if (gateTask is not null)
             {
-                ExecuteReceipt<int> gateReceipt = await gateTask.WaitAsync(TimeSpan.FromSeconds(5));
+                ExecuteReceipt gateReceipt = await gateTask.WaitAsync(TimeSpan.FromSeconds(5));
                 Assert.True(
                     gateReceipt.Status is ExecuteStatus.Committed or ExecuteStatus.Closed,
                     $"Unexpected gate receipt status: {gateReceipt.Status}");
@@ -502,7 +503,7 @@ public sealed class HostFairnessAndConcurrencyTests
             Assert.Equal(0, host.PendingIngressCount);
             Assert.Equal(RuntimeStatus.Closed, host.Status);
 
-            ExecuteReceipt<int>[] receipts = await Task.WhenAll(queuedTasks).WaitAsync(TimeSpan.FromSeconds(5));
+            ExecuteReceipt[] receipts = await Task.WhenAll(queuedTasks).WaitAsync(TimeSpan.FromSeconds(5));
             for (int q = 0; q < receipts.Length; q++)
             {
                 Assert.True(

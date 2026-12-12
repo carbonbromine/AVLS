@@ -18,7 +18,6 @@ namespace Avls.Kernel.Foundation.Primitives;
 /// 也绝不回收复用，从而彻底消除 ABA 误取消风险。
 /// </para>
 /// </remarks>
-[KernelProvenImmutable]
 public readonly record struct WorkId : IComparable<WorkId>
 {
     internal WorkId(RuntimeScopeToken scope, long issuanceSerial)
@@ -119,7 +118,6 @@ public readonly record struct WorkId : IComparable<WorkId>
 /// 依 R3 决策 D03 移除所有独立微步优先级分层：首先按到期时刻 <see cref="DueAt"/> 升序，
 /// 同刻按确定性安排序号 <see cref="OrderSequence"/> 升序（FIFO）。该排序键仅随合法事务提交生效，回滚后不留残留。
 /// </remarks>
-[KernelProvenImmutable]
 public readonly record struct WorkOrderKey : IComparable<WorkOrderKey>
 {
     /// <summary>

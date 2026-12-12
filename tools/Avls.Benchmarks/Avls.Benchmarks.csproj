@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <!-- 只测真实生产入口，计数探针不进入框架或内核。 -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/Avls.Framework/Avls.Framework.csproj" />
+    <ProjectReference Include="../../src/Avls.Hosting/Avls.Hosting.csproj" />
+    <ProjectReference Include="../../src/Avls.Kernel/Avls.Kernel.csproj" />
+  </ItemGroup>
+</Project>

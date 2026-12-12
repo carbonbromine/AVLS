@@ -6,11 +6,12 @@
 
 using System.Reflection;
 using System.Text;
-using System.Text.Json;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
+
+using static Avls.Kernel.Tests.Foundation.Primitives.BinaryFixture;
 
 namespace Avls.Kernel.Tests.Foundation.Transactions;
 
@@ -24,14 +25,19 @@ public sealed class TransactionSessionTests
     {
         private long _nextSerial;
 
+        /// <summary>为单个测试作用域构造可设置起点的序列发行器。</summary>
+        /// <param name="scope">测试运行实例。</param>
+        /// <param name="startAfter">已消耗序号，允许测试最大值。</param>
         public TestWorkIssuer(RuntimeScopeToken scope, long startAfter = 0)
         {
             Scope = scope;
             _nextSerial = startAfter;
         }
 
+        /// <summary>所有工作号共享的测试作用域。</summary>
         public RuntimeScopeToken Scope { get; }
 
+        /// <inheritdoc/>
         public WorkId AllocateWorkId()
         {
             if (_nextSerial == long.MaxValue)
@@ -46,25 +52,22 @@ public sealed class TransactionSessionTests
 
     private sealed class MutableRecord
     {
+        /// <summary>用于检查往返完整性的计数。</summary>
         public int Count { get; set; }
+        /// <summary>用来模拟原地修改的可变列表。</summary>
         public List<string> Tags { get; set; } = [];
     }
 
-    private readonly struct MutableRefStruct
+    private sealed class FaultyCodec
     {
-        public readonly MutableRecord Inner;
-
-        public MutableRefStruct(MutableRecord inner)
-        {
-            Inner = inner;
-        }
-    }
-
-    private sealed class FaultyCodec : IValueCodec<MutableRecord>
-    {
+        /// <summary>在被调用者输出编码时注入故障。</summary>
         public bool ThrowOnEncode { get; set; }
+        /// <summary>在返回值验证阶段注入故障。</summary>
         public bool ThrowOnDecode { get; set; }
 
+        /// <summary>把可变测试对象变为独立缓冲区。</summary>
+        /// <param name="value">测试对象。</param>
+        /// <returns>本次编码的字节。</returns>
         public byte[] Encode(MutableRecord value)
         {
             if (ThrowOnEncode)
@@ -75,6 +78,9 @@ public sealed class TransactionSessionTests
             return Encoding.UTF8.GetBytes($"{value.Count}|{string.Join(',', value.Tags)}");
         }
 
+        /// <summary>按测试协议重建独立对象。</summary>
+        /// <param name="payload">输入字节。</param>
+        /// <returns>全新测试对象。</returns>
         public MutableRecord Decode(ReadOnlySpan<byte> payload)
         {
             if (ThrowOnDecode)
@@ -108,39 +114,6 @@ public sealed class TransactionSessionTests
         return (scope, ownerA, ownerB, stateReg, txReg, issuer);
     }
 
-    private static readonly IStructuredCodec<int> IntStructuredCodec = new DelegateStructuredCodec<int>(
-        elem => elem.TryGetInt32(out int v) ? (true, v, string.Empty) : (false, 0, "Expected int"),
-        v => StructuredPayload.FromJson(v.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-
-    private static readonly IStructuredCodec<MutableRecord> MutableRecordStructuredCodec = new DelegateStructuredCodec<MutableRecord>(
-        elem =>
-        {
-            var rec = JsonSerializer.Deserialize<MutableRecord>(elem.GetRawText());
-            return rec is not null ? (true, rec, string.Empty) : (false, new MutableRecord(), "Expected MutableRecord");
-        },
-        v => StructuredPayload.FromJson(JsonSerializer.Serialize(v)));
-
-    private static void ExportForRuntimeOwners<TArgs, TResult>(
-        TransactionRegistry txReg,
-        TransactionHandle<TArgs, TResult> handle,
-        string publicName,
-        StructuredSchema inputSchema,
-        IStructuredCodec<TArgs>? argsCodec = null,
-        IStructuredCodec<TResult>? resultCodec = null)
-    {
-        txReg.ExportTransaction(
-            handle,
-            new ExportRegistrationOptions
-            {
-                PublicName = publicName,
-                Description = $"Test export {publicName}",
-                InputSchema = inputSchema,
-                Visibility = ExportVisibility.RuntimeOwners
-            },
-            argsCodec,
-            resultCodec);
-    }
-
     private static CommitRoot CreateInitialRoot(RuntimeScopeToken scope, StateRegistry stateReg, TransactionRegistry txReg)
     {
         StateStore store = stateReg.FreezeAndCreateInitialStore();
@@ -166,41 +139,39 @@ public sealed class TransactionSessionTests
         var hA = CreateHarness("shared.name");
         var hB = CreateHarness("shared.name");
 
-        StateKey<int> keyA = hA.StateReg.Register(hA.OwnerA, new SymbolName("counter"), 10, null, false, null);
-        StateKey<int> keyB = hB.StateReg.Register(hB.OwnerA, new SymbolName("counter"), 99, null, false, null);
+        StateHandle keyA = hA.StateReg.Register(hA.OwnerA, new SymbolName("counter"), EncodeInt(10), IntegerState);
+        StateHandle keyB = hB.StateReg.Register(hB.OwnerA, new SymbolName("counter"), EncodeInt(99), IntegerState);
 
-        TransactionHandle<int, int> txB = hB.TxReg.Register<int, int>(
+        TransactionHandle txB = hB.TxReg.Register(
             hB.OwnerA,
             new NamespaceId("ns"),
             new SymbolName("inc"),
-            (_, x) => x + 1,
+            (_, x) => EncodeInt(x.AsInt() + 1),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
         CommitRoot rootA = CreateInitialRoot(hA.Scope, hA.StateReg, hA.TxReg);
         _ = CreateInitialRoot(hB.Scope, hB.StateReg, hB.TxReg);
 
         WorkId foreignWorkId = hB.Issuer.AllocateWorkId();
 
-        // 1. 在实例 A 中尝试读取/写入实例 B 的 StateKey，即便捕获异常也必须投毒会话。
+        // 1. 在实例 A 中尝试读取/写入实例 B 的 StateHandle，即便捕获异常也必须投毒会话。
         var sessionRead = new TransactionSession(rootA, rootA.Now, hA.Issuer, hA.TxReg, [], 64, 16);
         sessionRead.ExecuteInFrame(hA.OwnerA, ctx =>
         {
-            ctx.Write(keyA, 20);
-            Assert.Throws<ArgumentException>(() => ctx.Read(keyB));
+            ctx.Write(keyA, EncodeInt(20));
+            Assert.Throws<ArgumentException>(() => ctx.Read(keyB).AsInt());
         });
         SessionFinalizeResult readRes = sessionRead.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, false);
         Assert.Equal(TransactionOutcome.Faulted, readRes.Outcome);
         Assert.Same(rootA, readRes.NewRoot);
-        Assert.Equal(10, rootA.CreateSnapshot().Read(keyA));
+        Assert.Equal(10, rootA.CreateSnapshot().Read(keyA).AsInt());
 
-        // 2. 在实例 A 中尝试 Write 实例 B 的 StateKey。
+        // 2. 在实例 A 中尝试 Write 实例 B 的 StateHandle。
         var sessionWrite = new TransactionSession(rootA, rootA.Now, hA.Issuer, hA.TxReg, [], 64, 16);
         sessionWrite.ExecuteInFrame(hA.OwnerA, ctx =>
         {
-            Assert.Throws<ArgumentException>(() => ctx.Write(keyB, 55));
+            Assert.Throws<ArgumentException>(() => ctx.Write(keyB, EncodeInt(55)));
         });
         Assert.True(sessionWrite.IsPoisoned);
         Assert.Equal(TransactionOutcome.Faulted, sessionWrite.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, false).Outcome);
@@ -209,8 +180,8 @@ public sealed class TransactionSessionTests
         var sessionHandle = new TransactionSession(rootA, rootA.Now, hA.Issuer, hA.TxReg, [], 64, 16);
         sessionHandle.ExecuteInFrame(hA.OwnerA, ctx =>
         {
-            Assert.Throws<ArgumentException>(() => ctx.Invoke(txB, 1));
-            Assert.Throws<ArgumentException>(() => ctx.Schedule(txB, 1, ctx.Now));
+            Assert.Throws<ArgumentException>(() => ctx.Invoke(txB, EncodeInt(1)));
+            Assert.Throws<ArgumentException>(() => ctx.Schedule(txB, EncodeInt(1), ctx.Now));
             Assert.Throws<ArgumentException>(() => ctx.Cancel(foreignWorkId));
         });
         Assert.True(sessionHandle.IsPoisoned);
@@ -226,10 +197,11 @@ public sealed class TransactionSessionTests
     public void F02_MultiOwnerInvokeJointWrite_ShouldCommitAtomicallyAndRestoreCallerFrame()
     {
         var h = CreateHarness("f02.runtime");
-        StateKey<int> keyA = h.StateReg.Register(h.OwnerA, new SymbolName("state_a"), 10, null, false, null);
-        StateKey<int> keyB = h.StateReg.Register(h.OwnerB, new SymbolName("state_b"), 20, null, false, null);
+        StateHandle keyA = h.StateReg.Register(h.OwnerA, new SymbolName("state_a"), EncodeInt(10), IntegerState);
+        StateHandle keyB = h.StateReg.Register(h.OwnerB, new SymbolName("state_b"), EncodeInt(20), IntegerState);
 
-        TransactionHandle<int, int> calleeHandle = h.TxReg.Register<int, int>(
+        h.StateReg.GrantRead(keyA, h.OwnerB);
+        TransactionHandle calleeHandle = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("update_b"),
@@ -238,17 +210,15 @@ public sealed class TransactionSessionTests
                 Assert.Equal(h.OwnerB, ctx.Owner);
                 Assert.Equal(2, ctx.CallDepth);
                 // 被调用方可在 Current 看到调用方本事务内的未提交写入，同时 ReadBefore 仍看到基线值。
-                Assert.Equal(10, ctx.ReadBefore(keyA));
-                Assert.Equal(15, ctx.Read(keyA));
-                int nextB = ctx.Read(keyB) + delta;
-                ctx.Write(keyB, nextB);
-                return nextB;
+                Assert.Equal(10, ctx.ReadBefore(keyA).AsInt());
+                Assert.Equal(15, ctx.Read(keyA).AsInt());
+                int nextB = ctx.Read(keyB).AsInt() + delta.AsInt();
+                ctx.Write(keyB, EncodeInt(nextB));
+                return EncodeInt(nextB);
             },
             TransactionPermissions.InternalInvokable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
-        ExportForRuntimeOwners(h.TxReg, calleeHandle, "f02.update_b", StructuredSchema.Integer(), IntStructuredCodec, IntStructuredCodec);
+            RequiredInt);
+        h.TxReg.Export(calleeHandle, new CapabilityExposure(ExportVisibility.RuntimeOwners));
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
         var session = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
@@ -258,14 +228,14 @@ public sealed class TransactionSessionTests
         {
             Assert.Equal(h.OwnerA, ctx.Owner);
             Assert.Equal(1, ctx.CallDepth);
-            ctx.Write(keyA, 15);
+            ctx.Write(keyA, EncodeInt(15));
 
-            observedReturnedB = ctx.Invoke(calleeHandle, 30);
+            observedReturnedB = ctx.Invoke(calleeHandle, EncodeInt(30)).RequiredResult().AsInt();
 
             // 调用返回后必须恢复 OwnerA 执行帧与调用深度，且可继续写入 OwnerA 状态。
             Assert.Equal(h.OwnerA, ctx.Owner);
             Assert.Equal(1, ctx.CallDepth);
-            ctx.Write(keyA, ctx.Read(keyA) + observedReturnedB);
+            ctx.Write(keyA, EncodeInt(ctx.Read(keyA).AsInt() + observedReturnedB));
         });
 
         SessionFinalizeResult result = session.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, true);
@@ -274,8 +244,8 @@ public sealed class TransactionSessionTests
         Assert.Equal(new Revision(1), result.NewRoot.Revision);
 
         StateSnapshot snap = result.NewRoot.CreateSnapshot();
-        Assert.Equal(65, snap.Read(keyA));
-        Assert.Equal(50, snap.Read(keyB));
+        Assert.Equal(65, snap.Read(keyA).AsInt());
+        Assert.Equal(50, snap.Read(keyB).AsInt());
         Assert.Equal(new Revision(1), snap.GetLastWriteRevision(keyA));
         Assert.Equal(new Revision(1), snap.GetLastWriteRevision(keyB));
     }
@@ -288,13 +258,13 @@ public sealed class TransactionSessionTests
     public void F03_UnauthorizedWriteEscapedContextAndCrossThread_ShouldPoisonEvenWhenCaught()
     {
         var h = CreateHarness("f03.runtime");
-        StateKey<int> keyA = h.StateReg.Register(h.OwnerA, new SymbolName("a_val"), 1, null, false, null);
-        StateKey<int> secretB = h.StateReg.Register(h.OwnerB, new SymbolName("b_secret"), 2, null, false, [h.OwnerB]);
+        StateHandle keyA = h.StateReg.Register(h.OwnerA, new SymbolName("a_val"), EncodeInt(1), IntegerState);
+        StateHandle secretB = h.StateReg.Register(h.OwnerB, new SymbolName("b_secret"), EncodeInt(2), IntegerState);
 
         TransactionContext? escapedChildCtx = null;
         TransactionContext? capturedParentCtx = null;
 
-        TransactionHandle<int, int> childHandle = h.TxReg.Register<int, int>(
+        TransactionHandle childHandle = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("child"),
@@ -303,13 +273,11 @@ public sealed class TransactionSessionTests
                 escapedChildCtx = ctx;
                 // 暂停的父帧上下文在子帧期间不得被访问，即使捕获也应投毒。
                 Assert.Throws<InvalidOperationException>(() => _ = capturedParentCtx!.Owner);
-                return x + 1;
+                return EncodeInt(x.AsInt() + 1);
             },
             TransactionPermissions.InternalInvokable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
-        ExportForRuntimeOwners(h.TxReg, childHandle, "f03.child", StructuredSchema.Integer(), IntStructuredCodec, IntStructuredCodec);
+            RequiredInt);
+        h.TxReg.Export(childHandle, new CapabilityExposure(ExportVisibility.RuntimeOwners));
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
 
@@ -317,8 +285,8 @@ public sealed class TransactionSessionTests
         var s1 = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
         s1.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            ctx.Write(keyA, 100);
-            Assert.Throws<UnauthorizedAccessException>(() => ctx.Write(secretB, 999));
+            ctx.Write(keyA, EncodeInt(100));
+            Assert.Throws<UnauthorizedAccessException>(() => ctx.Write(secretB, EncodeInt(999)));
         });
         Assert.True(s1.IsPoisoned);
         Assert.Same(root0, s1.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, false).NewRoot);
@@ -326,8 +294,8 @@ public sealed class TransactionSessionTests
         var s1Read = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
         s1Read.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            ctx.Write(keyA, 100);
-            Assert.Throws<UnauthorizedAccessException>(() => _ = ctx.Read(secretB));
+            ctx.Write(keyA, EncodeInt(100));
+            Assert.Throws<UnauthorizedAccessException>(() => _ = ctx.Read(secretB).AsInt());
         });
         Assert.True(s1Read.IsPoisoned);
         Assert.Same(root0, s1Read.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, false).NewRoot);
@@ -337,8 +305,8 @@ public sealed class TransactionSessionTests
         s2.ExecuteInFrame(h.OwnerA, ctx =>
         {
             capturedParentCtx = ctx;
-            ctx.Write(keyA, 200);
-            _ = ctx.Invoke(childHandle, 1);
+            ctx.Write(keyA, EncodeInt(200));
+            _ = ctx.Invoke(childHandle, EncodeInt(1));
             Assert.Throws<InvalidOperationException>(() => _ = escapedChildCtx!.Owner);
         });
         Assert.True(s2.IsPoisoned);
@@ -348,14 +316,14 @@ public sealed class TransactionSessionTests
         var s3 = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
         s3.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            ctx.Write(keyA, 300);
+            ctx.Write(keyA, EncodeInt(300));
             Exception? backgroundError = null;
             using var done = new ManualResetEventSlim(false);
             _ = Task.Run(() =>
             {
                 try
                 {
-                    _ = ctx.Read(keyA);
+                    _ = ctx.Read(keyA).AsInt();
                 }
                 catch (Exception ex)
                 {
@@ -379,43 +347,40 @@ public sealed class TransactionSessionTests
     }
 
     /// <summary>
-    /// F04：验证可变初始值、写入值、Invoke 入参/返回值及快照读取在启用编解码器时完全双向隔离，
-    /// 且未提供编解码器的含可变引用结构体被拒绝注册。
+    /// F04：验证可变初始值、写入值、Invoke 入参/返回值及快照读取经测试协议编码后完全双向隔离。
     /// </summary>
     [Fact]
-    public void F04_MutableStateArgReturnAndSnapshot_ShouldBeIsolatedAndMutableRefStructRejected()
+    public void F04_MutableStateArgReturnAndSnapshot_ShouldBeIsolatedByEncodedValues()
     {
         var h = CreateHarness("f04.runtime");
-        var codec = new JsonValueCodec<MutableRecord>();
-
-        // 含可变引用字段的 readonly struct 在无编解码器时必须在装配期拒绝。
-        Assert.Throws<InvalidOperationException>(() =>
-            h.StateReg.Register(h.OwnerA, new SymbolName("bad_struct"), new MutableRefStruct(new MutableRecord()), null, false, null));
+        var codec = new FaultyCodec();
+        EncodedValue Encode(MutableRecord value) => EncodedValue.CopyFrom(codec.Encode(value));
+        MutableRecord Decode(EncodedValue value) => codec.Decode(value.ToArray());
+        bool ValidateRecord(EncodedValue value) => Decode(value).Count >= 0;
 
         var initial = new MutableRecord { Count = 1, Tags = ["init"] };
-        StateKey<MutableRecord> stateKey = h.StateReg.Register(h.OwnerA, new SymbolName("rec"), initial, codec, false, null);
+        StateHandle stateKey = h.StateReg.Register(h.OwnerA, new SymbolName("rec"), Encode(initial), new(ValidateRecord));
         initial.Count = 999;
         initial.Tags.Add("mutated-after-register");
 
-        TransactionHandle<MutableRecord, MutableRecord> echoHandle = h.TxReg.Register<MutableRecord, MutableRecord>(
+        TransactionHandle echoHandle = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("echo_mut"),
-            (ctx, arg) =>
+            (ctx, bytes) =>
             {
+                var arg = Decode(bytes);
                 arg.Tags.Add("callee-mutated-arg");
                 var ret = new MutableRecord { Count = arg.Count + 10, Tags = [.. arg.Tags] };
-                return ret;
+                return Encode(ret);
             },
             TransactionPermissions.InternalInvokable,
-            RejectionPolicy.MustSucceed,
-            codec,
-            codec);
-        ExportForRuntimeOwners(h.TxReg, echoHandle, "f04.echo", StructuredSchema.Object([], allowAdditionalProperties: true), MutableRecordStructuredCodec, MutableRecordStructuredCodec);
+            new(RejectionPolicy.MustSucceed, ValidateRecord, ValidateRecord));
+        h.TxReg.Export(echoHandle, new CapabilityExposure(ExportVisibility.RuntimeOwners));
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
-        Assert.Equal(1, root0.CreateSnapshot().Read(stateKey).Count);
-        Assert.Equal(["init"], root0.CreateSnapshot().Read(stateKey).Tags);
+        Assert.Equal(1, Decode(root0.CreateSnapshot().Read(stateKey)).Count);
+        Assert.Equal(["init"], Decode(root0.CreateSnapshot().Read(stateKey)).Tags);
 
         var session = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
         MutableRecord callerArg = new() { Count = 5, Tags = ["arg"] };
@@ -423,13 +388,13 @@ public sealed class TransactionSessionTests
 
         session.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            returnedToCaller = ctx.Invoke(echoHandle, callerArg);
+            returnedToCaller = Decode(ctx.Invoke(echoHandle, Encode(callerArg)).RequiredResult());
             // 被调用方修改自己的 arg 副本不得反向污染调用方的 callerArg。
             Assert.Equal(["arg"], callerArg.Tags);
 
             // 调用方修改返回对象后，再写入状态；后续外部修改也不得污染状态根。
             returnedToCaller.Tags.Add("caller-mutated");
-            ctx.Write(stateKey, returnedToCaller);
+            ctx.Write(stateKey, Encode(returnedToCaller));
             returnedToCaller.Count = -500;
             returnedToCaller.Tags.Clear();
         });
@@ -438,12 +403,12 @@ public sealed class TransactionSessionTests
         Assert.Equal(TransactionOutcome.Committed, res.Outcome);
 
         StateSnapshot snap1 = res.NewRoot.CreateSnapshot();
-        MutableRecord read1 = snap1.Read(stateKey);
+        MutableRecord read1 = Decode(snap1.Read(stateKey));
         Assert.Equal(15, read1.Count);
         Assert.Equal(["arg", "callee-mutated-arg", "caller-mutated"], read1.Tags);
 
         read1.Tags.Add("snapshot-consumer-tamper");
-        MutableRecord read2 = snap1.Read(stateKey);
+        MutableRecord read2 = Decode(snap1.Read(stateKey));
         Assert.Equal(["arg", "callee-mutated-arg", "caller-mutated"], read2.Tags);
     }
 
@@ -455,35 +420,31 @@ public sealed class TransactionSessionTests
     public void F05_CalleeMutatesAndSchedules_ResultCodecThrowsCaughtByCaller_ShouldRollbackAll()
     {
         var h = CreateHarness("f05.runtime");
-        StateKey<int> keyA = h.StateReg.Register(h.OwnerA, new SymbolName("a"), 1, null, false, null);
-        StateKey<int> keyB = h.StateReg.Register(h.OwnerB, new SymbolName("b"), 2, null, false, null);
+        StateHandle keyA = h.StateReg.Register(h.OwnerA, new SymbolName("a"), EncodeInt(1), IntegerState);
+        StateHandle keyB = h.StateReg.Register(h.OwnerB, new SymbolName("b"), EncodeInt(2), IntegerState);
         var resultCodec = new FaultyCodec();
 
-        TransactionHandle<int, Unit> scheduledTarget = h.TxReg.Register<int, Unit>(
+        TransactionHandle scheduledTarget = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("future"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Schedulable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
-        TransactionHandle<int, MutableRecord> faultyCallee = h.TxReg.Register<int, MutableRecord>(
+        TransactionHandle faultyCallee = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("faulty_callee"),
             (ctx, delta) =>
             {
-                ctx.Write(keyB, ctx.Read(keyB) + delta);
-                _ = ctx.Schedule(scheduledTarget, 1, ctx.Now + TimeSpan.FromSeconds(5));
-                return new MutableRecord { Count = 42, Tags = ["ok"] };
+                ctx.Write(keyB, EncodeInt(ctx.Read(keyB).AsInt() + delta.AsInt()));
+                _ = ctx.Schedule(scheduledTarget, EncodeInt(1), ctx.Now + TimeSpan.FromSeconds(5));
+                return EncodedValue.CopyFrom(resultCodec.Encode(new MutableRecord { Count = 42, Tags = ["ok"] }));
             },
             TransactionPermissions.InternalInvokable,
-            RejectionPolicy.MustSucceed,
-            null,
-            resultCodec);
-        ExportForRuntimeOwners(h.TxReg, faultyCallee, "f05.faulty", StructuredSchema.Integer(), IntStructuredCodec, MutableRecordStructuredCodec);
+            new(RejectionPolicy.MustSucceed, FourBytes, bytes => resultCodec.Decode(bytes.ToArray()).Count == 42));
+        h.TxReg.Export(faultyCallee, new CapabilityExposure(ExportVisibility.RuntimeOwners));
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
 
@@ -493,9 +454,9 @@ public sealed class TransactionSessionTests
         var sessionEncodeFail = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
         sessionEncodeFail.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            ctx.Write(keyA, 100);
-            Assert.Throws<InvalidOperationException>(() => _ = ctx.Invoke(faultyCallee, 10));
-            ctx.Write(keyA, 101);
+            ctx.Write(keyA, EncodeInt(100));
+            Assert.Throws<InvalidOperationException>(() => _ = ctx.Invoke(faultyCallee, EncodeInt(10)));
+            ctx.Write(keyA, EncodeInt(101));
         });
         SessionFinalizeResult encodeFailResult = sessionEncodeFail.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, true);
         Assert.Equal(TransactionOutcome.Faulted, encodeFailResult.Outcome);
@@ -509,14 +470,14 @@ public sealed class TransactionSessionTests
         var sessionDecodeFail = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
         sessionDecodeFail.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            ctx.Write(keyA, 200);
-            Assert.Throws<InvalidOperationException>(() => _ = ctx.Invoke(faultyCallee, 20));
+            ctx.Write(keyA, EncodeInt(200));
+            Assert.Throws<InvalidOperationException>(() => _ = ctx.Invoke(faultyCallee, EncodeInt(20)));
         });
         SessionFinalizeResult decodeFailResult = sessionDecodeFail.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, true);
         Assert.Equal(TransactionOutcome.Faulted, decodeFailResult.Outcome);
         Assert.Same(root0, decodeFailResult.NewRoot);
-        Assert.Equal(1, decodeFailResult.NewRoot.CreateSnapshot().Read(keyA));
-        Assert.Equal(2, decodeFailResult.NewRoot.CreateSnapshot().Read(keyB));
+        Assert.Equal(1, decodeFailResult.NewRoot.CreateSnapshot().Read(keyA).AsInt());
+        Assert.Equal(2, decodeFailResult.NewRoot.CreateSnapshot().Read(keyB).AsInt());
         Assert.Equal(0, decodeFailResult.NewRoot.PendingWork.Count);
     }
 
@@ -527,17 +488,15 @@ public sealed class TransactionSessionTests
     public void F06_FinalConstraintFailure_ShouldRollbackWritesSchedulesAndCancels()
     {
         var h = CreateHarness("f06.runtime");
-        StateKey<int> balanceKey = h.StateReg.Register(h.OwnerA, new SymbolName("balance"), 100, null, false, null);
+        StateHandle balanceKey = h.StateReg.Register(h.OwnerA, new SymbolName("balance"), EncodeInt(100), IntegerState);
 
-        TransactionHandle<int, Unit> futureHandle = h.TxReg.Register<int, Unit>(
+        TransactionHandle futureHandle = h.TxReg.Register(
             h.OwnerA,
             new NamespaceId("ns"),
             new SymbolName("future"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Schedulable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
         StateStore store0 = h.StateReg.FreezeAndCreateInitialStore();
         h.TxReg.Freeze();
@@ -545,8 +504,8 @@ public sealed class TransactionSessionTests
         WorkId existingWorkId = h.Issuer.AllocateWorkId();
         PendingWorkIndex initialPending = PendingWorkIndex.Empty(h.Scope).Add(new PendingWorkEntry(
             existingWorkId,
-            futureHandle.Token,
-            1,
+            futureHandle,
+            EncodeInt(1),
             new WorkOrderKey(new LogicalInstant(500), 1),
             new WorkIssuer(WorkIssuerKind.External, default),
             RejectionPolicy.MustSucceed,
@@ -566,7 +525,7 @@ public sealed class TransactionSessionTests
         [
             new FinalConstraintEntry("NonNegativeBalance", view =>
             {
-                if (view.Current.Read(balanceKey) < 0)
+                if (view.Current.Read(balanceKey).AsInt() < 0)
                 {
                     throw new InvalidOperationException("Balance cannot be negative.");
                 }
@@ -578,15 +537,15 @@ public sealed class TransactionSessionTests
 
         session.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            ctx.Write(balanceKey, -50);
+            ctx.Write(balanceKey, EncodeInt(-50));
             Assert.True(ctx.Cancel(existingWorkId));
-            stagedScheduleId = ctx.Schedule(futureHandle, 2, ctx.Now + TimeSpan.FromSeconds(1));
+            stagedScheduleId = ctx.Schedule(futureHandle, EncodeInt(2), ctx.Now + TimeSpan.FromSeconds(1));
         });
 
         SessionFinalizeResult result = session.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, true);
         Assert.Equal(TransactionOutcome.Faulted, result.Outcome);
         Assert.Same(root0, result.NewRoot);
-        Assert.Equal(100, result.NewRoot.CreateSnapshot().Read(balanceKey));
+        Assert.Equal(100, result.NewRoot.CreateSnapshot().Read(balanceKey).AsInt());
         Assert.Equal(1, result.NewRoot.PendingWork.Count);
         Assert.True(result.NewRoot.PendingWork.TryGet(existingWorkId, out _));
         Assert.False(result.NewRoot.PendingWork.TryGet(stagedScheduleId!.Value, out _));
@@ -600,30 +559,28 @@ public sealed class TransactionSessionTests
     public void F07_TemporaryInvalidIntermediateStateRepairedViaInvoke_ShouldPassConstraintAndCommit()
     {
         var h = CreateHarness("f07.runtime");
-        StateKey<int> keyA = h.StateReg.Register(h.OwnerA, new SymbolName("part_a"), 50, null, false, null);
-        StateKey<int> keyB = h.StateReg.Register(h.OwnerB, new SymbolName("part_b"), 50, null, false, null);
+        StateHandle keyA = h.StateReg.Register(h.OwnerA, new SymbolName("part_a"), EncodeInt(50), IntegerState);
+        StateHandle keyB = h.StateReg.Register(h.OwnerB, new SymbolName("part_b"), EncodeInt(50), IntegerState);
 
-        TransactionHandle<int, Unit> repairB = h.TxReg.Register<int, Unit>(
+        TransactionHandle repairB = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("repair_b"),
             (ctx, targetB) =>
             {
                 ctx.Write(keyB, targetB);
-                return Unit.Value;
+                return EncodeInt(0);
             },
             TransactionPermissions.InternalInvokable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
-        ExportForRuntimeOwners(h.TxReg, repairB, "f07.repair_b", StructuredSchema.Integer(), IntStructuredCodec, UnitStructuredCodec.Instance);
+            RequiredInt);
+        h.TxReg.Export(repairB, new CapabilityExposure(ExportVisibility.RuntimeOwners));
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
         FinalConstraintEntry[] constraints =
         [
             new FinalConstraintEntry("SumEquals100", view =>
             {
-                int sum = view.Current.Read(keyA) + view.Current.Read(keyB);
+                int sum = view.Current.Read(keyA).AsInt() + view.Current.Read(keyB).AsInt();
                 if (sum != 100)
                 {
                     throw new InvalidOperationException($"Conservation violated: {sum} != 100");
@@ -632,7 +589,7 @@ public sealed class TransactionSessionTests
                 Assert.True(view.HasWritten(keyA));
                 Assert.True(view.HasWritten(keyB));
                 Assert.Equal(2, view.WrittenKeys.Count);
-                Assert.Equal(100, view.Before.Read(keyA) + view.Before.Read(keyB));
+                Assert.Equal(100, view.Before.Read(keyA).AsInt() + view.Before.Read(keyB).AsInt());
             })
         ];
 
@@ -640,14 +597,14 @@ public sealed class TransactionSessionTests
         session.ExecuteInFrame(h.OwnerA, ctx =>
         {
             // 此刻 part_a + part_b == 40 + 50 == 90（暂态不守恒），随后通过 Invoke 修复 part_b 为 60。
-            ctx.Write(keyA, 40);
-            _ = ctx.Invoke(repairB, 60);
+            ctx.Write(keyA, EncodeInt(40));
+            _ = ctx.Invoke(repairB, EncodeInt(60));
         });
 
         SessionFinalizeResult result = session.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, true);
         Assert.Equal(TransactionOutcome.Committed, result.Outcome);
-        Assert.Equal(40, result.NewRoot.CreateSnapshot().Read(keyA));
-        Assert.Equal(60, result.NewRoot.CreateSnapshot().Read(keyB));
+        Assert.Equal(40, result.NewRoot.CreateSnapshot().Read(keyA).AsInt());
+        Assert.Equal(60, result.NewRoot.CreateSnapshot().Read(keyB).AsInt());
     }
 
     /// <summary>
@@ -658,15 +615,13 @@ public sealed class TransactionSessionTests
     public void F08_WorkIdFromRolledBackTransaction_ShouldNeverReuseAndCancelReturnsFalseCleanly()
     {
         var h = CreateHarness("f08.runtime");
-        TransactionHandle<int, Unit> workHandle = h.TxReg.Register<int, Unit>(
+        TransactionHandle workHandle = h.TxReg.Register(
             h.OwnerA,
             new NamespaceId("ns"),
             new SymbolName("task"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Schedulable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
 
@@ -676,7 +631,7 @@ public sealed class TransactionSessionTests
         var s1 = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, failConstraint, 64, 16);
         s1.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            rolledBackWorkId = ctx.Schedule(workHandle, 1, ctx.Now + TimeSpan.FromSeconds(1));
+            rolledBackWorkId = ctx.Schedule(workHandle, EncodeInt(1), ctx.Now + TimeSpan.FromSeconds(1));
         });
         Assert.Equal(TransactionOutcome.Faulted, s1.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, false).Outcome);
 
@@ -685,7 +640,7 @@ public sealed class TransactionSessionTests
         var s2 = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, [], 64, 16);
         s2.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            liveWorkId = ctx.Schedule(workHandle, 2, ctx.Now + TimeSpan.FromSeconds(1));
+            liveWorkId = ctx.Schedule(workHandle, EncodeInt(2), ctx.Now + TimeSpan.FromSeconds(1));
         });
         SessionFinalizeResult s2Res = s2.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, true);
         Assert.Equal(TransactionOutcome.Committed, s2Res.Outcome);
@@ -716,27 +671,24 @@ public sealed class TransactionSessionTests
     public void F23_NumericAndBudgetOverflows_ShouldFailCleanlyWithoutWraparound()
     {
         var h = CreateHarness("f23.runtime");
-        StateKey<int> counterKey = h.StateReg.Register(h.OwnerA, new SymbolName("c"), 0, null, false, null);
-        TransactionHandle<int, Unit> schedHandle = h.TxReg.Register<int, Unit>(
+        StateHandle counterKey = h.StateReg.Register(h.OwnerA, new SymbolName("c"), EncodeInt(0), IntegerState);
+        TransactionHandle schedHandle = h.TxReg.Register(
             h.OwnerA,
             new NamespaceId("ns"),
             new SymbolName("s"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Schedulable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
-        TransactionHandle<int, int> recursiveHandle = default;
-        recursiveHandle = h.TxReg.Register<int, int>(
+        TransactionHandle recursiveHandle = default;
+        recursiveHandle = h.TxReg.Register(
             h.OwnerA,
             new NamespaceId("ns"),
             new SymbolName("rec"),
-            (ctx, depth) => depth <= 0 ? 0 : ctx.Invoke(recursiveHandle, depth - 1) + 1,
+            (ctx, depth) => depth.AsInt() <= 0 ? EncodeInt(0) :
+                EncodeInt(ctx.Invoke(recursiveHandle, EncodeInt(depth.AsInt() - 1)).RequiredResult().AsInt() + 1),
             TransactionPermissions.InternalInvokable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
         StateStore store0 = h.StateReg.FreezeAndCreateInitialStore();
         h.TxReg.Freeze();
@@ -752,7 +704,7 @@ public sealed class TransactionSessionTests
             0,
             null);
         var sRev = new TransactionSession(maxRevRoot, maxRevRoot.Now, h.Issuer, h.TxReg, [], 64, 16);
-        sRev.ExecuteInFrame(h.OwnerA, ctx => ctx.Write(counterKey, 1));
+        sRev.ExecuteInFrame(h.OwnerA, ctx => ctx.Write(counterKey, EncodeInt(1)));
         SessionFinalizeResult revRes = sRev.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, false);
         Assert.Equal(TransactionOutcome.Faulted, revRes.Outcome);
         Assert.Equal(long.MaxValue, revRes.NewRoot.Revision.Value);
@@ -761,8 +713,8 @@ public sealed class TransactionSessionTests
         WorkId consumableWork = h.Issuer.AllocateWorkId();
         var pendingWithOne = PendingWorkIndex.Empty(h.Scope).Add(new PendingWorkEntry(
             consumableWork,
-            schedHandle.Token,
-            1,
+            schedHandle,
+            EncodeInt(1),
             new WorkOrderKey(new LogicalInstant(100), 1),
             new WorkIssuer(WorkIssuerKind.External, default),
             RejectionPolicy.Consumable,
@@ -778,12 +730,12 @@ public sealed class TransactionSessionTests
             null);
 
         var sSame = new TransactionSession(maxSameInstantRoot, maxSameInstantRoot.Now, h.Issuer, h.TxReg, [], 64, 16);
-        sSame.ExecuteInFrame(h.OwnerA, ctx => ctx.Write(counterKey, 1));
+        sSame.ExecuteInFrame(h.OwnerA, ctx => ctx.Write(counterKey, EncodeInt(1)));
         Assert.Equal(TransactionOutcome.Faulted, sSame.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, incrementSameInstantWorkCount: true).Outcome);
 
         var sSameReject = new TransactionSession(maxSameInstantRoot, maxSameInstantRoot.Now, h.Issuer, h.TxReg, [], 64, 16, currentWorkId: consumableWork);
         Assert.Throws<TransactionRejectedException>(() => sSameReject.ExecuteInFrame(h.OwnerA, ctx => ctx.Reject("CODE", "msg")));
-        Assert.Equal(TransactionOutcome.Faulted, sSameReject.FinalizeRoot(CommitSource.ScheduledWork, consumableWork, schedHandle.Token, RejectionPolicy.Consumable, incrementSameInstantWorkCount: true).Outcome);
+        Assert.Equal(TransactionOutcome.Faulted, sSameReject.FinalizeRoot(CommitSource.ScheduledWork, consumableWork, schedHandle, RejectionPolicy.Consumable, incrementSameInstantWorkCount: true).Outcome);
 
         // 3. OrderSequence == long.MaxValue 与 WorkId serial == long.MaxValue 时 Schedule 投毒并抛出 OverflowException。
         var maxSeqRoot = new CommitRoot(
@@ -796,26 +748,26 @@ public sealed class TransactionSessionTests
             sameInstantWorkCount: 0,
             null);
         var sSeq = new TransactionSession(maxSeqRoot, maxSeqRoot.Now, h.Issuer, h.TxReg, [], 64, 16);
-        sSeq.ExecuteInFrame(h.OwnerA, ctx => Assert.Throws<OverflowException>(() => ctx.Schedule(schedHandle, 1, ctx.Now)));
+        sSeq.ExecuteInFrame(h.OwnerA, ctx => Assert.Throws<OverflowException>(() => ctx.Schedule(schedHandle, EncodeInt(1), ctx.Now)));
         Assert.True(sSeq.IsPoisoned);
 
         var maxSerialIssuer = new TestWorkIssuer(h.Scope, long.MaxValue);
         var normalRoot = new CommitRoot(h.Scope, new LogicalInstant(100), Revision.Zero, store0, PendingWorkIndex.Empty(h.Scope), 0, 0, null);
         var sSerial = new TransactionSession(normalRoot, normalRoot.Now, maxSerialIssuer, h.TxReg, [], 64, 16);
-        sSerial.ExecuteInFrame(h.OwnerA, ctx => Assert.Throws<OverflowException>(() => ctx.Schedule(schedHandle, 1, ctx.Now)));
+        sSerial.ExecuteInFrame(h.OwnerA, ctx => Assert.Throws<OverflowException>(() => ctx.Schedule(schedHandle, EncodeInt(1), ctx.Now)));
         Assert.True(sSerial.IsPoisoned);
 
         // 4. MaxPendingWork 与 MaxInvokeDepth 越界保护。
         var sBudget = new TransactionSession(normalRoot, normalRoot.Now, h.Issuer, h.TxReg, [], maxPendingWork: 1, maxInvokeDepth: 2);
         sBudget.ExecuteInFrame(h.OwnerA, ctx =>
         {
-            _ = ctx.Schedule(schedHandle, 1, ctx.Now);
-            Assert.Throws<InvalidOperationException>(() => ctx.Schedule(schedHandle, 2, ctx.Now));
+            _ = ctx.Schedule(schedHandle, EncodeInt(1), ctx.Now);
+            Assert.Throws<InvalidOperationException>(() => ctx.Schedule(schedHandle, EncodeInt(2), ctx.Now));
         });
         Assert.True(sBudget.IsPoisoned);
 
         var sDepth = new TransactionSession(normalRoot, normalRoot.Now, h.Issuer, h.TxReg, [], maxPendingWork: 10, maxInvokeDepth: 2);
-        sDepth.ExecuteInFrame(h.OwnerA, ctx => Assert.Throws<InvalidOperationException>(() => ctx.Invoke(recursiveHandle, 2)));
+        sDepth.ExecuteInFrame(h.OwnerA, ctx => Assert.Throws<InvalidOperationException>(() => ctx.Invoke(recursiveHandle, EncodeInt(2))));
         Assert.True(sDepth.IsPoisoned);
     }
 
@@ -839,8 +791,8 @@ public sealed class TransactionSessionTests
 
         var h = CreateHarness("f24.runtime");
         var foreignH = CreateHarness("f24.foreign");
-        StateKey<int> keyA = h.StateReg.Register(h.OwnerA, new SymbolName("a"), 10, null, false, null);
-        StateKey<int> foreignKey = foreignH.StateReg.Register(foreignH.OwnerA, new SymbolName("f"), 99, null, false, null);
+        StateHandle keyA = h.StateReg.Register(h.OwnerA, new SymbolName("a"), EncodeInt(10), IntegerState);
+        StateHandle foreignKey = foreignH.StateReg.Register(foreignH.OwnerA, new SymbolName("f"), EncodeInt(99), IntegerState);
         _ = CreateInitialRoot(foreignH.Scope, foreignH.StateReg, foreignH.TxReg);
 
         CommitRoot root0 = CreateInitialRoot(h.Scope, h.StateReg, h.TxReg);
@@ -854,7 +806,7 @@ public sealed class TransactionSessionTests
             })
         ];
         var s1 = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, catchForeignInConstraint, 64, 16);
-        s1.ExecuteInFrame(h.OwnerA, ctx => ctx.Write(keyA, 20));
+        s1.ExecuteInFrame(h.OwnerA, ctx => ctx.Write(keyA, EncodeInt(20)));
         SessionFinalizeResult res1 = s1.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, true);
         Assert.Equal(TransactionOutcome.Faulted, res1.Outcome);
         Assert.Same(root0, res1.NewRoot);
@@ -869,10 +821,10 @@ public sealed class TransactionSessionTests
             })
         ];
         var s2 = new TransactionSession(root0, root0.Now, h.Issuer, h.TxReg, escapeViewConstraint, 64, 16);
-        s2.ExecuteInFrame(h.OwnerA, ctx => ctx.Write(keyA, 30));
+        s2.ExecuteInFrame(h.OwnerA, ctx => ctx.Write(keyA, EncodeInt(30)));
         SessionFinalizeResult res2 = s2.FinalizeRoot(CommitSource.Execute, null, null, RejectionPolicy.MustSucceed, true);
         Assert.Equal(TransactionOutcome.Committed, res2.Outcome);
         Assert.NotNull(escapedView);
-        Assert.Throws<InvalidOperationException>(() => _ = escapedView!.Read(keyA));
+        Assert.Throws<InvalidOperationException>(() => _ = escapedView!.Read(keyA).AsInt());
     }
 }

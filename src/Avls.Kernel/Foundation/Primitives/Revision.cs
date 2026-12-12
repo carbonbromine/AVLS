@@ -5,7 +5,6 @@
 // ============================================================================
 
 using System.Globalization;
-using System.Text.Json.Serialization;
 
 namespace Avls.Kernel.Foundation.Primitives;
 
@@ -28,7 +27,6 @@ public readonly record struct Revision : IComparable<Revision>
     /// </summary>
     /// <param name="value">非负版本号，范围为 <c>0</c> 至 <see cref="long.MaxValue"/>（含两端）。</param>
     /// <exception cref="ArgumentOutOfRangeException">当 <paramref name="value"/> 小于 0 时抛出。</exception>
-    [JsonConstructor]
     public Revision(long value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(value);

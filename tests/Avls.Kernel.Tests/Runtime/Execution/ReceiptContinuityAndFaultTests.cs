@@ -7,6 +7,7 @@
 
 using Avls.Hosting;
 using Avls.Kernel.Foundation.Primitives;
+using static Avls.Kernel.Tests.Runtime.Execution.TestPayload;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
@@ -41,27 +42,28 @@ public sealed class ReceiptContinuityAndFaultTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("biz"), new SymbolName("op"));
-        StateKey<int> sumKey = builder.RegisterState(owner, new SymbolName("sum"), 0);
+        StateHandle sumKey = builder.RegisterState(owner, new SymbolName("sum"), Pack(0), new(Valid<int>));
 
-        TransactionHandle<int, int> addTx = builder.RegisterTransaction<int, int>(
+        TransactionHandle addTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("biz"),
             new SymbolName("add"),
-            (ctx, x) =>
+            FunctionOf<int, int>((ctx, x) =>
             {
-                int next = ctx.Read(sumKey) + x;
-                ctx.Write(sumKey, next);
+                int next = ctx.Read(sumKey).Unpack<int>() + x;
+                ctx.Write(sumKey, Pack(next));
                 return next;
-            },
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            }),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> rejectableTx = builder.RegisterTransaction<int>(
+        TransactionHandle rejectableTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("biz"),
             new SymbolName("rejectable"),
-            (ctx, _) => ctx.Reject("CONSUMED", "expected rejection"),
+            ActionOf<int>((ctx, _) => ctx.Reject("CONSUMED", "expected rejection")),
             TransactionPermissions.All,
-            RejectionPolicy.Consumable);
+            new(RejectionPolicy.Consumable, Valid<int>, Valid<int>));
 
         using KernelRuntime runtime = builder.Build();
         RuntimeClient client = runtime.CreateClient(owner);
@@ -75,8 +77,8 @@ public sealed class ReceiptContinuityAndFaultTests
             autoDrive: false);
 
         // 先排入一个未来工作（准备后续取消）和一个可消费工作。
-        Task<AdmissionReceipt> schedCancelTarget = host.SubmitScheduleAsync(client, addTx, 999, Minutes(8));
-        Task<AdmissionReceipt> schedRejectWork = host.SubmitScheduleAsync(client, rejectableTx, 1, Minutes(3));
+        Task<AdmissionReceipt> schedCancelTarget = host.SubmitScheduleAsync(client, addTx, Pack(999), Minutes(8));
+        Task<AdmissionReceipt> schedRejectWork = host.SubmitScheduleAsync(client, rejectableTx, Pack(1), Minutes(3));
         while (host.PumpOnce())
         {
         }
@@ -88,9 +90,9 @@ public sealed class ReceiptContinuityAndFaultTests
         Task<AdvanceReceipt> advanceTask = host.AdvanceToAsync(t10);
         Assert.True(host.PumpOnce());
 
-        Task<AdmissionReceipt> midSched = host.SubmitScheduleAsync(client, addTx, 50, Minutes(6));
+        Task<AdmissionReceipt> midSched = host.SubmitScheduleAsync(client, addTx, Pack(50), Minutes(6));
         Task<CancelReceipt> midCancel = host.SubmitCancelAsync(client, workToCancel);
-        Task<ExecuteReceipt<int>> midExec = host.SubmitExecuteAsync(client, addTx, 25);
+        Task<ExecuteReceipt> midExec = host.SubmitExecuteAsync(client, addTx, Pack(25));
 
         while (!advanceTask.IsCompleted)
         {
@@ -137,7 +139,7 @@ public sealed class ReceiptContinuityAndFaultTests
         CommitHistoryPage exact = host.ReadCommitHistory(gapped.EarliestRetainedRevision);
         Assert.False(exact.HasGap);
         Assert.Equal(3, exact.Commits.Count);
-        Assert.Equal(75, host.GetSnapshot().Read(sumKey));
+        Assert.Equal(75, host.GetSnapshot().Read(sumKey).Unpack<int>());
     }
 
     /// <summary>
@@ -156,33 +158,34 @@ public sealed class ReceiptContinuityAndFaultTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sys"), new SymbolName("ctrl"));
-        StateKey<bool> shouldFailKey = builder.RegisterState(owner, new SymbolName("should_fail"), true);
-        StateKey<int> doneCountKey = builder.RegisterState(owner, new SymbolName("done_count"), 0);
+        StateHandle shouldFailKey = builder.RegisterState(owner, new SymbolName("should_fail"), Pack(true), new(Valid<bool>));
+        StateHandle doneCountKey = builder.RegisterState(owner, new SymbolName("done_count"), Pack(0), new(Valid<int>));
 
-        TransactionHandle<int, int> mayFailTx = builder.RegisterTransaction<int, int>(
+        TransactionHandle mayFailTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sys"),
             new SymbolName("run"),
-            (ctx, x) =>
+            FunctionOf<int, int>((ctx, x) =>
             {
-                if (ctx.Read(shouldFailKey))
+                if (ctx.Read(shouldFailKey).Unpack<bool>())
                 {
                     ctx.Reject("MUST_SUCCEED_FAIL", "fail while armed");
                 }
 
-                int next = ctx.Read(doneCountKey) + x;
-                ctx.Write(doneCountKey, next);
+                int next = ctx.Read(doneCountKey).Unpack<int>() + x;
+                ctx.Write(doneCountKey, Pack(next));
                 return next;
-            },
+            }),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed);
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<bool, Unit> disarmTx = builder.RegisterTransaction<bool>(
+        TransactionHandle disarmTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sys"),
             new SymbolName("disarm"),
-            (ctx, value) => ctx.Write(shouldFailKey, value),
-            TransactionPermissions.ExternalExecutable);
+            ActionOf<bool>((ctx, value) => ctx.Write(shouldFailKey, Pack(value))),
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid<bool>, Valid<int>));
 
         using KernelRuntime runtime = builder.Build();
         RuntimeClient client = runtime.CreateClient(owner);
@@ -193,7 +196,7 @@ public sealed class ReceiptContinuityAndFaultTests
         Assert.Equal(RuntimeStatus.Running, host.Status);
 
         // 2. 安排一个位于 t12 的 MustSucceed 失败工作并启动 AdvanceTo(t15)，推进至 t12 后在执行阶段 Faulted。
-        Task<AdmissionReceipt> schedFail = host.SubmitScheduleAsync(client, mayFailTx, 5, Minutes(12));
+        Task<AdmissionReceipt> schedFail = host.SubmitScheduleAsync(client, mayFailTx, Pack(5), Minutes(12));
         Task<AdvanceReceipt> advFaultTask = host.AdvanceToAsync(t15);
         while (host.PumpOnce())
         {
@@ -210,7 +213,7 @@ public sealed class ReceiptContinuityAndFaultTests
         AdvanceReceipt faultedAdvance = await host.AdvanceToAsync(Minutes(0));
         Assert.Equal(ExecutionStopReason.Faulted, faultedAdvance.StopReason);
 
-        Task<ExecuteReceipt<int>> faultedExecTask = host.SubmitExecuteAsync(client, mayFailTx, 1);
+        Task<ExecuteReceipt> faultedExecTask = host.SubmitExecuteAsync(client, mayFailTx, Pack(1));
         while (host.PumpOnce())
         {
         }
@@ -225,8 +228,8 @@ public sealed class ReceiptContinuityAndFaultTests
         Assert.Equal(RuntimeStatus.Running, host.Status);
 
         Task<CancelReceipt> cancelFaultedTask = host.SubmitCancelAsAdminAsync(faultedWorkId);
-        Task<ExecuteReceipt<Unit>> disarmTask = host.SubmitExecuteAsync(client, disarmTx, false);
-        Task<AdmissionReceipt> retrySchedTask = host.SubmitScheduleAsync(client, mayFailTx, 5, Minutes(13));
+        Task<ExecuteReceipt> disarmTask = host.SubmitExecuteAsync(client, disarmTx, Pack(false));
+        Task<AdmissionReceipt> retrySchedTask = host.SubmitScheduleAsync(client, mayFailTx, Pack(5), Minutes(13));
         Task<AdvanceReceipt> recoveredTask = host.AdvanceToAsync(t15);
         while (host.PumpOnce())
         {
@@ -238,7 +241,7 @@ public sealed class ReceiptContinuityAndFaultTests
         AdvanceReceipt recovered = await recoveredTask;
         Assert.Equal(ExecutionStopReason.Completed, recovered.StopReason);
         Assert.Equal(t15, recovered.EndNow);
-        Assert.Equal(5, host.GetSnapshot().Read(doneCountKey));
+        Assert.Equal(5, host.GetSnapshot().Read(doneCountKey).Unpack<int>());
         Assert.Empty(host.GetPendingWorkSnapshot());
     }
 }

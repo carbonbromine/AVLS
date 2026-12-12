@@ -11,6 +11,8 @@ using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
 using Avls.Kernel.Runtime.Scheduling;
 
+using static Avls.Kernel.Tests.Foundation.Primitives.BinaryFixture;
+
 namespace Avls.Kernel.Tests.Runtime.Scheduling;
 
 /// <summary>
@@ -18,18 +20,6 @@ namespace Avls.Kernel.Tests.Runtime.Scheduling;
 /// </summary>
 public sealed class BoundaryPlannerTests
 {
-    private sealed class MutableBox
-    {
-        public int Value { get; set; }
-    }
-
-    private sealed class ThrowingEncodeCodec : IValueCodec<MutableBox>
-    {
-        public byte[] Encode(MutableBox value) => throw new InvalidOperationException("Prediction arg encode failed.");
-
-        public MutableBox Decode(ReadOnlySpan<byte> payload) => new();
-    }
-
     private static (
         RuntimeScopeToken Scope,
         OwnerId OwnerA,
@@ -51,15 +41,13 @@ public sealed class BoundaryPlannerTests
     public void SelectNextBoundary_HorizonCalculation_ShouldEqualMinOfTargetAndEarliestScheduledWork()
     {
         var h = CreateHarness();
-        TransactionHandle<int, Unit> schedHandle = h.TxReg.Register<int, Unit>(
+        TransactionHandle schedHandle = h.TxReg.Register(
             h.OwnerA,
             new NamespaceId("ns"),
             new SymbolName("sched"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
         StateStore store = h.StateReg.FreezeAndCreateInitialStore();
         h.TxReg.Freeze();
@@ -68,8 +56,8 @@ public sealed class BoundaryPlannerTests
         var schedAt = new LogicalInstant(1_200);
         var pending = PendingWorkIndex.Empty(h.Scope).Add(new PendingWorkEntry(
             new WorkId(h.Scope, 1),
-            schedHandle.Token,
-            1,
+            schedHandle,
+            EncodeInt(1),
             new WorkOrderKey(schedAt, 1),
             new WorkIssuer(WorkIssuerKind.External, default),
             RejectionPolicy.MustSucceed,
@@ -112,27 +100,24 @@ public sealed class BoundaryPlannerTests
     public void SelectNextBoundary_RepredictsFromLatestRootAndPreservesCoincidentOrder()
     {
         var h = CreateHarness();
-        StateKey<int> modeKey = h.StateReg.Register(h.OwnerA, new SymbolName("mode"), 0, null, false, null);
+        StateHandle modeKey = h.StateReg.Register(h.OwnerA, new SymbolName("mode"), EncodeInt(0), IntegerState);
 
-        TransactionHandle<int, Unit> pred1Tx = h.TxReg.Register<int, Unit>(
+        h.StateReg.GrantRead(modeKey, h.OwnerB);
+        TransactionHandle pred1Tx = h.TxReg.Register(
             h.OwnerA,
             new NamespaceId("pred"),
             new SymbolName("p1"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Predictable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
-        TransactionHandle<int, Unit> pred2Tx = h.TxReg.Register<int, Unit>(
+        TransactionHandle pred2Tx = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("pred"),
             new SymbolName("p2"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Predictable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
         StateStore store0 = h.StateReg.FreezeAndCreateInitialStore();
         h.TxReg.Freeze();
@@ -147,26 +132,26 @@ public sealed class BoundaryPlannerTests
             [
                 new RegisteredPredictor(h.OwnerA, (state, now, _) =>
                 {
-                    int mode = state.Read(modeKey);
+                    int mode = state.Read(modeKey).AsInt();
                     if (mode == 0)
                     {
-                        return [PredictionCandidate.Create(now + TimeSpan.FromTicks(300), pred1Tx, 1)];
+                        return [PredictionCandidate.Create(now + TimeSpan.FromTicks(300), pred1Tx, EncodeInt(1))];
                     }
 
                     // mode != 0 时：返回两个同刻 150 与一个更晚 250。
                     return
                     [
-                        PredictionCandidate.Create(now + TimeSpan.FromTicks(250), pred1Tx, 99),
-                        PredictionCandidate.Create(now + TimeSpan.FromTicks(150), pred1Tx, 11),
-                        PredictionCandidate.Create(now + TimeSpan.FromTicks(150), pred1Tx, 12)
+                        PredictionCandidate.Create(now + TimeSpan.FromTicks(250), pred1Tx, EncodeInt(99)),
+                        PredictionCandidate.Create(now + TimeSpan.FromTicks(150), pred1Tx, EncodeInt(11)),
+                        PredictionCandidate.Create(now + TimeSpan.FromTicks(150), pred1Tx, EncodeInt(12))
                     ];
                 }),
                 new RegisteredPredictor(h.OwnerB, (state, now, _) =>
                 {
-                    int mode = state.Read(modeKey);
+                    int mode = state.Read(modeKey).AsInt();
                     return mode == 0
                         ? []
-                        : [PredictionCandidate.Create(now + TimeSpan.FromTicks(150), pred2Tx, 21)];
+                        : [PredictionCandidate.Create(now + TimeSpan.FromTicks(150), pred2Tx, EncodeInt(21))];
                 })
             ]);
 
@@ -177,25 +162,25 @@ public sealed class BoundaryPlannerTests
         Assert.Single(res0.Predictions);
 
         // 2. 更新状态到 mode=1 后重预测：旧 400 不复存在，新选出 250，且同刻动作按 (P1-11, P1-12, P2-21) 排列。
-        StateStore store1 = store0.Write(modeKey, h.OwnerA, 1, new Revision(1));
+        StateStore store1 = store0.Write(modeKey, h.OwnerA, EncodeInt(1), new Revision(1));
         var root1 = new CommitRoot(h.Scope, t0, new Revision(1), store1, PendingWorkIndex.Empty(h.Scope), 0, 0, null);
         BoundarySelectionResult res1 = planner.SelectNextBoundary(root1, tTarget);
 
         Assert.Equal(BoundarySelectionKind.Selected, res1.Kind);
         Assert.Equal(new LogicalInstant(250), res1.TargetInstant);
         Assert.Equal(3, res1.Predictions.Count);
-        Assert.Equal(pred1Tx.Token, res1.Predictions[0].Token);
-        Assert.Equal(11, res1.Predictions[0].FrozenArgs);
-        Assert.Equal(pred1Tx.Token, res1.Predictions[1].Token);
-        Assert.Equal(12, res1.Predictions[1].FrozenArgs);
-        Assert.Equal(pred2Tx.Token, res1.Predictions[2].Token);
-        Assert.Equal(21, res1.Predictions[2].FrozenArgs);
+        Assert.Equal(pred1Tx, res1.Predictions[0].Handle);
+        Assert.Equal(11, res1.Predictions[0].Args.AsInt());
+        Assert.Equal(pred1Tx, res1.Predictions[1].Handle);
+        Assert.Equal(12, res1.Predictions[1].Args.AsInt());
+        Assert.Equal(pred2Tx, res1.Predictions[2].Handle);
+        Assert.Equal(21, res1.Predictions[2].Args.AsInt());
     }
 
     /// <summary>
     /// F14：验证全量候选校验绝不因先出现更早的有效候选而提前短路，
     /// 任何时间越界（<c>&lt;= Now</c> 或 <c>&gt; horizon</c>）、外域句柄、未初始化候选、缺乏 <c>Predictable</c> 权限、
-    /// 参数编码失败、返回 <see langword="null"/> 或抛出异常均立即返回 <c>Faulted</c> 且不推进 <c>Now</c>。
+    /// 参数验证失败、返回 <see langword="null"/> 或抛出异常均立即返回 <c>Faulted</c> 且不推进 <c>Now</c>。
     /// </summary>
     [Fact]
     public void F14_InvalidCandidates_EarlierValidCandidateMustNeverMaskLaterInvalidCandidate()
@@ -203,55 +188,45 @@ public sealed class BoundaryPlannerTests
         var h = CreateHarness("f14.main");
         var foreign = CreateHarness("f14.foreign");
 
-        TransactionHandle<int, Unit> predHandle = h.TxReg.Register<int, Unit>(
+        TransactionHandle predHandle = h.TxReg.Register(
             h.OwnerA,
             new NamespaceId("ns"),
             new SymbolName("pred_ok"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Predictable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
-        TransactionHandle<int, Unit> predHandleB = h.TxReg.Register<int, Unit>(
+        TransactionHandle predHandleB = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("pred_ok_b"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Predictable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
-        TransactionHandle<int, Unit> nonPredHandle = h.TxReg.Register<int, Unit>(
+        TransactionHandle nonPredHandle = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("non_pred"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
-        TransactionHandle<MutableBox, Unit> badCodecHandle = h.TxReg.Register<MutableBox, Unit>(
+        TransactionHandle throwingValidator = h.TxReg.Register(
             h.OwnerB,
             new NamespaceId("ns"),
             new SymbolName("bad_codec"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Predictable,
-            RejectionPolicy.MustSucceed,
-            new ThrowingEncodeCodec(),
-            null);
+            new(RejectionPolicy.MustSucceed, _ => throw new InvalidOperationException(), FourBytes));
 
-        TransactionHandle<int, Unit> foreignHandle = foreign.TxReg.Register<int, Unit>(
+        TransactionHandle foreignHandle = foreign.TxReg.Register(
             foreign.OwnerA,
             new NamespaceId("ns"),
             new SymbolName("pred_ok"),
-            (_, _) => Unit.Value,
+            (_, _) => EncodeInt(0),
             TransactionPermissions.Predictable,
-            RejectionPolicy.MustSucceed,
-            null,
-            null);
+            RequiredInt);
 
         StateStore store0 = h.StateReg.FreezeAndCreateInitialStore();
         h.TxReg.Freeze();
@@ -262,8 +237,8 @@ public sealed class BoundaryPlannerTests
         var scheduledAt = new LogicalInstant(1_500);
         var pending = PendingWorkIndex.Empty(h.Scope).Add(new PendingWorkEntry(
             new WorkId(h.Scope, 1),
-            nonPredHandle.Token,
-            1,
+            nonPredHandle,
+            EncodeInt(1),
             new WorkOrderKey(scheduledAt, 1),
             new WorkIssuer(WorkIssuerKind.External, default),
             RejectionPolicy.MustSucceed,
@@ -274,13 +249,15 @@ public sealed class BoundaryPlannerTests
         // 第一个预测器始终返回一个合法且极早的候选 (1010)；第二个预测器（或同预测器第二项）构造各类非法情形，验证绝不被掩盖。
         Func<LogicalInstant, LogicalInstant, IEnumerable<PredictionCandidate>>[] invalidFactories =
         [
-            (n, _) => [PredictionCandidate.Create(n, predHandleB, 1)], // At == Now
-            (n, _) => [PredictionCandidate.Create(n - TimeSpan.FromTicks(1), predHandleB, 1)], // At < Now
-            (_, hz) => [PredictionCandidate.Create(hz + TimeSpan.FromTicks(1), predHandleB, 1)], // At > horizon (scheduled)
-            (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), foreignHandle, 1)], // 外域句柄
+            (n, _) => [PredictionCandidate.Create(n, predHandleB, EncodeInt(1))], // At == Now
+            (n, _) => [PredictionCandidate.Create(n - TimeSpan.FromTicks(1), predHandleB, EncodeInt(1))], // At < Now
+            (_, hz) => [PredictionCandidate.Create(hz + TimeSpan.FromTicks(1), predHandleB, EncodeInt(1))], // At > horizon (scheduled)
+            (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), foreignHandle, EncodeInt(1))], // 外域句柄
+            (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), predHandleB, EncodedValue.CopyFrom([]))], // 不符合四字节契约
+            (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), predHandleB, EncodedValue.CopyFrom(new byte[65_537]))], // 超长
             (_, _) => [default(PredictionCandidate)], // 未初始化候选
-            (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), nonPredHandle, 1)], // 缺少 Predictable 权限
-            (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), badCodecHandle, new MutableBox())], // 参数冻结抛异常
+            (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), nonPredHandle, EncodeInt(1))], // 缺少 Predictable 权限
+            (n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(50), throwingValidator, EncodeInt(0))], // 参数验证抛异常
             (_, _) => null!, // 预测器返回 null
             (_, _) => throw new InvalidOperationException("Predictor crashed") // 预测器抛异常
         ];
@@ -291,7 +268,7 @@ public sealed class BoundaryPlannerTests
                 h.Scope,
                 h.TxReg,
                 [
-                    new RegisteredPredictor(h.OwnerA, (_, n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(10), predHandle, 7)]),
+                    new RegisteredPredictor(h.OwnerA, (_, n, _) => [PredictionCandidate.Create(n + TimeSpan.FromTicks(10), predHandle, EncodeInt(7))]),
                     new RegisteredPredictor(h.OwnerB, (_, n, hz) => badFactory(n, hz))
                 ]);
 
@@ -305,8 +282,8 @@ public sealed class BoundaryPlannerTests
         // 同一个预测器先 yield 一个合法较早候选，再 yield 一个非法较晚候选，同样不能被掩盖。
         IEnumerable<PredictionCandidate> LazyWithLateInvalid(IReadOnlyStateView _, LogicalInstant n, LogicalInstant hz)
         {
-            yield return PredictionCandidate.Create(n + TimeSpan.FromTicks(5), predHandle, 1);
-            yield return PredictionCandidate.Create(hz + TimeSpan.FromTicks(10), predHandle, 2);
+            yield return PredictionCandidate.Create(n + TimeSpan.FromTicks(5), predHandle, EncodeInt(1));
+            yield return PredictionCandidate.Create(hz + TimeSpan.FromTicks(10), predHandle, EncodeInt(2));
         }
 
         var singlePlanner = new BoundaryPlanner(
@@ -326,9 +303,10 @@ public sealed class BoundaryPlannerTests
     public void F24_PredictorView_ShouldEnforceAllowedReadersAndInvalidateAfterCallback()
     {
         var h = CreateHarness("f24.planner");
-        StateKey<int> secretKey = h.StateReg.Register(h.OwnerB, new SymbolName("secret"), 42, null, false, [h.OwnerB]);
-        StateKey<int> publicKey = h.StateReg.Register(h.OwnerB, new SymbolName("pub"), 7, null, false, null);
+        StateHandle secretKey = h.StateReg.Register(h.OwnerB, new SymbolName("secret"), EncodeInt(42), IntegerState);
+        StateHandle publicKey = h.StateReg.Register(h.OwnerB, new SymbolName("pub"), EncodeInt(7), IntegerState);
 
+        h.StateReg.GrantRead(publicKey, h.OwnerA);
         StateStore store = h.StateReg.FreezeAndCreateInitialStore();
         h.TxReg.Freeze();
         var root = new CommitRoot(h.Scope, new LogicalInstant(100), Revision.Zero, store, PendingWorkIndex.Empty(h.Scope), 0, 0, null);
@@ -340,7 +318,7 @@ public sealed class BoundaryPlannerTests
             [
                 new RegisteredPredictor(h.OwnerA, (state, _, _) =>
                 {
-                    Assert.Throws<UnauthorizedAccessException>(() => _ = state.Read(secretKey));
+                    Assert.Throws<UnauthorizedAccessException>(() => _ = state.Read(secretKey).AsInt());
                     return [];
                 })
             ]);
@@ -358,7 +336,7 @@ public sealed class BoundaryPlannerTests
                 new RegisteredPredictor(h.OwnerA, (state, _, _) =>
                 {
                     escapedView = state;
-                    Assert.Equal(7, state.Read(publicKey));
+                    Assert.Equal(7, state.Read(publicKey).AsInt());
                     return [];
                 })
             ]);
@@ -366,6 +344,6 @@ public sealed class BoundaryPlannerTests
         BoundarySelectionResult escapeRes = escapePlanner.SelectNextBoundary(root, new LogicalInstant(200));
         Assert.Equal(BoundarySelectionKind.Selected, escapeRes.Kind);
         Assert.NotNull(escapedView);
-        Assert.Throws<InvalidOperationException>(() => _ = escapedView!.Read(publicKey));
+        Assert.Throws<InvalidOperationException>(() => _ = escapedView!.Read(publicKey).AsInt());
     }
 }

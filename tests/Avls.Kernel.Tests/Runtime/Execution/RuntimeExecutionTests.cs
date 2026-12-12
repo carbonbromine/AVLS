@@ -5,6 +5,7 @@
 // ============================================================================
 
 using Avls.Kernel.Foundation.Primitives;
+using static Avls.Kernel.Tests.Runtime.Execution.TestPayload;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
@@ -34,7 +35,6 @@ public sealed class RuntimeExecutionTests
     [Fact]
     public void F10_IdleAndBusyExecuteWithSameInstantSchedule_ShouldPreserveFifoAndIsolateReturnValue()
     {
-        var codec = new JsonValueCodec<MutableBox>();
         var t0 = InstantMinutes(9 * 60);
         var builder = new KernelRuntimeBuilder(new KernelRuntimeOptions
         {
@@ -43,51 +43,49 @@ public sealed class RuntimeExecutionTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sys"), new SymbolName("worker"));
-        StateKey<MutableBox> boxKey = builder.RegisterState(owner, new SymbolName("box"), new MutableBox { Value = 0 }, codec);
+        StateHandle boxKey = builder.RegisterState(owner, new SymbolName("box"), Pack(new MutableBox { Value = 0 }), new(Valid<MutableBox>));
 
-        TransactionHandle<string, MutableBox> op = builder.RegisterTransaction<string, MutableBox>(
+        TransactionHandle op = builder.RegisterTransaction(
             owner,
             new NamespaceId("sys"),
             new SymbolName("append"),
-            (ctx, label) =>
+            FunctionOf<string, MutableBox>((ctx, label) =>
             {
-                MutableBox cur = ctx.Read(boxKey);
+                MutableBox cur = ctx.Read(boxKey).Unpack<MutableBox>();
                 cur.Value += 1;
                 cur.Trace.Add(label);
-                ctx.Write(boxKey, cur);
+                ctx.Write(boxKey, Pack(cur));
                 return new MutableBox { Value = cur.Value, Trace = [.. cur.Trace] };
-            },
+            }),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            argsCodec: null,
-            resultCodec: codec);
+            new(RejectionPolicy.MustSucceed, Valid<string>, Valid<MutableBox>));
 
         using KernelRuntime rt = builder.Build();
         RuntimeClient client = rt.CreateClient(owner);
 
         // 1. 空闲 Execute：零时间推进，返回隔离副本，接纳版 = 1，结算版 = 2。
-        ExecuteReceipt<MutableBox> idleReceipt = rt.Execute(client, op, "idle");
+        ExecuteReceipt idleReceipt = rt.Execute(client, op, Pack("idle"));
         Assert.Equal(ExecuteStatus.Committed, idleReceipt.Status);
         Assert.Equal(t0, idleReceipt.Now);
         Assert.Equal(new Revision(1), idleReceipt.AdmissionRevision);
         Assert.Equal(new Revision(2), idleReceipt.SettlementRevision);
         Assert.True(idleReceipt.HasResult);
-        Assert.Equal(["idle"], idleReceipt.Result!.Trace);
+        Assert.Equal(["idle"], idleReceipt.Result.Unpack<MutableBox>().Trace);
 
         // 修改返回对象不得污染内核状态。
-        idleReceipt.Result.Trace.Add("tamper");
-        Assert.Equal(["idle"], rt.GetSnapshot().Read(boxKey).Trace);
+        idleReceipt.Result.Unpack<MutableBox>().Trace.Add("tamper");
+        Assert.Equal(["idle"], rt.GetSnapshot().Read(boxKey).Unpack<MutableBox>().Trace);
 
         // 2. 先在 Now 安排 s1、s2，再执行 Execute("exec")：必须严格按 s1 -> s2 -> exec 执行。
-        AdmissionReceipt s1 = rt.Schedule(client, op, "sched1", t0);
-        AdmissionReceipt s2 = rt.Schedule(client, op, "sched2", t0);
+        AdmissionReceipt s1 = rt.Schedule(client, op, Pack("sched1"), t0);
+        AdmissionReceipt s2 = rt.Schedule(client, op, Pack("sched2"), t0);
         Assert.Equal(AdmissionStatus.Accepted, s1.Status);
         Assert.Equal(AdmissionStatus.Accepted, s2.Status);
 
-        ExecuteReceipt<MutableBox> busyReceipt = rt.Execute(client, op, "exec");
+        ExecuteReceipt busyReceipt = rt.Execute(client, op, Pack("exec"));
         Assert.Equal(ExecuteStatus.Committed, busyReceipt.Status);
         Assert.Equal(t0, busyReceipt.Now);
-        Assert.Equal(["idle", "sched1", "sched2", "exec"], busyReceipt.Result!.Trace);
+        Assert.Equal(["idle", "sched1", "sched2", "exec"], busyReceipt.Result.Unpack<MutableBox>().Trace);
         Assert.Empty(rt.GetPendingWorkSnapshot());
     }
 
@@ -110,49 +108,51 @@ public sealed class RuntimeExecutionTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("clock"));
-        StateKey<int> integralKey = builder.RegisterState(owner, new SymbolName("integral"), 0);
-        StateKey<bool> predFiredKey = builder.RegisterState(owner, new SymbolName("pred_fired"), false);
-        StateKey<bool> schedFiredKey = builder.RegisterState(owner, new SymbolName("sched_fired"), false);
+        StateHandle integralKey = builder.RegisterState(owner, new SymbolName("integral"), Pack(0), new(Valid<int>));
+        StateHandle predFiredKey = builder.RegisterState(owner, new SymbolName("pred_fired"), Pack(false), new(Valid<bool>));
+        StateHandle schedFiredKey = builder.RegisterState(owner, new SymbolName("sched_fired"), Pack(false), new(Valid<bool>));
 
         var observedIntervals = new List<LogicalInterval>();
 
-        TransactionHandle<int, Unit> predTx = builder.RegisterTransaction<int>(
+        TransactionHandle predTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("on_pred"),
-            (ctx, arg) =>
+            ActionOf<int>((ctx, arg) =>
             {
                 Assert.Equal(t0901, ctx.Now);
                 Assert.Equal(1, arg);
-                ctx.Write(predFiredKey, true);
-            },
-            TransactionPermissions.Predictable);
+                ctx.Write(predFiredKey, Pack(true));
+            }),
+            TransactionPermissions.Predictable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> schedTx = builder.RegisterTransaction<int>(
+        TransactionHandle schedTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("on_sched"),
-            (ctx, arg) =>
+            ActionOf<int>((ctx, arg) =>
             {
                 Assert.Equal(t0902, ctx.Now);
                 Assert.Equal(2, arg);
-                ctx.Write(schedFiredKey, true);
-            },
-            TransactionPermissions.Schedulable);
+                ctx.Write(schedFiredKey, Pack(true));
+            }),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         builder.RegisterEvolution(owner, (ctx, interval) =>
         {
             observedIntervals.Add(interval);
-            int beforeVal = ctx.ReadBefore(integralKey);
+            int beforeVal = ctx.ReadBefore(integralKey).Unpack<int>();
             int minutes = (int)interval.Duration.TotalMinutes;
-            ctx.Write(integralKey, beforeVal + minutes * 10);
+            ctx.Write(integralKey, Pack(beforeVal + minutes * 10));
         });
 
         builder.RegisterPrediction(owner, (state, now, horizon) =>
         {
-            if (!state.Read(predFiredKey) && now < t0901 && t0901 <= horizon)
+            if (!state.Read(predFiredKey).Unpack<bool>() && now < t0901 && t0901 <= horizon)
             {
-                return [PredictionCandidate.Create(t0901, predTx, 1)];
+                return [PredictionCandidate.Create(t0901, predTx, Pack(1))];
             }
 
             return [];
@@ -160,7 +160,7 @@ public sealed class RuntimeExecutionTests
 
         using KernelRuntime rt = builder.Build();
         RuntimeClient client = rt.CreateClient(owner);
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, schedTx, 2, t0902).Status);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, schedTx, Pack(2), t0902).Status);
 
         AdvanceReceipt adv = rt.AdvanceTo(t0910);
         Assert.Equal(ExecutionStopReason.Completed, adv.StopReason);
@@ -177,9 +177,9 @@ public sealed class RuntimeExecutionTests
             observedIntervals);
 
         StateSnapshot snap = rt.GetSnapshot();
-        Assert.Equal(100, snap.Read(integralKey)); // 10 分钟 * 10 = 100
-        Assert.True(snap.Read(predFiredKey));
-        Assert.True(snap.Read(schedFiredKey));
+        Assert.Equal(100, snap.Read(integralKey).Unpack<int>()); // 10 分钟 * 10 = 100
+        Assert.True(snap.Read(predFiredKey).Unpack<bool>());
+        Assert.True(snap.Read(schedFiredKey).Unpack<bool>());
     }
 
     /// <summary>
@@ -202,35 +202,37 @@ public sealed class RuntimeExecutionTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("engine"));
-        StateKey<int> modeKey = builder.RegisterState(owner, new SymbolName("mode"), 0);
-        StateKey<int> firedBoundaryTagKey = builder.RegisterState(owner, new SymbolName("fired_tag"), 0);
+        StateHandle modeKey = builder.RegisterState(owner, new SymbolName("mode"), Pack(0), new(Valid<int>));
+        StateHandle firedBoundaryTagKey = builder.RegisterState(owner, new SymbolName("fired_tag"), Pack(0), new(Valid<int>));
 
-        TransactionHandle<int, Unit> predEvent = builder.RegisterTransaction<int>(
+        TransactionHandle predEvent = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("pred_event"),
-            (ctx, tag) => ctx.Write(firedBoundaryTagKey, tag),
-            TransactionPermissions.Predictable);
+            ActionOf<int>((ctx, tag) => ctx.Write(firedBoundaryTagKey, Pack(tag))),
+            TransactionPermissions.Predictable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> switchMode = builder.RegisterTransaction<int>(
+        TransactionHandle switchMode = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("switch_mode"),
-            (ctx, newMode) => ctx.Write(modeKey, newMode),
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            ActionOf<int>((ctx, newMode) => ctx.Write(modeKey, Pack(newMode))),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         // mode == 0 -> 预测 09:30 (tag=30)；mode == 1 -> 预测 09:15 (tag=15)；mode == 2 -> 无预测。
         builder.RegisterPrediction(owner, (state, now, horizon) =>
         {
-            int mode = state.Read(modeKey);
+            int mode = state.Read(modeKey).Unpack<int>();
             if (mode == 0 && now < t0930 && t0930 <= horizon)
             {
-                return [PredictionCandidate.Create(t0930, predEvent, 30)];
+                return [PredictionCandidate.Create(t0930, predEvent, Pack(30))];
             }
 
             if (mode == 1 && now < t0915 && t0915 <= horizon)
             {
-                return [PredictionCandidate.Create(t0915, predEvent, 15)];
+                return [PredictionCandidate.Create(t0915, predEvent, Pack(15))];
             }
 
             return [];
@@ -238,18 +240,18 @@ public sealed class RuntimeExecutionTests
 
         using KernelRuntime rt = builder.Build();
         RuntimeClient client = rt.CreateClient(owner);
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, switchMode, 1, t0910).Status);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, switchMode, Pack(1), t0910).Status);
 
         // 先推进到 09:20：09:00 -> 09:10 (horizon 截断，09:30 未被选中) -> 09:10 执行 switchMode(1) -> 重预测 09:15 (tag=15) -> 09:20。
         AdvanceReceipt adv1 = rt.AdvanceTo(InstantMinutes(9 * 60 + 20));
         Assert.Equal(ExecutionStopReason.Completed, adv1.StopReason);
-        Assert.Equal(15, rt.GetSnapshot().Read(firedBoundaryTagKey));
+        Assert.Equal(15, rt.GetSnapshot().Read(firedBoundaryTagKey).Unpack<int>());
 
         // 再 Execute(switchMode, 2) 并推进到 09:40：旧 09:30 绝不会触发。
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, switchMode, 2).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, switchMode, Pack(2)).Status);
         AdvanceReceipt adv2 = rt.AdvanceTo(t0940);
         Assert.Equal(ExecutionStopReason.Completed, adv2.StopReason);
-        Assert.Equal(15, rt.GetSnapshot().Read(firedBoundaryTagKey));
+        Assert.Equal(15, rt.GetSnapshot().Read(firedBoundaryTagKey).Unpack<int>());
     }
 
     /// <summary>
@@ -260,7 +262,6 @@ public sealed class RuntimeExecutionTests
     [Fact]
     public void F13_CoincidentPredictionsScheduledAndDerivedWork_ShouldExecuteInExactSixPhaseOrder()
     {
-        var codec = new JsonValueCodec<List<string>>();
         var t0900 = InstantMinutes(9 * 60);
         var t0905 = InstantMinutes(9 * 60 + 5);
 
@@ -271,59 +272,63 @@ public sealed class RuntimeExecutionTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("seq"));
-        StateKey<List<string>> logKey = builder.RegisterState(owner, new SymbolName("log"), new List<string>(), codec);
-        StateKey<bool> boundaryDoneKey = builder.RegisterState(owner, new SymbolName("boundary_done"), false);
+        StateHandle logKey = builder.RegisterState(owner, new SymbolName("log"), Pack(new List<string>()), new(Valid<List<string>>));
+        StateHandle boundaryDoneKey = builder.RegisterState(owner, new SymbolName("boundary_done"), Pack(false), new(Valid<bool>));
 
         void AppendLog(TransactionContext ctx, string item)
         {
-            List<string> list = ctx.Read(logKey);
+            List<string> list = ctx.Read(logKey).Unpack<List<string>>();
             list.Add(item);
-            ctx.Write(logKey, list);
+            ctx.Write(logKey, Pack(list));
         }
 
-        TransactionHandle<string, Unit> derivedHandle = builder.RegisterTransaction<string>(
+        TransactionHandle derivedHandle = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("derived"),
-            (ctx, tag) => AppendLog(ctx, tag),
-            TransactionPermissions.Schedulable);
+            ActionOf<string>((ctx, tag) => AppendLog(ctx, tag)),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<string>, Valid<int>));
 
-        TransactionHandle<string, Unit> pred1Handle = builder.RegisterTransaction<string>(
+        TransactionHandle pred1Handle = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("pred1"),
-            (ctx, tag) =>
+            ActionOf<string>((ctx, tag) =>
             {
                 AppendLog(ctx, tag);
-                _ = ctx.Schedule(derivedHandle, "derived_from_pred1", ctx.Now);
-            },
-            TransactionPermissions.Predictable);
+                _ = ctx.Schedule(derivedHandle, Pack("derived_from_pred1"), ctx.Now);
+            }),
+            TransactionPermissions.Predictable,
+            new(RejectionPolicy.MustSucceed, Valid<string>, Valid<int>));
 
-        TransactionHandle<string, Unit> pred2Handle = builder.RegisterTransaction<string>(
+        TransactionHandle pred2Handle = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("pred2"),
-            (ctx, tag) =>
+            ActionOf<string>((ctx, tag) =>
             {
                 // Pred2 必须能看到 Evolver 与 Pred1 在同一边界草稿 Current 上的修改，同时 ReadBefore 仍为空。
-                Assert.Empty(ctx.ReadBefore(logKey));
-                Assert.Contains("evolver", ctx.Read(logKey));
-                Assert.Contains("pred1", ctx.Read(logKey));
+                Assert.Empty(ctx.ReadBefore(logKey).Unpack<List<string>>());
+                Assert.Contains("evolver", ctx.Read(logKey).Unpack<List<string>>());
+                Assert.Contains("pred1", ctx.Read(logKey).Unpack<List<string>>());
                 AppendLog(ctx, tag);
-                ctx.Write(boundaryDoneKey, true);
-            },
-            TransactionPermissions.Predictable);
+                ctx.Write(boundaryDoneKey, Pack(true));
+            }),
+            TransactionPermissions.Predictable,
+            new(RejectionPolicy.MustSucceed, Valid<string>, Valid<int>));
 
-        TransactionHandle<string, Unit> schedHandle = builder.RegisterTransaction<string>(
+        TransactionHandle schedHandle = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("sched"),
-            (ctx, tag) =>
+            ActionOf<string>((ctx, tag) =>
             {
                 AppendLog(ctx, tag);
-                _ = ctx.Schedule(derivedHandle, "derived_from_sched", ctx.Now);
-            },
-            TransactionPermissions.Schedulable);
+                _ = ctx.Schedule(derivedHandle, Pack("derived_from_sched"), ctx.Now);
+            }),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<string>, Valid<int>));
 
         builder.RegisterEvolution(owner, (ctx, interval) =>
         {
@@ -334,12 +339,12 @@ public sealed class RuntimeExecutionTests
 
         builder.RegisterPrediction(owner, (state, now, horizon) =>
         {
-            if (!state.Read(boundaryDoneKey) && now < t0905 && t0905 <= horizon)
+            if (!state.Read(boundaryDoneKey).Unpack<bool>() && now < t0905 && t0905 <= horizon)
             {
                 return
                 [
-                    PredictionCandidate.Create(t0905, pred1Handle, "pred1"),
-                    PredictionCandidate.Create(t0905, pred2Handle, "pred2")
+                    PredictionCandidate.Create(t0905, pred1Handle, Pack("pred1")),
+                    PredictionCandidate.Create(t0905, pred2Handle, Pack("pred2"))
                 ];
             }
 
@@ -350,7 +355,7 @@ public sealed class RuntimeExecutionTests
 
         using KernelRuntime rt = builder.Build();
         RuntimeClient client = rt.CreateClient(owner);
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, schedHandle, "scheduled", t0905).Status);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, schedHandle, Pack("scheduled"), t0905).Status);
 
         AdvanceReceipt adv = rt.AdvanceTo(t0905);
         Assert.Equal(ExecutionStopReason.Completed, adv.StopReason);
@@ -364,7 +369,7 @@ public sealed class RuntimeExecutionTests
                 "derived_from_pred1",
                 "derived_from_sched"
             ],
-            rt.GetSnapshot().Read(logKey));
+            rt.GetSnapshot().Read(logKey).Unpack<List<string>>());
     }
 
     /// <summary>
@@ -379,7 +384,7 @@ public sealed class RuntimeExecutionTests
         var t7 = InstantMinutes(7);
         var t10 = InstantMinutes(10);
 
-        KernelRuntime CreateLinearRuntime(out StateKey<int> valKey, out StateKey<int> evoCountKey)
+        KernelRuntime CreateLinearRuntime(out StateHandle valKey, out StateHandle evoCountKey)
         {
             var b = new KernelRuntimeBuilder(new KernelRuntimeOptions
             {
@@ -387,39 +392,39 @@ public sealed class RuntimeExecutionTests
                 InitialInstant = t0
             });
             OwnerId owner = b.RegisterOwner(new NamespaceId("lin"), new SymbolName("integrator"));
-            StateKey<int> vKey = b.RegisterState(owner, new SymbolName("value"), 0);
-            StateKey<int> cKey = b.RegisterState(owner, new SymbolName("evo_count"), 0);
+            StateHandle vKey = b.RegisterState(owner, new SymbolName("value"), Pack(0), new(Valid<int>));
+            StateHandle cKey = b.RegisterState(owner, new SymbolName("evo_count"), Pack(0), new(Valid<int>));
             b.RegisterEvolution(owner, (ctx, interval) =>
             {
                 int mins = (int)interval.Duration.TotalMinutes;
-                ctx.Write(vKey, ctx.ReadBefore(vKey) + mins * 5);
-                ctx.Write(cKey, ctx.ReadBefore(cKey) + 1);
+                ctx.Write(vKey, Pack(ctx.ReadBefore(vKey).Unpack<int>() + mins * 5));
+                ctx.Write(cKey, Pack(ctx.ReadBefore(cKey).Unpack<int>() + 1));
             });
-            _ = b.RegisterTransaction<int>(owner, new NamespaceId("lin"), new SymbolName("noop"), (_, _) => { }, TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            _ = b.RegisterTransaction(owner, new NamespaceId("lin"), new SymbolName("noop"), ActionOf<int>((_, _) => { }), TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable, new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
             valKey = vKey;
             evoCountKey = cKey;
             return b.Build();
         }
 
-        using KernelRuntime rtDirect = CreateLinearRuntime(out StateKey<int> valDirect, out StateKey<int> countDirect);
-        using KernelRuntime rtSplit = CreateLinearRuntime(out StateKey<int> valSplit, out StateKey<int> countSplit);
+        using KernelRuntime rtDirect = CreateLinearRuntime(out StateHandle valDirect, out StateHandle countDirect);
+        using KernelRuntime rtSplit = CreateLinearRuntime(out StateHandle valSplit, out StateHandle countSplit);
 
         // 1. 零长度 AdvanceTo(Now) / Execute / Schedule / Cancel 绝对不触发演化回调。
-        var noopHandle = default(TransactionHandle<int, Unit>);
+        var noopHandle = default(TransactionHandle);
         var bZero = new KernelRuntimeBuilder(new KernelRuntimeOptions { InitialInstant = t0 });
         OwnerId zOwner = bZero.RegisterOwner(new NamespaceId("z"), new SymbolName("o"));
-        StateKey<int> zEvoCalls = bZero.RegisterState(zOwner, new SymbolName("evo"), 0);
-        bZero.RegisterEvolution(zOwner, (ctx, _) => ctx.Write(zEvoCalls, ctx.ReadBefore(zEvoCalls) + 1));
-        noopHandle = bZero.RegisterTransaction<int>(zOwner, new NamespaceId("z"), new SymbolName("noop"), (_, _) => { }, TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+        StateHandle zEvoCalls = bZero.RegisterState(zOwner, new SymbolName("evo"), Pack(0), new(Valid<int>));
+        bZero.RegisterEvolution(zOwner, (ctx, _) => ctx.Write(zEvoCalls, Pack(ctx.ReadBefore(zEvoCalls).Unpack<int>() + 1)));
+        noopHandle = bZero.RegisterTransaction(zOwner, new NamespaceId("z"), new SymbolName("noop"), ActionOf<int>((_, _) => { }), TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable, new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
         using KernelRuntime zRt = bZero.Build();
         RuntimeClient zClient = zRt.CreateClient(zOwner);
 
         Assert.Equal(ExecutionStopReason.Completed, zRt.AdvanceTo(t0).StopReason);
-        Assert.Equal(ExecuteStatus.Committed, zRt.Execute(zClient, noopHandle, 1).Status);
-        AdmissionReceipt sched = zRt.Schedule(zClient, noopHandle, 1, t10);
+        Assert.Equal(ExecuteStatus.Committed, zRt.Execute(zClient, noopHandle, Pack(1)).Status);
+        AdmissionReceipt sched = zRt.Schedule(zClient, noopHandle, Pack(1), t10);
         Assert.Equal(AdmissionStatus.Accepted, sched.Status);
         Assert.Equal(CancelStatus.Cancelled, zRt.Cancel(zClient, sched.WorkId!.Value).Status);
-        Assert.Equal(0, zRt.GetSnapshot().Read(zEvoCalls));
+        Assert.Equal(0, zRt.GetSnapshot().Read(zEvoCalls).Unpack<int>());
 
         // 2. 整段 0->10 与分段 0->3->7->10 的线性积分结果必须完全一致。
         Assert.Equal(ExecutionStopReason.Completed, rtDirect.AdvanceTo(t10).StopReason);
@@ -427,10 +432,10 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(ExecutionStopReason.Completed, rtSplit.AdvanceTo(t7).StopReason);
         Assert.Equal(ExecutionStopReason.Completed, rtSplit.AdvanceTo(t10).StopReason);
 
-        Assert.Equal(50, rtDirect.GetSnapshot().Read(valDirect));
-        Assert.Equal(1, rtDirect.GetSnapshot().Read(countDirect));
-        Assert.Equal(50, rtSplit.GetSnapshot().Read(valSplit));
-        Assert.Equal(3, rtSplit.GetSnapshot().Read(countSplit));
+        Assert.Equal(50, rtDirect.GetSnapshot().Read(valDirect).Unpack<int>());
+        Assert.Equal(1, rtDirect.GetSnapshot().Read(countDirect).Unpack<int>());
+        Assert.Equal(50, rtSplit.GetSnapshot().Read(valSplit).Unpack<int>());
+        Assert.Equal(3, rtSplit.GetSnapshot().Read(countSplit).Unpack<int>());
     }
 
     /// <summary>
@@ -452,41 +457,44 @@ public sealed class RuntimeExecutionTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("ctrl"));
-        StateKey<bool> armedFaultKey = builder.RegisterState(owner, new SymbolName("armed_fault"), true);
-        StateKey<bool> schedRanKey = builder.RegisterState(owner, new SymbolName("sched_ran"), false);
+        StateHandle armedFaultKey = builder.RegisterState(owner, new SymbolName("armed_fault"), Pack(true), new(Valid<bool>));
+        StateHandle schedRanKey = builder.RegisterState(owner, new SymbolName("sched_ran"), Pack(false), new(Valid<bool>));
 
-        TransactionHandle<int, Unit> predCrash = builder.RegisterTransaction<int>(
+        TransactionHandle predCrash = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("pred_crash"),
-            (ctx, _) =>
+            ActionOf<int>((ctx, _) =>
             {
-                if (ctx.Read(armedFaultKey))
+                if (ctx.Read(armedFaultKey).Unpack<bool>())
                 {
                     throw new InvalidOperationException("Boundary fault at 09:01!");
                 }
-            },
-            TransactionPermissions.Predictable);
+            }),
+            TransactionPermissions.Predictable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> schedWork = builder.RegisterTransaction<int>(
+        TransactionHandle schedWork = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("sched_0902"),
-            (ctx, _) => ctx.Write(schedRanKey, true),
-            TransactionPermissions.Schedulable);
+            ActionOf<int>((ctx, _) => ctx.Write(schedRanKey, Pack(true))),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<bool, Unit> repairTx = builder.RegisterTransaction<bool>(
+        TransactionHandle repairTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("repair"),
-            (ctx, armed) => ctx.Write(armedFaultKey, armed),
-            TransactionPermissions.ExternalExecutable);
+            ActionOf<bool>((ctx, armed) => ctx.Write(armedFaultKey, Pack(armed))),
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid<bool>, Valid<int>));
 
         builder.RegisterPrediction(owner, (state, now, horizon) =>
         {
-            if (state.Read(armedFaultKey) && now < t0901 && t0901 <= horizon)
+            if (state.Read(armedFaultKey).Unpack<bool>() && now < t0901 && t0901 <= horizon)
             {
-                return [PredictionCandidate.Create(t0901, predCrash, 1)];
+                return [PredictionCandidate.Create(t0901, predCrash, Pack(1))];
             }
 
             return [];
@@ -494,20 +502,20 @@ public sealed class RuntimeExecutionTests
 
         using KernelRuntime rt = builder.Build();
         RuntimeClient client = rt.CreateClient(owner);
-        WorkId schedId = rt.Schedule(client, schedWork, 1, t0902).WorkId!.Value;
+        WorkId schedId = rt.Schedule(client, schedWork, Pack(1), t0902).WorkId!.Value;
 
         // 1. 09:01 边界失败：停在 09:00，Faulted，绝不跳去 09:02 或 09:10。
         AdvanceReceipt advFault = rt.AdvanceTo(t0910);
         Assert.Equal(ExecutionStopReason.Faulted, advFault.StopReason);
         Assert.Equal(t0900, advFault.EndNow);
         Assert.Equal(RuntimeStatus.Faulted, rt.Status);
-        Assert.False(rt.GetSnapshot().Read(schedRanKey));
+        Assert.False(rt.GetSnapshot().Read(schedRanKey).Unpack<bool>());
 
         // 2. Faulted 状态下，Step/AdvanceTo/Execute/Schedule/Cancel 均保持 Faulted（即使 target < Now 也优先返回 Faulted）。
         Assert.Equal(ExecutionStopReason.Faulted, rt.Step(t0910).StopReason);
         Assert.Equal(ExecutionStopReason.Faulted, rt.AdvanceTo(t0900 - TimeSpan.FromTicks(1)).StopReason);
-        Assert.Equal(ExecuteStatus.Faulted, rt.Execute(client, repairTx, false).Status);
-        Assert.Equal(AdmissionStatus.Faulted, rt.Schedule(client, schedWork, 2, t0910).Status);
+        Assert.Equal(ExecuteStatus.Faulted, rt.Execute(client, repairTx, Pack(false)).Status);
+        Assert.Equal(AdmissionStatus.Faulted, rt.Schedule(client, schedWork, Pack(2), t0910).Status);
         Assert.Equal(CancelStatus.Faulted, rt.Cancel(client, schedId).Status);
 
         // 3. TryClearFault 清除故障后执行修复并重推至 09:10，随后测试 Close 不可被 TryClearFault 复活。
@@ -516,11 +524,11 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(RuntimeStatus.Running, rt.Status);
         Assert.False(rt.TryClearFault(out _));
 
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, repairTx, false).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, repairTx, Pack(false)).Status);
         AdvanceReceipt recovered = rt.AdvanceTo(t0910);
         Assert.Equal(ExecutionStopReason.Completed, recovered.StopReason);
         Assert.Equal(t0910, recovered.EndNow);
-        Assert.True(rt.GetSnapshot().Read(schedRanKey));
+        Assert.True(rt.GetSnapshot().Read(schedRanKey).Unpack<bool>());
 
         rt.Close();
         Assert.Equal(RuntimeStatus.Closed, rt.Status);
@@ -548,61 +556,63 @@ public sealed class RuntimeExecutionTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("loop"));
-        StateKey<int> runsKey = builder.RegisterState(owner, new SymbolName("runs"), 0);
+        StateHandle runsKey = builder.RegisterState(owner, new SymbolName("runs"), Pack(0), new(Valid<int>));
 
-        TransactionHandle<int, Unit> chain = default;
-        chain = builder.RegisterTransaction<int>(
+        TransactionHandle chain = default;
+        chain = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("chain"),
-            (ctx, remaining) =>
+            ActionOf<int>((ctx, remaining) =>
             {
-                ctx.Write(runsKey, ctx.Read(runsKey) + 1);
+                ctx.Write(runsKey, Pack(ctx.Read(runsKey).Unpack<int>() + 1));
                 if (remaining > 0)
                 {
-                    _ = ctx.Schedule(chain, remaining - 1, ctx.Now);
+                    _ = ctx.Schedule(chain, Pack(remaining - 1), ctx.Now);
                 }
-            },
-            TransactionPermissions.All);
+            }),
+            TransactionPermissions.All,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, int> deepInvoke = default;
-        deepInvoke = builder.RegisterTransaction<int, int>(
+        TransactionHandle deepInvoke = default;
+        deepInvoke = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("deep"),
-            (ctx, depth) => depth <= 0 ? 0 : ctx.Invoke(deepInvoke, depth - 1) + 1,
-            TransactionPermissions.All);
+            FunctionOf<int, int>((ctx, depth) => depth <= 0 ? 0 : ctx.Invoke(deepInvoke, Pack(depth - 1)).Result.Unpack<int>() + 1),
+            TransactionPermissions.All,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime rt = builder.Build();
         RuntimeClient client = rt.CreateClient(owner);
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, chain, 4, t0).Status); // 共 5 次执行
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, chain, Pack(4), t0).Status); // 共 5 次执行
 
         // 1. 第一次推进至 t1：最多执行 3 个同刻工作后因 MaxSameInstantWork=3 返回 BudgetExhausted，停在 t0。
         AdvanceReceipt adv1 = rt.AdvanceTo(t1);
         Assert.Equal(ExecutionStopReason.BudgetExhausted, adv1.StopReason);
         Assert.Equal(t0, adv1.EndNow);
-        Assert.Equal(3, rt.GetSnapshot().Read(runsKey));
+        Assert.Equal(3, rt.GetSnapshot().Read(runsKey).Unpack<int>());
 
         // 2. 不授予额外额度再次调用 AdvanceTo(t0) 或 AdvanceTo(t1) 必须保持 BudgetExhausted（计数跨调用保持）。
         Assert.Equal(ExecutionStopReason.BudgetExhausted, rt.AdvanceTo(t0).StopReason);
         Assert.Equal(ExecutionStopReason.BudgetExhausted, rt.AdvanceTo(t1).StopReason);
-        Assert.Equal(3, rt.GetSnapshot().Read(runsKey));
+        Assert.Equal(3, rt.GetSnapshot().Read(runsKey).Unpack<int>());
 
         // 3. 显式授予 +2 额外同刻额度后，剩余 2 个工作完成并推进至 t1（且正时间推进重置计数与额外额度）。
         rt.GrantExtraSameInstantWork(2);
         AdvanceReceipt adv2 = rt.AdvanceTo(t1);
         Assert.Equal(ExecutionStopReason.Completed, adv2.StopReason);
         Assert.Equal(t1, adv2.EndNow);
-        Assert.Equal(5, rt.GetSnapshot().Read(runsKey));
+        Assert.Equal(5, rt.GetSnapshot().Read(runsKey).Unpack<int>());
 
         // 4. 在新时刻 t1 再次运行 3 次同刻工作确认计数已在正时间推进时归零。
-        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, chain, 2, t1).Status);
+        Assert.Equal(AdmissionStatus.Accepted, rt.Schedule(client, chain, Pack(2), t1).Status);
         Assert.Equal(ExecutionStopReason.Completed, rt.AdvanceTo(t1).StopReason);
-        Assert.Equal(8, rt.GetSnapshot().Read(runsKey));
+        Assert.Equal(8, rt.GetSnapshot().Read(runsKey).Unpack<int>());
 
         // 5. 推进至 t2 重置同刻计数后，嵌套 Invoke 超出 MaxInvokeDepth=2 干净进入 Faulted。
         Assert.Equal(ExecutionStopReason.Completed, rt.AdvanceTo(InstantMinutes(3)).StopReason);
-        ExecuteReceipt<int> deepFail = rt.Execute(client, deepInvoke, 2);
+        ExecuteReceipt deepFail = rt.Execute(client, deepInvoke, Pack(2));
         Assert.Equal(ExecuteStatus.Faulted, deepFail.Status);
         Assert.Equal(RuntimeStatus.Faulted, rt.Status);
     }
@@ -623,43 +633,44 @@ public sealed class RuntimeExecutionTests
 
         OwnerId ownerA = builder.RegisterOwner(new NamespaceId("biz"), new SymbolName("owner_a"));
         OwnerId ownerB = builder.RegisterOwner(new NamespaceId("biz"), new SymbolName("owner_b"));
-        StateKey<int> valKey = builder.RegisterState(ownerA, new SymbolName("val"), 100);
+        StateHandle valKey = builder.RegisterState(ownerA, new SymbolName("val"), Pack(100), new(Valid<int>));
 
-        TransactionHandle<bool, int> rejectable = builder.RegisterTransaction<bool, int>(
+        TransactionHandle rejectable = builder.RegisterTransaction(
             ownerA,
             new NamespaceId("biz"),
             new SymbolName("work"),
-            (ctx, shouldReject) =>
+            FunctionOf<bool, int>((ctx, shouldReject) =>
             {
-                ctx.Write(valKey, 999);
+                ctx.Write(valKey, Pack(999));
                 if (shouldReject)
                 {
                     ctx.Reject("BIZ_NOPE", "rejected cleanly");
                 }
 
                 return 42;
-            },
+            }),
             TransactionPermissions.All,
-            RejectionPolicy.Consumable);
+            new(RejectionPolicy.Consumable, Valid<bool>, Valid<int>));
 
         KernelRuntime? capturedRuntime = null;
         RuntimeClient? capturedClientA = null;
         WorkId? stagedInsideReentrant = null;
-        TransactionHandle<int, Unit> reentrantAttempt = builder.RegisterTransaction<int>(
+        TransactionHandle reentrantAttempt = builder.RegisterTransaction(
             ownerA,
             new NamespaceId("biz"),
             new SymbolName("reentrant"),
-            (ctx, _) =>
+            ActionOf<int>((ctx, _) =>
             {
                 // R31-F04：回调先写入状态并安排工作，随后重入调用运行时并捕获异常；
                 // 重入必须不可逆投毒整根事务并回滚全部写入与调度。
-                ctx.Write(valKey, 777);
-                stagedInsideReentrant = ctx.Schedule(rejectable, false, t0 + TimeSpan.FromMinutes(2));
+                ctx.Write(valKey, Pack(777));
+                stagedInsideReentrant = ctx.Schedule(rejectable, Pack(false), t0 + TimeSpan.FromMinutes(2));
                 Assert.Throws<InvalidOperationException>(() => capturedRuntime!.Step(t0));
-                Assert.Throws<InvalidOperationException>(() => capturedRuntime!.Schedule(capturedClientA!, rejectable, false, t0));
+                Assert.Throws<InvalidOperationException>(() => capturedRuntime!.Schedule(capturedClientA!, rejectable, Pack(false), t0));
                 Assert.Throws<InvalidOperationException>(() => capturedRuntime!.AdvanceTo(t0));
-            },
-            TransactionPermissions.ExternalExecutable);
+            }),
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime rt = builder.Build();
         RuntimeClient clientA = rt.CreateClient(ownerA);
@@ -668,10 +679,10 @@ public sealed class RuntimeExecutionTests
         capturedClientA = clientA;
 
         // 1. R31-F04：回调重入即使被 catch，仍必须 Faulted 且完全回滚 valKey=777 与内部安排工作。
-        ExecuteReceipt<Unit> reentrantReceipt = rt.Execute(clientA, reentrantAttempt, 1);
+        ExecuteReceipt reentrantReceipt = rt.Execute(clientA, reentrantAttempt, Pack(1));
         Assert.Equal(ExecuteStatus.Faulted, reentrantReceipt.Status);
         Assert.Equal(RuntimeStatus.Faulted, rt.Status);
-        Assert.Equal(100, rt.GetSnapshot().Read(valKey));
+        Assert.Equal(100, rt.GetSnapshot().Read(valKey).Unpack<int>());
         Assert.NotNull(stagedInsideReentrant);
         Assert.DoesNotContain(rt.GetPendingWorkSnapshot(), d => d.Id == stagedInsideReentrant!.Value);
 
@@ -687,17 +698,17 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(RuntimeStatus.Running, rt.Status);
 
         // 3. Consumable Execute 显式拒绝 -> ExecuteStatus.Rejected，丢弃 val=999，发布 RejectionSettlement 提交。
-        ExecuteReceipt<int> consumableRes = rt.Execute(clientA, rejectable, true);
+        ExecuteReceipt consumableRes = rt.Execute(clientA, rejectable, Pack(true));
         Assert.Equal(ExecuteStatus.Rejected, consumableRes.Status);
         Assert.Equal("BIZ_NOPE", consumableRes.Rejection!.Code);
         Assert.Equal(consumableRes.AdmissionRevision.Value + 1, consumableRes.SettlementRevision.Value);
-        Assert.Equal(100, rt.GetSnapshot().Read(valKey));
+        Assert.Equal(100, rt.GetSnapshot().Read(valKey).Unpack<int>());
         Assert.Empty(rt.GetPendingWorkSnapshot());
         CommitHistoryPage history = rt.ReadCommitHistory(consumableRes.SettlementRevision);
         Assert.Equal(CommitSource.RejectionSettlement, history.Commits.Single().Source);
 
         // 4. Cancel 矩阵：Cancelled / Unauthorized / NotFound / Invalid。
-        WorkId w1 = rt.Schedule(clientA, rejectable, false, t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
+        WorkId w1 = rt.Schedule(clientA, rejectable, Pack(false), t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
         Assert.Equal(CancelStatus.Unauthorized, rt.Cancel(clientB, w1).Status);
         Assert.Equal(CancelStatus.Invalid, rt.Cancel(clientA, default(WorkId)).Status);
         Assert.Equal(CancelStatus.Invalid, rt.CancelAsAdmin(default(WorkId)).Status);
@@ -705,11 +716,11 @@ public sealed class RuntimeExecutionTests
         Assert.Equal(CancelStatus.NotFound, rt.Cancel(clientA, w1).Status);
 
         // 5. MustSucceed 拒绝保留待处理工作并进入 Faulted。
-        WorkId mustWork = rt.Schedule(clientA, rejectable, true, t0, RejectionPolicy.MustSucceed).WorkId!.Value;
+        WorkId mustWork = rt.Schedule(clientA, rejectable, Pack(true), t0, RejectionPolicy.MustSucceed).WorkId!.Value;
         Assert.Equal(ExecutionStopReason.Faulted, rt.AdvanceTo(t0).StopReason);
         Assert.Equal(RuntimeStatus.Faulted, rt.Status);
         Assert.Contains(rt.GetPendingWorkSnapshot(), d => d.Id == mustWork);
-        Assert.Equal(100, rt.GetSnapshot().Read(valKey));
+        Assert.Equal(100, rt.GetSnapshot().Read(valKey).Unpack<int>());
     }
 
     /// <summary>
@@ -719,7 +730,7 @@ public sealed class RuntimeExecutionTests
     [Fact]
     public void F22_TwoIndependentRuntimesWithIdenticalInputs_ShouldProduceIdenticalTrajectory()
     {
-        (KernelRuntime Runtime, RuntimeClient Client, StateKey<int> ScoreKey, TransactionHandle<int, int> AddTx) BuildInstance()
+        (KernelRuntime Runtime, RuntimeClient Client, StateHandle ScoreKey, TransactionHandle AddTx) BuildInstance()
         {
             var b = new KernelRuntimeBuilder(new KernelRuntimeOptions
             {
@@ -727,27 +738,28 @@ public sealed class RuntimeExecutionTests
                 InitialInstant = InstantMinutes(0)
             });
             OwnerId owner = b.RegisterOwner(new NamespaceId("sim"), new SymbolName("actor"));
-            StateKey<int> scoreKey = b.RegisterState(owner, new SymbolName("score"), 10);
-            TransactionHandle<int, int> addTx = b.RegisterTransaction<int, int>(
+            StateHandle scoreKey = b.RegisterState(owner, new SymbolName("score"), Pack(10), new(Valid<int>));
+            TransactionHandle addTx = b.RegisterTransaction(
                 owner,
                 new NamespaceId("sim"),
                 new SymbolName("add"),
-                (ctx, delta) =>
+                FunctionOf<int, int>((ctx, delta) =>
                 {
-                    int next = ctx.Read(scoreKey) + delta;
-                    ctx.Write(scoreKey, next);
+                    int next = ctx.Read(scoreKey).Unpack<int>() + delta;
+                    ctx.Write(scoreKey, Pack(next));
                     return next;
-                },
-                TransactionPermissions.All);
+                }),
+                TransactionPermissions.All,
+                new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
             b.RegisterEvolution(owner, (ctx, interval) =>
-                ctx.Write(scoreKey, ctx.ReadBefore(scoreKey) + (int)interval.Duration.TotalMinutes));
+                ctx.Write(scoreKey, Pack(ctx.ReadBefore(scoreKey).Unpack<int>() + (int)interval.Duration.TotalMinutes)));
 
             b.RegisterPrediction(owner, (state, now, horizon) =>
             {
                 var nextAt = InstantMinutes(5);
-                return state.Read(scoreKey) < 50 && now < nextAt && nextAt <= horizon
-                    ? [PredictionCandidate.Create(nextAt, addTx, 7)]
+                return state.Read(scoreKey).Unpack<int>() < 50 && now < nextAt && nextAt <= horizon
+                    ? [PredictionCandidate.Create(nextAt, addTx, Pack(7))]
                     : [];
             });
 
@@ -760,14 +772,14 @@ public sealed class RuntimeExecutionTests
         using var d1 = rt1;
         using var d2 = rt2;
 
-        static (ExecuteReceipt<int> Exec, AdvanceReceipt Adv1, AdmissionReceipt Sched, AdvanceReceipt Adv2) Drive(
+        static (ExecuteReceipt Exec, AdvanceReceipt Adv1, AdmissionReceipt Sched, AdvanceReceipt Adv2) Drive(
             KernelRuntime rt,
             RuntimeClient client,
-            TransactionHandle<int, int> tx)
+            TransactionHandle tx)
         {
-            ExecuteReceipt<int> exec = rt.Execute(client, tx, 3);
+            ExecuteReceipt exec = rt.Execute(client, tx, Pack(3));
             AdvanceReceipt adv1 = rt.AdvanceTo(InstantMinutes(6));
-            AdmissionReceipt sched = rt.Schedule(client, tx, 11, InstantMinutes(8));
+            AdmissionReceipt sched = rt.Schedule(client, tx, Pack(11), InstantMinutes(8));
             AdvanceReceipt adv2 = rt.AdvanceTo(InstantMinutes(10));
             return (exec, adv1, sched, adv2);
         }
@@ -775,10 +787,10 @@ public sealed class RuntimeExecutionTests
         var r1 = Drive(rt1, client1, tx1);
         var r2 = Drive(rt2, client2, tx2);
 
-        Assert.Equal(r1.Exec.Result, r2.Exec.Result);
+        Assert.Equal(r1.Exec.Result.Unpack<int>(), r2.Exec.Result.Unpack<int>());
         Assert.Equal(rt1.Now, rt2.Now);
         Assert.Equal(rt1.Revision, rt2.Revision);
-        Assert.Equal(rt1.GetSnapshot().Read(key1), rt2.GetSnapshot().Read(key2));
+        Assert.Equal(rt1.GetSnapshot().Read(key1).Unpack<int>(), rt2.GetSnapshot().Read(key2).Unpack<int>());
         Assert.Equal(rt1.GetPendingWorkSnapshot().Count, rt2.GetPendingWorkSnapshot().Count);
 
         CommitHistoryPage h1 = rt1.ReadCommitHistory(new Revision(1));
@@ -802,10 +814,10 @@ public sealed class RuntimeExecutionTests
 
         var badInitBuilder = new KernelRuntimeBuilder();
         OwnerId badOwner = badInitBuilder.RegisterOwner(new NamespaceId("ns"), new SymbolName("o"));
-        StateKey<int> negKey = badInitBuilder.RegisterState(badOwner, new SymbolName("neg"), -1);
+        StateHandle negKey = badInitBuilder.RegisterState(badOwner, new SymbolName("neg"), Pack(-1), new(Valid<int>));
         badInitBuilder.RegisterConstraint("Positive", v =>
         {
-            if (v.Current.Read(negKey) < 0)
+            if (v.Current.Read(negKey).Unpack<int>() < 0)
             {
                 throw new InvalidOperationException("Initial state must be non-negative.");
             }
@@ -823,16 +835,16 @@ public sealed class RuntimeExecutionTests
             MaxPendingWork = 1
         });
         OwnerId owner = b.RegisterOwner(new NamespaceId("ns"), new SymbolName("o"));
-        StateKey<int> valKey = b.RegisterState(owner, new SymbolName("val"), 0);
+        StateHandle valKey = b.RegisterState(owner, new SymbolName("val"), Pack(0), new(Valid<int>));
 
         using var enteredHandler = new ManualResetEventSlim(false);
         using var allowExitHandler = new ManualResetEventSlim(false);
 
-        TransactionHandle<int, int> blockingTx = b.RegisterTransaction<int, int>(
+        TransactionHandle blockingTx = b.RegisterTransaction(
             owner,
             new NamespaceId("ns"),
             new SymbolName("step"),
-            (ctx, x) =>
+            FunctionOf<int, int>((ctx, x) =>
             {
                 if (x == 999)
                 {
@@ -840,17 +852,18 @@ public sealed class RuntimeExecutionTests
                     allowExitHandler.Wait();
                 }
 
-                ctx.Write(valKey, x);
+                ctx.Write(valKey, Pack(x));
                 return x;
-            },
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            }),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime rt = b.Build();
         RuntimeClient client = rt.CreateClient(owner);
 
         // 产生 4 笔提交 (Rev 1..4)
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, blockingTx, 1).Status);
-        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, blockingTx, 2).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, blockingTx, Pack(1)).Status);
+        Assert.Equal(ExecuteStatus.Committed, rt.Execute(client, blockingTx, Pack(2)).Status);
 
         CommitHistoryPage gappedPage = rt.ReadCommitHistory(new Revision(1));
         Assert.True(gappedPage.HasGap);
@@ -862,30 +875,43 @@ public sealed class RuntimeExecutionTests
         Assert.False(exactPage.HasGap);
 
         // MaxPendingWork = 1 上限测试。
-        WorkId scheduled1 = rt.Schedule(client, blockingTx, 10, t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
-        AdmissionReceipt overflowSched = rt.Schedule(client, blockingTx, 20, t0 + TimeSpan.FromMinutes(1));
+        WorkId scheduled1 = rt.Schedule(client, blockingTx, Pack(10), t0 + TimeSpan.FromMinutes(1)).WorkId!.Value;
+        AdmissionReceipt overflowSched = rt.Schedule(client, blockingTx, Pack(20), t0 + TimeSpan.FromMinutes(1));
         Assert.Equal(AdmissionStatus.BudgetExhausted, overflowSched.Status);
         Assert.Equal(CancelStatus.Cancelled, rt.Cancel(client, scheduled1).Status);
 
         // R31-F04 并发双驱动防线（零 Sleep）：无关线程竞争抛出 InvalidOperationException，但绝不毒化合法驱动线程事务。
-        Task<ExecuteReceipt<int>> driverTask = Task.Run(() => rt.Execute(client, blockingTx, 999));
+        Task<ExecuteReceipt> driverTask = Task.Run(() => rt.Execute(client, blockingTx, Pack(999)));
         enteredHandler.Wait();
         Assert.Throws<InvalidOperationException>(() => rt.Step(t0));
         Assert.Throws<InvalidOperationException>(() => rt.AdvanceTo(t0));
-        Assert.Throws<InvalidOperationException>(() => rt.Execute(client, blockingTx, 123));
-        allowExitHandler.Set();
-        ExecuteReceipt<int> driverReceipt = await driverTask;
+        Assert.Throws<InvalidOperationException>(() => rt.Execute(client, blockingTx, Pack(123)));
+        // 尚在直接驱动回调时不得授予新租约，否则宿主在第一次接纳时就会与原驱动竞争。
+        Exception? leaseError;
+        try
+        {
+            leaseError = Record.Exception(() =>
+            {
+                using var racingLease = rt.AcquireDriverLease();
+            });
+        }
+        finally
+        {
+            allowExitHandler.Set();
+        }
+        ExecuteReceipt driverReceipt = await driverTask;
         Assert.Equal(ExecuteStatus.Committed, driverReceipt.Status);
-        Assert.Equal(999, driverReceipt.Result);
-        Assert.Equal(999, rt.GetSnapshot().Read(valKey));
+        Assert.IsType<InvalidOperationException>(leaseError);
+        Assert.Equal(999, driverReceipt.Result.Unpack<int>());
+        Assert.Equal(999, rt.GetSnapshot().Read(valKey).Unpack<int>());
         Assert.Equal(RuntimeStatus.Running, rt.Status);
 
         // Close 后全面阻断写与推进。
         rt.Close();
         Assert.Equal(ExecutionStopReason.Closed, rt.Step(t0 + TimeSpan.FromMinutes(5)).StopReason);
         Assert.Equal(ExecutionStopReason.Closed, rt.AdvanceTo(t0 + TimeSpan.FromMinutes(5)).StopReason);
-        Assert.Equal(ExecuteStatus.Closed, rt.Execute(client, blockingTx, 1).Status);
-        Assert.Equal(AdmissionStatus.Closed, rt.Schedule(client, blockingTx, 1, t0).Status);
+        Assert.Equal(ExecuteStatus.Closed, rt.Execute(client, blockingTx, Pack(1)).Status);
+        Assert.Equal(AdmissionStatus.Closed, rt.Schedule(client, blockingTx, Pack(1), t0).Status);
         Assert.Equal(CancelStatus.Closed, rt.Cancel(client, scheduled1).Status);
         Assert.Throws<InvalidOperationException>(() => rt.GrantExtraSameInstantWork(1));
     }

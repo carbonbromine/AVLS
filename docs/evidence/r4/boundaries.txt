@@ -1,0 +1,12 @@
+Avls.Framework  Compile=11  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting
+Avls.Framework.Generators  Compile=2  PackageReference=0  Projects=-
+Avls.Hosting  Compile=2  PackageReference=0  Projects=Avls.Kernel
+Avls.Kernel  Compile=44  PackageReference=0  Projects=-
+Avls.DeviceSimulation  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Life.Attention  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Health  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Perception  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Work  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.LifeCorePrototype  Compile=8  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Health,Avls.Life.Attention,Avls.Life.Work,Avls.Life.Perception
+Avls.Benchmarks  Compile=3  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting,Avls.Framework
+Dependency checks passed.

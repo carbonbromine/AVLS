@@ -160,13 +160,12 @@ public sealed class TransactionContext
     /// <summary>
     /// 从基线已提交根（<c>Before</c>）读取指定状态槽位的隔离值。
     /// </summary>
-    /// <typeparam name="T">状态槽位类型。</typeparam>
     /// <param name="key">目标状态键，必须属于同一运行实例且当前所有者有权读取。</param>
     /// <returns>经过深度隔离的基线状态值。</returns>
     /// <exception cref="ArgumentException">当 <paramref name="key"/> 未初始化或跨实例时抛出（并投毒当前事务）。</exception>
     /// <exception cref="UnauthorizedAccessException">当当前所有者不在该槽位读取授权范围内时抛出（并投毒当前事务）。</exception>
-    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问或隔离解码失败时抛出（并投毒当前事务）。</exception>
-    public T ReadBefore<T>(StateKey<T> key)
+    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问时抛出（并投毒当前事务）。</exception>
+    public EncodedValue ReadBefore(StateHandle key)
     {
         ValidateActiveFrameAndThread();
 
@@ -184,14 +183,13 @@ public sealed class TransactionContext
     /// <summary>
     /// 尝试从基线已提交根（<c>Before</c>）读取指定状态槽位的隔离值。
     /// </summary>
-    /// <typeparam name="T">状态槽位类型。</typeparam>
     /// <param name="key">目标状态键。</param>
     /// <param name="value">读取成功时输出隔离后的基线状态值。</param>
     /// <returns>若槽位存在有效值则返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
     /// <exception cref="ArgumentException">当 <paramref name="key"/> 未初始化或跨实例时抛出（并投毒当前事务）。</exception>
     /// <exception cref="UnauthorizedAccessException">当当前所有者无读权限时抛出（并投毒当前事务）。</exception>
-    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问或隔离解码失败时抛出（并投毒当前事务）。</exception>
-    public bool TryReadBefore<T>(StateKey<T> key, out T value)
+    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问时抛出（并投毒当前事务）。</exception>
+    public bool TryReadBefore(StateHandle key, out EncodedValue value)
     {
         ValidateActiveFrameAndThread();
 
@@ -209,13 +207,12 @@ public sealed class TransactionContext
     /// <summary>
     /// 获取基线已提交根（<c>Before</c>）中指定状态槽位的最后写入提交版本号。
     /// </summary>
-    /// <typeparam name="T">状态槽位类型。</typeparam>
     /// <param name="key">目标状态键。</param>
     /// <returns>基线根中该槽位的最后写入版本号。</returns>
     /// <exception cref="ArgumentException">当 <paramref name="key"/> 未初始化或跨实例时抛出（并投毒当前事务）。</exception>
     /// <exception cref="UnauthorizedAccessException">当当前所有者无读权限时抛出（并投毒当前事务）。</exception>
     /// <exception cref="InvalidOperationException">当上下文失效或跨线程访问时抛出（并投毒当前事务）。</exception>
-    public Revision GetBeforeLastWriteRevision<T>(StateKey<T> key)
+    public Revision GetBeforeLastWriteRevision(StateHandle key)
     {
         ValidateActiveFrameAndThread();
 
@@ -233,13 +230,12 @@ public sealed class TransactionContext
     /// <summary>
     /// 从当前共享事务草稿（<c>Current</c>）读取指定状态槽位的最新隔离值。
     /// </summary>
-    /// <typeparam name="T">状态槽位类型。</typeparam>
     /// <param name="key">目标状态键。</param>
     /// <returns>当前草稿中的最新隔离状态值。</returns>
     /// <exception cref="ArgumentException">当 <paramref name="key"/> 未初始化或跨实例时抛出（并投毒当前事务）。</exception>
     /// <exception cref="UnauthorizedAccessException">当当前所有者无读权限时抛出（并投毒当前事务）。</exception>
-    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问或隔离解码失败时抛出（并投毒当前事务）。</exception>
-    public T Read<T>(StateKey<T> key)
+    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问时抛出（并投毒当前事务）。</exception>
+    public EncodedValue Read(StateHandle key)
     {
         ValidateActiveFrameAndThread();
 
@@ -257,14 +253,13 @@ public sealed class TransactionContext
     /// <summary>
     /// 尝试从当前共享事务草稿（<c>Current</c>）读取指定状态槽位的最新隔离值。
     /// </summary>
-    /// <typeparam name="T">状态槽位类型。</typeparam>
     /// <param name="key">目标状态键。</param>
     /// <param name="value">读取成功时输出最新隔离状态值。</param>
     /// <returns>若槽位存在有效值则返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
     /// <exception cref="ArgumentException">当 <paramref name="key"/> 未初始化或跨实例时抛出（并投毒当前事务）。</exception>
     /// <exception cref="UnauthorizedAccessException">当当前所有者无读权限时抛出（并投毒当前事务）。</exception>
-    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问或隔离解码失败时抛出（并投毒当前事务）。</exception>
-    public bool TryRead<T>(StateKey<T> key, out T value)
+    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问时抛出（并投毒当前事务）。</exception>
+    public bool TryRead(StateHandle key, out EncodedValue value)
     {
         ValidateActiveFrameAndThread();
 
@@ -282,13 +277,12 @@ public sealed class TransactionContext
     /// <summary>
     /// 获取当前共享事务草稿（<c>Current</c>）中指定状态槽位的最后写入版本号（若本事务已写入则返回 <see cref="PendingRevision"/>）。
     /// </summary>
-    /// <typeparam name="T">状态槽位类型。</typeparam>
     /// <param name="key">目标状态键。</param>
     /// <returns>当前草稿中该槽位的最后写入版本号。</returns>
     /// <exception cref="ArgumentException">当 <paramref name="key"/> 未初始化或跨实例时抛出（并投毒当前事务）。</exception>
     /// <exception cref="UnauthorizedAccessException">当当前所有者无读权限时抛出（并投毒当前事务）。</exception>
     /// <exception cref="InvalidOperationException">当上下文失效或跨线程访问时抛出（并投毒当前事务）。</exception>
-    public Revision GetLastWriteRevision<T>(StateKey<T> key)
+    public Revision GetLastWriteRevision(StateHandle key)
     {
         ValidateActiveFrameAndThread();
 
@@ -306,13 +300,12 @@ public sealed class TransactionContext
     /// <summary>
     /// 将隔离后的新状态值写入当前共享事务草稿（<c>Current</c>），要求当前执行帧所有者等于状态键所有者。
     /// </summary>
-    /// <typeparam name="T">状态槽位类型。</typeparam>
     /// <param name="key">目标状态键。</param>
-    /// <param name="value">要写入的新状态值，将在进入草稿前立即冻结隔离。</param>
+    /// <param name="value">要写入的新状态值，将在进入草稿前验证长度和内容。</param>
     /// <exception cref="ArgumentException">当 <paramref name="key"/> 未初始化或跨实例时抛出（并投毒当前事务）。</exception>
     /// <exception cref="UnauthorizedAccessException">当当前执行帧所有者不等于 <paramref name="key"/> 的所有者时抛出（并投毒当前事务）。</exception>
-    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问或空值/编解码隔离失败时抛出（并投毒当前事务）。</exception>
-    public void Write<T>(StateKey<T> key, T value)
+    /// <exception cref="InvalidOperationException">当上下文失效、跨线程访问或空值/契约验证失败时抛出（并投毒当前事务）。</exception>
+    public void Write(StateHandle key, EncodedValue value)
     {
         ValidateActiveFrameAndThread();
 
@@ -323,11 +316,11 @@ public sealed class TransactionContext
                 _frame.Owner,
                 value,
                 _session.PendingRevision);
-            _session.Draft.WrittenKeys.Add(key.Id);
+            _session.Draft.WrittenKeys.Add(key);
         }
         catch (Exception ex)
         {
-            // 1. 任何写入权越权、跨实例键或编码失败都必须投毒当前顶层事务，
+            // 1. 任何写入权越权、跨实例键或验证失败都必须投毒当前顶层事务，
             //    防止调用方捕获异常后继续提交未完整修改的草稿。
             _session.Poison(ex);
             throw;
@@ -416,9 +409,15 @@ public sealed class TransactionContext
 
     private void ValidateActiveFrameAndThread()
     {
+        _session.Scope.EnsureOutsideValidation();
         if (_session.IsFinalized)
         {
-            throw new InvalidOperationException("TransactionContext has expired after the top-level transaction finalized.");
+            // 已结束根的错误标记不能影响新根，故先通知此刻仍在执行的同实例回调。
+            _session.CallbackScopeTracker?.CheckCallbackReentrancyAndPoisonIfActive();
+            // 最终校验开始时事务帧已失效，但新根尚未发布。此时复用逃逸帧仍需阻断提交。
+            var ex = new InvalidOperationException("TransactionContext has expired after the top-level transaction finalized.");
+            _session.Poison(ex);
+            throw ex;
         }
 
         if (Environment.CurrentManagedThreadId != _session.OwnerThreadId)
@@ -436,5 +435,36 @@ public sealed class TransactionContext
             _session.Poison(ex);
             throw ex;
         }
+    }
+
+    /// <summary>在当前执行帧的权限范围内检查状态是否可读，仅用于投影目录。</summary>
+    /// <param name="key">属于同一运行实例的状态句柄。</param>
+    /// <returns>本所有者可读返回真，未授予读权返回假。</returns>
+    /// <exception cref="ArgumentException">无效或跨实例句柄使根事务投毒。</exception>
+    /// <exception cref="InvalidOperationException">调用帧失效或跨线程。</exception>
+    public bool CanRead(StateHandle key)
+    {
+        ValidateActiveFrameAndThread();
+        try
+        {
+            return _session.Draft.CurrentState.CanRead(key, _frame.Owner);
+        }
+        catch (Exception ex)
+        {
+            _session.Poison(ex);
+            throw;
+        }
+    }
+
+    /// <summary>报告适配器协议失败，使本次根事务不可提交，即使上层捕获了异常。</summary>
+    /// <param name="message">无敏感信息的诊断说明。</param>
+    /// <exception cref="InvalidOperationException">调用即抛出，禁止被当成可消费的业务拒绝。</exception>
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    public void FailProtocol(string message)
+    {
+        ValidateActiveFrameAndThread();
+        var error = new InvalidOperationException(message);
+        _session.Poison(error);
+        throw error;
     }
 }

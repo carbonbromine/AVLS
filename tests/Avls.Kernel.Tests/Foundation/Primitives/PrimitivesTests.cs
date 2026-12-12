@@ -2,7 +2,7 @@
 // 模块分层：Test - K0 Foundation.Primitives 单元测试（Avls.Kernel.Tests.Foundation.Primitives）
 // 文件职责：全面验证 K0 原语层的不可变值对象契约，涵盖 LogicalInstant、LogicalInterval（含 Int128 极值）、
 //           Revision、NamespaceId、SymbolName、RuntimeId、OwnerId、WorkId、WorkOrderKey、
-//           TransactionToken 与 Unit 的边界、排序、溢出保护与作用域隔离语义。
+//           TransactionHandle 与 Unit 的边界、排序、溢出保护与作用域隔离语义。
 // ============================================================================
 
 using System.Globalization;
@@ -335,12 +335,12 @@ public sealed class PrimitivesTests
     }
 
     /// <summary>
-    /// 验证 <see cref="TransactionToken"/> 与 <see cref="Unit"/> 的元数据完整性、作用域校验及单位值语义。
+    /// 验证 <see cref="TransactionHandle"/> 与 <see cref="Unit"/> 的元数据完整性、作用域校验及单位值语义。
     /// </summary>
     [Fact]
-    public void TransactionTokenAndUnit_MetadataAndValidation_ShouldRespectContract()
+    public void TransactionHandleAndUnit_MetadataAndValidation_ShouldRespectContract()
     {
-        TransactionToken defaultToken = default;
+        TransactionHandle defaultToken = default;
         Assert.False(defaultToken.IsValid);
         Assert.Equal("<uninitialized>", defaultToken.ToString());
 
@@ -349,45 +349,39 @@ public sealed class PrimitivesTests
         OwnerId ownerA = new(scopeA, 1, new NamespaceId("ns"), new SymbolName("owner"));
         OwnerId ownerB = new(scopeB, 1, new NamespaceId("ns"), new SymbolName("owner"));
 
-        TransactionToken token = new(
+        TransactionHandle token = new(
             scopeA,
             0,
             ownerA,
             new NamespaceId("ns.tx"),
             new SymbolName("do_work"),
             TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
-            RejectionPolicy.Consumable,
-            typeof(int),
-            typeof(Unit));
+            RejectionPolicy.Consumable);
 
         Assert.True(token.IsValid);
         Assert.Equal(ownerA, token.Owner);
         Assert.Equal(RejectionPolicy.Consumable, token.DefaultRejectionPolicy);
-        Assert.Equal(typeof(int), token.ArgsType);
-        Assert.Equal(typeof(Unit), token.ResultType);
+        Assert.DoesNotContain(typeof(TransactionHandle).GetProperties(), p => p.PropertyType == typeof(Type));
+        Assert.DoesNotContain(typeof(QueryHandle).GetProperties(), p => p.PropertyType == typeof(Type));
         Assert.True(defaultToken.CompareTo(token) < 0);
 
-        Assert.Throws<ArgumentException>(() => _ = new TransactionToken(
+        Assert.Throws<ArgumentException>(() => _ = new TransactionHandle(
             scopeA,
             0,
             ownerB,
             new NamespaceId("ns.tx"),
             new SymbolName("bad"),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            typeof(int),
-            typeof(Unit)));
+            RejectionPolicy.MustSucceed));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new TransactionToken(
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new TransactionHandle(
             scopeA,
             -1,
             ownerA,
             new NamespaceId("ns.tx"),
             new SymbolName("bad"),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            typeof(int),
-            typeof(Unit)));
+            RejectionPolicy.MustSucceed));
 
         Unit unitA = Unit.Value;
         Unit unitB = default;
@@ -398,7 +392,7 @@ public sealed class PrimitivesTests
 
     /// <summary>
     /// 验证 R3.1 新增原语 <see cref="ExternalPrincipalId"/>、<see cref="CallerPrincipal"/>、
-    /// <see cref="ExportId"/>、<see cref="QueryToken"/> 与 <see cref="CapabilityAccessModes"/>
+    /// <see cref="QueryHandle"/> 与 <see cref="CapabilityAccessModes"/>
     /// 的作用域隔离、默认值守卫与确定性比较语义。
     /// </summary>
     [Fact]
@@ -441,18 +435,18 @@ public sealed class PrimitivesTests
         Assert.Equal(CallerPrincipalKind.RuntimeAdmin, adminPrincipal.Kind);
         Assert.True(ownerPrincipal.CompareTo(extPrincipal) < 0);
 
-        ExportId defaultExport = default;
-        Assert.False(defaultExport.IsValid);
-        var exportA = new ExportId(scopeA, 0, "domain.act", CapabilityOperationKind.Command);
-        var exportB = new ExportId(scopeB, 0, "domain.act", CapabilityOperationKind.Command);
-        Assert.True(exportA.IsValid);
-        Assert.NotEqual(exportA, exportB);
-        Assert.True(defaultExport.CompareTo(exportA) < 0);
+        var ownerB = new OwnerId(scopeB, 1, ns, sym);
+        var commandA = new TransactionHandle(scopeA, 0, ownerA, ns, sym, TransactionPermissions.All, RejectionPolicy.MustSucceed);
+        var commandB = new TransactionHandle(scopeB, 0, ownerB, ns, sym, TransactionPermissions.All, RejectionPolicy.MustSucceed);
+        Assert.True(commandA.IsValid);
+        Assert.NotEqual(commandA, commandB);
+        Assert.True(default(TransactionHandle).CompareTo(commandA) < 0);
 
-        QueryToken defaultQuery = default;
+        QueryHandle defaultQuery = default;
         Assert.False(defaultQuery.IsValid);
-        var queryA = new QueryToken(scopeA, 0, ownerA, ns, new SymbolName("read_val"), typeof(Unit), typeof(int));
+        var queryA = new QueryHandle(scopeA, 0, ownerA, ns, new SymbolName("read_val"));
         Assert.True(queryA.IsValid);
+        Assert.NotEqual(queryA, new QueryHandle(scopeB, 0, ownerB, ns, new SymbolName("read_val")));
         Assert.True(defaultQuery.CompareTo(queryA) < 0);
         Assert.Equal(
             CapabilityAccessModes.Execute | CapabilityAccessModes.Invoke | CapabilityAccessModes.Schedule | CapabilityAccessModes.Predict,

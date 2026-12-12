@@ -59,6 +59,10 @@ public sealed record KernelRuntimeOptions
     /// </summary>
     public int CommitHistoryCapacity { get; init; } = 256;
 
+    /// <summary>每个业务值独立的字节上限，初值、输入、写入与回执共享此预算。</summary>
+    /// <value>默认 65536 字节，必须为正数，空序列仍合法。</value>
+    public int MaxEncodedValueBytes { get; init; } = 65_536;
+
     internal void Validate()
     {
         if (!RuntimeId.IsValid)
@@ -67,6 +71,7 @@ public sealed record KernelRuntimeOptions
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxPendingWork);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxEncodedValueBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxSameInstantWork);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxInvokeDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxStepsPerAdvance);

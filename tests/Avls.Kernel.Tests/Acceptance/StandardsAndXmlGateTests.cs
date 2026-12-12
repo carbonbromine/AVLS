@@ -1,7 +1,7 @@
 // ============================================================================
 // 模块分层：Test - 工程规范、中文注释与同步开发文档门禁测试（Avls.Kernel.Tests.Acceptance）
 // 文件职责：全仓库扫描 src/、tests/、samples/ 源码文件头横幅、禁用构造、编译生成的 XML 中文文档、
-//           SDK/编译基线配置及六份八要素模块开发手册完整性，守住工程红线门禁。
+//           SDK/编译基线配置及九份八要素模块开发手册完整性，守住工程红线门禁。
 // ============================================================================
 
 using System.Text.Json;
@@ -11,7 +11,7 @@ using System.Xml.Linq;
 namespace Avls.Kernel.Tests.Acceptance;
 
 /// <summary>
-/// 验证 AVLS Kernel R3 工程红线、中文文件头、生成 XML 文档与同步开发手册完整性的自动化门禁测试套件。
+/// 验证 AVLS Kernel R4 工程红线、中文文件头、生成 XML 文档与同步开发手册完整性的自动化门禁测试套件。
 /// </summary>
 public sealed class StandardsAndXmlGateTests
 {
@@ -37,7 +37,8 @@ public sealed class StandardsAndXmlGateTests
         [
             Path.Combine(repoRoot, "src"),
             Path.Combine(repoRoot, "tests"),
-            Path.Combine(repoRoot, "samples")
+            Path.Combine(repoRoot, "samples"),
+            Path.Combine(repoRoot, "tools")
         ];
 
         return roots
@@ -90,7 +91,7 @@ public sealed class StandardsAndXmlGateTests
 
     /// <summary>
     /// 验证编译产出的 <c>Avls.Kernel.xml</c>、<c>Avls.Hosting.xml</c>、<c>Avls.DeviceSimulation.xml</c> 与
-    /// <c>Avls.LifeCorePrototype.xml</c> 完整包含非空中文 <c>&lt;summary&gt;</c> 文档且无 <c>TODO</c> 占位符。
+    /// <c>Avls.LifeCorePrototype.xml</c> 以及 SDK、生成器与所有独立插件文档完整包含非空中文 <c>&lt;summary&gt;</c> 文档且无 <c>TODO</c> 占位符。
     /// </summary>
     [Fact]
     public void GeneratedXmlDocumentation_KernelAndSamples_ShouldContainCompleteChineseSummaries()
@@ -101,7 +102,15 @@ public sealed class StandardsAndXmlGateTests
             "Avls.Kernel.xml",
             "Avls.Hosting.xml",
             "Avls.DeviceSimulation.xml",
-            "Avls.LifeCorePrototype.xml"
+            "Avls.LifeCorePrototype.xml",
+            "Avls.Life.Health.xml",
+            "Avls.Life.Work.xml",
+            "Avls.Life.Perception.xml",
+            "Avls.Life.Attention.xml",
+            "Avls.Framework.xml",
+            // 生成器不复制给运行时，使用与本次测试配置一致的正式编译输出。
+            Path.Combine(FindRepoRoot(), "src", "Avls.Framework.Generators", "bin",
+                new DirectoryInfo(baseDir).Parent!.Name, "net9.0", "Avls.Framework.Generators.xml")
         ];
 
         var cjkRegex = new Regex(@"[\u4e00-\u9fff]", RegexOptions.Compiled);
@@ -139,10 +148,10 @@ public sealed class StandardsAndXmlGateTests
 
     /// <summary>
     /// 验证 <c>global.json</c> 锁定 .NET 9 SDK、<c>Directory.Build.props</c> 强制启用可空/文档/警告即错误，
-    /// 且六份 R3 模块开发手册均存在并完整覆盖八要素模板与 Mermaid 依赖图。
+    /// 且九份 R4 模块开发手册均存在并完整覆盖八要素模板与 Mermaid 依赖图。
     /// </summary>
     [Fact]
-    public void BuildBaselineAndSixModuleDevDocs_ShouldSatisfyEightElementGate()
+    public void BuildBaselineAndNineModuleDevDocs_ShouldSatisfyEightElementGate()
     {
         string repoRoot = FindRepoRoot();
 
@@ -163,7 +172,7 @@ public sealed class StandardsAndXmlGateTests
         Assert.Equal("true", props.Descendants("TreatWarningsAsErrors").Single().Value.Trim());
         Assert.Equal("true", props.Descendants("GenerateDocumentationFile").Single().Value.Trim());
 
-        // 3. 七份模块手册（六份内核手册 + 独立宿主手册）必须全部存在，每份必须包含 ## 1. .. ## 8. 及 Mermaid 图。
+        // 3. 七份模块手册（九份内核手册 + 独立宿主手册）必须全部存在，每份必须包含 ## 1. .. ## 8. 及 Mermaid 图。
         string[] devDocs =
         [
             "docs/dev/primitives_dev_doc.md",
@@ -172,7 +181,9 @@ public sealed class StandardsAndXmlGateTests
             "docs/dev/dispatch_dev_doc.md",
             "docs/dev/scheduling_dev_doc.md",
             "docs/dev/execution_dev_doc.md",
-            "docs/dev/hosting_dev_doc.md"
+            "docs/dev/hosting_dev_doc.md",
+            "docs/dev/framework_dev_doc.md",
+            "docs/dev/framework_generators_dev_doc.md"
         ];
 
         foreach (string relPath in devDocs)

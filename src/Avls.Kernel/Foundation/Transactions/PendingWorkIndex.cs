@@ -16,31 +16,29 @@ internal sealed class PendingWorkEntry
 {
     internal PendingWorkEntry(
         WorkId id,
-        TransactionToken transaction,
-        object? frozenArgs,
+        TransactionHandle transaction,
+        EncodedValue args,
         WorkOrderKey orderKey,
         WorkIssuer issuer,
         RejectionPolicy rejectionPolicy,
         WorkId? causeWorkId,
-        bool isImmediateExecute = false,
-        bool encodeStructuredResult = false)
+        bool isImmediateExecute = false)
     {
         Id = id;
         Transaction = transaction;
-        FrozenArgs = frozenArgs;
+        Args = args ?? throw new ArgumentNullException(nameof(args));
         OrderKey = orderKey;
         Issuer = issuer;
         RejectionPolicy = rejectionPolicy;
         CauseWorkId = causeWorkId;
         IsImmediateExecute = isImmediateExecute;
-        EncodeStructuredResult = encodeStructuredResult;
     }
 
     internal WorkId Id { get; }
 
-    internal TransactionToken Transaction { get; }
+    internal TransactionHandle Transaction { get; }
 
-    internal object? FrozenArgs { get; }
+    internal EncodedValue Args { get; }
 
     internal WorkOrderKey OrderKey { get; }
 
@@ -51,9 +49,6 @@ internal sealed class PendingWorkEntry
     internal WorkId? CauseWorkId { get; }
 
     internal bool IsImmediateExecute { get; }
-
-    /// <summary>指示该工作结算成功时是否需经导出适配器将返回值编码为结构化载荷。</summary>
-    internal bool EncodeStructuredResult { get; }
 
     internal PendingWorkDescriptor ToDescriptor() =>
         new(
@@ -78,7 +73,7 @@ internal sealed class PendingWorkEntry
 /// <param name="CauseWorkId">若由另一工作内部派生，对应的上游工作身份。</param>
 public sealed record PendingWorkDescriptor(
     WorkId Id,
-    TransactionToken Transaction,
+    TransactionHandle Transaction,
     LogicalInstant DueAt,
     long OrderSequence,
     WorkIssuer Issuer,

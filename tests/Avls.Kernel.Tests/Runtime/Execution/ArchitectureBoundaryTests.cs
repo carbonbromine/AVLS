@@ -1,6 +1,6 @@
 // ============================================================================
 // 模块分层：Test - K1 Runtime.Execution 架构与依赖门禁测试（Avls.Kernel.Tests.Runtime.Execution）
-// 文件职责：通过剥离注释后的源码扫描与编译期程序集反射双重手段，强制校验 R3 六模块无环依赖 DAG、
+// 文件职责：通过剥离注释后的源码扫描与编译期程序集反射双重手段，强制校验 R4 六模块无环依赖 DAG、
 //           零可变静态字段、单程序集零外部/业务依赖、彻底语义失明及零时间墙钟/禁用模式红线。
 // ============================================================================
 
@@ -10,6 +10,11 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Avls.Hosting;
+using Avls.Kernel.Foundation.Primitives;
+using Avls.Kernel.Foundation.State;
+using Avls.Kernel.Foundation.Transactions;
+using Avls.Kernel.Runtime.Dispatch;
+using Avls.Kernel.Runtime.Scheduling;
 using Avls.Kernel.Runtime.Execution;
 
 namespace Avls.Kernel.Tests.Runtime.Execution;
@@ -19,6 +24,45 @@ namespace Avls.Kernel.Tests.Runtime.Execution;
 /// </summary>
 public sealed class ArchitectureBoundaryTests
 {
+    /// <summary>验证编译后的工作、预测、查询与执行槽位均由同一不可变值承载，真实句柄和入口不携带业务泛型。</summary>
+    [Fact]
+    public void Z01_CompiledPayloadsAndPluginReferencesRespectR4Boundaries()
+    {
+        Type[] addresses = [typeof(TransactionHandle), typeof(QueryHandle), typeof(StateHandle)];
+        Assert.All(addresses, type => Assert.False(type.IsGenericType));
+        Type[] facades = [typeof(KernelRuntimeBuilder), typeof(KernelRuntime), typeof(RuntimeClient),
+            typeof(KernelDriverLease), typeof(BoundedKernelHost), typeof(TransactionContext), typeof(QueryContext)];
+        foreach (var type in facades)
+        {
+            Assert.DoesNotContain(type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                method => method.IsGenericMethod || method.GetParameters().Any(p => p.ParameterType == typeof(object)));
+        }
+
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+        Type[] carriers = [typeof(DriverStepResult), typeof(ExecuteReceipt), typeof(QueryReceipt), typeof(InvokeReceipt),
+            typeof(PreparedWorkRequest), typeof(PendingWorkEntry), typeof(PredictionCandidate)];
+        foreach (var carrier in carriers)
+        {
+            var slots = carrier.GetFields(flags);
+            Assert.Single(slots, slot => slot.FieldType == typeof(EncodedValue));
+            Assert.DoesNotContain(slots, slot => slot.FieldType == typeof(object) || slot.FieldType == typeof(byte[]));
+        }
+
+        // 项目传递引用会使底层 DLL 出现在输出目录。只依据程序集真实引用关系判断绕层使用。
+        string[] plugins = ["Avls.Life.Attention", "Avls.Life.Health", "Avls.Life.Work",
+            "Avls.Life.Perception", "Avls.LifeCorePrototype"];
+        foreach (string name in plugins)
+        {
+            var refs = Assembly.Load(name).GetReferencedAssemblies();
+            Assert.Contains(refs, item => item.Name == "Avls.Framework");
+            Assert.DoesNotContain(refs, item => item.Name is "Avls.Kernel" or "Avls.Hosting" or "Avls.Framework.Generators"
+                || item.Name?.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal) == true);
+        }
+        var sdk = Assembly.Load("Avls.Framework").GetReferencedAssemblies();
+        Assert.DoesNotContain(sdk, item => item.Name == "Avls.Framework.Generators" ||
+            item.Name?.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal) == true);
+    }
+
     private static readonly IReadOnlyDictionary<string, string[]> AllowedDependenciesByLayer =
         new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
@@ -537,6 +581,11 @@ public sealed class ArchitectureBoundaryTests
 
         string[] forbiddenCodeOrStringTokens =
         [
+            "Avls.Framework", "System.Text.Json", "DirectValueSafety", "ValueStorageMode",
+            "ValueSlotIsolation", "IValueCodec", "StructuredPayload", "StructuredSchema",
+            "ExportId", "InvokeExport", "TryInvokeExport", "TryResolveExport", "ExecuteExport", "QueryExport",
+            "ScheduleExport", "IsPublicPath", "EncodeStructuredResult", "StructuredExecuteReceipt",
+            "SubmitExecuteExportAsync", "SubmitScheduleExportAsync",
             "Avls.Legacy",
             "Avls.Life",
             "DateTime.Now",

@@ -32,7 +32,7 @@ public delegate IEnumerable<PredictionCandidate> BoundaryPredictor(
 /// <param name="context">当前边界事务中绑定到该所有者的受控上下文（<c>Now == interval.End</c>）。</param>
 /// <param name="interval">当前正半开逻辑时间区间。</param>
 /// <remarks>
-/// 区间演化回调应基于 <see cref="TransactionContext.ReadBefore{T}"/>（或 <c>Before</c> 基线）计算过去区间增量，
+/// 区间演化回调应基于 <see cref="TransactionContext.ReadBefore"/>（或 <c>Before</c> 基线）计算过去区间增量，
 /// 避免误用边界末端新条件倒算过去区间；零长度事务（<c>Execute</c>、<c>Schedule</c>、<c>Cancel</c>）不会触发本回调。
 /// </remarks>
 public delegate void IntervalEvolutionHandler(TransactionContext context, LogicalInterval interval);

@@ -1,219 +1,93 @@
-# Runtime.Execution 模块开发手册（K1）
+# Execution 模块开发手册 · Kernel R4
 
-- **模块路径**：`src/Avls.Kernel/Runtime/Execution/`
-- **命名空间**：`Avls.Kernel.Runtime.Execution`
-- **所属层级**：K1（`Simulation Runtime`）
-- **状态**：Kernel R3.1 已实现并通过 Release 零警告编译（`-warnaserror`）
+## 1. 组件与依赖
 
----
-
-## 1. 模块定位与真实子组件依赖图
-
-`Runtime.Execution` 是 `Avls.Kernel` 内部的最高协调层，负责装配期冻结与能力授权配置（`KernelRuntimeBuilder`）、核心事务机预算配置（`KernelRuntimeOptions`）、六阶段单步提交引擎（`StepExecutor`）、有界环形历史记录（`CommitHistoryBuffer`）、统一回执与不透明预备包（`RuntimeReceipts` / `PreparedWorkRequest` / `DriverStepResult`）、受限绑定主体客户端（`RuntimeClient`）、排他窄驱动租约（`KernelDriverLease`），以及单逻辑驱动者与重入/竞态隔离管理（`KernelRuntime`）。
-
-在 R3.1 中，原并发有界宿主 `BoundedKernelHost` 已按 R31-D01 彻底迁出至独立内核外宿主程序集 `Avls.Hosting`（详见 [`hosting_dev_doc.md`](./hosting_dev_doc.md)），仅通过 `KernelDriverLease` 窄契约与本模块交互。本模块可依赖 K0 全部模块以及 K1 的 `Dispatch` 与 `Scheduling`，零引用 `Avls.Hosting` 或任何业务程序集。
+`src/Avls.Kernel/Runtime/Execution` 实现同步单驱动、工作接纳、原子发布和回执。直接驱动与租约驱动复用同一执行器。调用端选择一种驱动方式。
 
 ```mermaid
 flowchart TD
-    subgraph External["外部调用方与独立宿主层"]
-        HOST["Avls.Hosting: BoundedKernelHost（仅持 KernelDriverLease）"]
-        PLUGIN["外部适配器 / 决策插件（仅持 RuntimeClient）"]
-    end
-    subgraph Lower["K0 & K1 Lower Modules"]
-        PR["Foundation.Primitives"]
-        ST["Foundation.State"]
-        TX["Foundation.Transactions (ICallbackScopeTracker / IWorkSerialIssuer)"]
-        DP["Runtime.Dispatch (CapabilityCatalog / TransactionRegistry)"]
-        SC["Runtime.Scheduling (BoundaryPlanner)"]
-    end
-    subgraph RE["Avls.Kernel.Runtime.Execution"]
-        OP["KernelRuntimeOptions"]
-        RC["RuntimeReceipts / PreparedWorkRequest / DriverStepResult"]
-        HB["CommitHistoryBuffer"]
-        SE["StepExecutor"]
-        CL["RuntimeClient"]
-        DL["KernelDriverLease"]
-        KB["KernelRuntimeBuilder"]
-        KR["KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, IDisposable"]
-
-        HOST --> DL
-        PLUGIN --> CL
-        DL --> KR
-        DL --> RC
-        CL --> KR
-        CL --> DP
-        KB --> OP
-        KB --> KR
-        KR --> OP
-        KR --> RC
-        KR --> HB
-        KR --> SE
-        SE --> RC
-        SE --> SC
-        SE --> DP
-        SE --> TX
-        HB --> RC
-    end
-    RE --> Lower
+  B[KernelRuntimeBuilder] --> R[KernelRuntime]
+  R --> C[RuntimeClient]
+  R --> L[KernelDriverLease]
+  L --> R
+  R --> S[StepExecutor]
+  S --> P[BoundaryPlanner]
+  S --> D[TransactionRegistry]
+  S --> T[TransactionSession]
+  T --> G[CommitRoot]
+  R --> H[CommitHistoryBuffer]
+  C --> D
 ```
 
----
+## 2. 类型与不变量
 
-## 2. 核心类型、枚举与字段不变式字典
+|对象|权威内容及限制|
+|---|---|
+|`KernelRuntimeOptions`|默认工作上限 4096、同刻 256、嵌套 16、推进 1024 步、历史 256、单值 65536 字节。各项须为正。|
+|`KernelRuntimeBuilder`|单次构建，先注册身份再注册定义，逐项声明读取和能力授权。Build 检查初始约束，冻结注册表。|
+|`PreparedWorkRequest`|不透明包只持有本实例标识、真实调用者、句柄、不可变字节及时间策略。预备不占工作号。|
+|`CommitRoot`|时间、版本、状态、待处理索引和顺序号组成同一只读根。工作身份单独签发，回滚不复用。|
+|`DriverStepResult`|一次最多一个提交，只有命中的立即工作可由 `ToExecuteReceipt` 转换。`HasResult` 区分合法空字节和无结果。|
+|`RuntimeClient`|固定主体，仅发现与只读查询。不可获取管理员快照、取消权或租约。|
 
-| 类型 | 类别 / 关键字段 | 合法值与核心不变式 | 并发与生命周期边界 |
-|---|---|---|---|
-| `KernelRuntimeOptions` | `public sealed record` | 仅保留内核核心预算：`RuntimeId`、`InitialInstant`、`MaxPendingWork(4096)`、`MaxSameInstantWork(256)`、`MaxInvokeDepth(16)`、`MaxStepsPerAdvance(1024)`、`CommitHistoryCapacity(256)`；宿主队列参数已迁出至 `BoundedKernelHostOptions` | 在 `KernelRuntimeBuilder` 构造及 `Build()` 时校验 |
-| `RuntimeStatus` | `enum` | `Running(0)`、`Faulted(1)`、`Closed(2)` | `Closed` 不可逆（`TryClearFault` 返回 `false`）；`Faulted` 仅通过 `TryClearFault` 恢复 |
-| `ExecutionStopReason` | `enum` | `Completed(0)`、`StepExecuted(1)`、`BudgetExhausted(2)`、`Faulted(3)`、`Closed(4)` | 描述 `Step` / `AdvanceTo` / 宿主 `AdvanceToAsync` 的停止原因 |
-| `ExecuteStatus` / `AdmissionStatus` / `CancelStatus` | `enum` | 严格区分接纳成功、业务拒绝、预算耗尽、故障、取消与关闭；`ExecuteReceipt<TResult>` 与 `StructuredExecuteReceipt` 分离 `AdmissionRevision` 与 `SettlementRevision` | 取消状态明确区分 `Unauthorized`、`Invalid`、`NotFound`、`Cancelled`、`Faulted`、`Closed` |
-| `PreparedWorkRequest` | `public sealed class`；`ClearPayload()` | 不透明已预备请求包，封装已校验的 `Scope`、`Token`、`FrozenArgs`、`Caller`、`IsImmediateExecute`、`DueAt`、`IsPublicPath`、`ExportId`、`RejectionPolicyOverride`、`EncodeStructuredResult` | 仅由 `KernelDriverLease.TryPrepare*` 内部构造，防止宿主侧篡改主体或绕过参数隔离；`ClearPayload()` 支持队列取消/关闭时立即释放引用 |
-| `DriverStepResult` | `public sealed record` | 面向 `KernelDriverLease` 暴露的窄单步结果，含 `Receipt`、`SettledWorkId`、`WorkOutcome`、`IsolatedResult`、`HasIsolatedResult`、`StructuredResult`、`Rejection` | 绝不暴露内部 `CommitRoot`、`TransactionSession` 或 `TransactionRegistry` |
-| `RuntimeClient` | `public sealed class`；`RuntimeId`、`Principal` | 由 `KernelRuntime.CreateClient(ExternalPrincipalId)` 或 `CreateClient(OwnerId)` 签发；禁止包装 `RuntimeAdmin` 主体 | 仅暴露 `Discover`、`TryResolveExport`、`Query`、`QueryExport`；零全量快照、零待处理表、零驱动权、零管理员取消权；全部读取在单一已提交稳定根上无锁并发执行 |
-| `KernelDriverLease` | `public sealed class : IDisposable` | 同一 `KernelRuntime` 任意时刻至多一个活跃租约（`Interlocked.CompareExchange`）；租约活跃期间阻断所有直接调用 `KernelRuntime` 的写/驱动入口 | 仅暴露 `TryPrepare*`、`AdmitPrepared`、`Cancel`、`CancelAsAdmin`、`Step`、`TryClearFault`、`GrantExtraSameInstantWork`、`Close` 及只读状态/快照/历史查询 |
-| `CommitHistoryBuffer` | `internal sealed`；循环数组 `_buffer` | 仅保留最近 `_capacity` 条提交记录；`HasGap` 在 `earliest.Value > 1 && fromRevision < earliest`（或 `_capacity == 0 && _latestRevision > 0`）时为 `true` | 短锁 `_sync` 保护并发读写 |
-| `StepExecutor` | `internal sealed` | 六阶段单步引擎，执行到期工作（含执行期静态授权 + 动态可用性复核 + 结构化结果编码回滚）与正时间边界（含跨所有者公开预测演化后安全跳过） | 每次 `ExecuteStep` 至多发布一次 `CommitRoot` |
-| `KernelRuntimeBuilder` | `public sealed` | 单次构建保护 `_built`；`RegisterTransaction` 强制要求显式 `permissions`；支持 `RegisterExternalPrincipal`、`ExportTransaction`、`RegisterTool`、`RegisterQuery`、`ExportQuery`、`RegisterQueryTool`、`GrantAccess`、`GrantQueryAccess`、`GrantAccessToGroup` | `Build()` 冻结全部注册表并在初始根上校验全部纯最终约束 |
-| `KernelRuntime` | `public sealed : IWorkSerialIssuer, ICallbackScopeTracker, IDisposable` | `_activeDriverLease` 独占租约；`_driverActive` 原子驱动锁；`_callbackScopesByThread` 线程级活跃回调栈；`_currentRoot` 无锁发布 | `GetSnapshot` / `GetPendingWorkSnapshot` / `ReadCommitHistory` / `RuntimeClient` 查询支持任意线程并发只读 |
+## 3. 从接纳到发布
 
----
+1. 预检绑定身份、静态权限、参数上限及策略覆盖。接纳安全点在当前根检查时间，运行纯输入验证器，定时提交还检查动态可用性。条件满足才签发工作号、分配同刻顺序、提交接纳记录。立即请求也按同刻 FIFO 排队。
+2. 每步先检查故障、关闭、目标和同刻预算。若有到期工作，从草稿摘除最早项，以实际签发者复核权限与动态条件，在事务帧中校验输出。可消费拒绝只提交摘除，必要工作失败保留原根。
+3. 无到期工作且目标尚远时，全量预测至目标或最近计划。对最早正区间按注册顺序执行演化，从 Before 取基准，按确定次序复核并执行同刻预测，再运行边界协调和最终约束。正区间一次发布，落在边界的计划和衍生工作由后续单步继续处理。详见 [Scheduling](scheduling_dev_doc.md)。
+4. 故障不得跨过失败边界。有限历史用 `HasGap` 明示淘汰，回执以起止版本和实际记录对账。连续同刻预算跨 Advance 保留，只有正时间推进清空相应计数。
+5. 驱动和签发租约先争取同一原子标记，再比对租约，最后释放标记。回调栈按线程隔离，递归驱动或借用失效查询会投毒当前线程上的所有活跃回调。其他线程单纯竞争只拒绝竞争者。
 
-## 3. 核心算法、并发安全与复杂度
+## 4. 接口与失败矩阵
 
-- **回调重入投毒 vs 无关线程并发竞争的严格区分（R31-F04 / R31-D11）**：
-  - `KernelRuntime` 实现 `ICallbackScopeTracker`，在 `_callbackScopesByThread`（按 `CurrentManagedThreadId` 索引的栈）中登记当前线程所处的全部活跃回调作用域（事务帧、区间演化、边界预测、纯最终约束、只读查询、动态可用性谓词）。
-  - 每次进入 `EnterDriverGuard(KernelDriverLease? callerLease = null)` 或 `AcquireDriverLease()` 时按以下顺序校验：
-    1. **同线程活跃回调重入**：若当前线程在 `_callbackScopesByThread` 中存在活跃回调栈，先构造 `InvalidOperationException`，依次调用栈上全部 `onReentrantViolation(ex)` 投毒当前会话/视图，再向外抛出异常——即便回调代码 `catch` 该异常也绝不可能提交被污染草稿。
-    2. **独占驱动租约校验**：若 `_activeDriverLease != null && !ReferenceEquals(_activeDriverLease, callerLease)`，直接向调用线程抛出 `InvalidOperationException`，不污染任何合法事务。
-    3. **无关线程并发竞争**：`Interlocked.CompareExchange(ref _driverActive, 1, 0) != 0` 时仅拒绝竞争线程并抛出 `InvalidOperationException`，**绝不毒化**正在另一合法线程上运行的活跃事务。
-- **六阶段 `Step` 算法（R3.1 升级要点）**：
-  - **阶段 2（到期工作执行与防 TOCTOU）**：
-    - 摘除 `(DueAt, OrderSequence)` FIFO 队首，创建携带 `Origin`、`CurrentWorkId` 与 `ICallbackScopeTracker` 的 `TransactionSession`；
-    - 执行目标处理器前，以 `dueWork.Issuer.Principal` 与 `dueWork.Issuer.IsPublicPath` 复核静态授权及当前权威状态下的动态可用性：不可用时绝不进入目标 handler，标记 `CAPABILITY_UNAVAILABLE` 按普通 `RejectionSettlement` 消费（R31-A06/A08）；可用性谓词违规时投毒进入 `Faulted`；
-    - 若 `dueWork.EncodeStructuredResult == true`，在 `FinalizeRoot` 前完成结构化结果编码；编码异常立即投毒并整根回滚（R31-E02）。
-  - **阶段 4–6（正时间边界与跨所有者公开预测安全跳过 R31-D08）**：
-    - `BoundaryPlanner.SelectNextBoundary` 全量重算并校验预测器所有者权限；
-    - 在边界草稿上依次运行 `Evolvers` → `Predictions`（跨所有者公开预测先基于演化后 `CurrentState` 复核 `CapabilityAccessModes.Predict` 动态可用性，不可用时安全跳过而不触发边界故障）→ 可选 `BoundaryCoordinators` → 全部 `Constraints`；
-    - 成功则原子发布 `Now = nextInstant` 并重置 `SameInstantWorkCount = 0` 与 `_grantedExtraSameInstantWork = 0`；失败则整体回滚并置为 `Faulted`。
-- **受权取消与管理员取消隔离（R31-D04）**：
-  - `Cancel(RuntimeClient client, WorkId workId)` 校验 `client` 归属本运行实例，仅当 `client.Principal` 等于 `entry.Issuer.Principal` 或 `client.Principal` 为目标事务定义 `Owner` 时允许物理移除并发布 `CommitSource.Cancel` 根，否则返回 `CancelStatus.Unauthorized`。
-  - `CancelAsAdmin(WorkId workId)` 仅暴露于 `KernelRuntime` 与 `KernelDriverLease`（绝不暴露于 `RuntimeClient`），供受信宿主/运维路径执行强制取消。
-- **公共 `Schedule` 接纳期动态可用性检验（R31-D07）**：
-  - `AdmitPreparedWithoutDriverGuard` 对非即时公共调度请求（`!IsImmediateExecute && IsPublicPath`）在写入待处理表前同步评估 `CapabilityAccessModes.Schedule` 动态可用性；不可用时直接返回 `AdmissionStatus.Rejected` 而不污染队列；谓词违规时进入 `RuntimeStatus.Faulted`。
-- **复杂度**：单步到期工作调度与物理删除为 `O(log N)`；`AcquireDriverLease` / `EnterDriverGuard` 正常路径为 `O(1)`；`RuntimeClient.Query` 无锁读取最新根为 `O(1)` + 业务查询耗时。
+|入口|成功与可恢复失败|协议或生命周期问题|
+|---|---|---|
+|`RegisterState / RegisterTransaction / RegisterQuery`|返回非泛型句柄，Export 仅附加策略|空验证器、重复身份、跨实例或冻结后注册均拒绝|
+|`Execute(client,handle,args)`|`Committed` 返回已验字节，`Rejected` 检查 WorkId 区分未接纳和已结算|`Faulted / BudgetExhausted / Closed`，已接纳时保留身份，禁止误读旧结果|
+|`Schedule(client,handle,args,dueAt,...)`|`Accepted` 只表示接纳。非法载荷、过去时间或动态不可用时拒绝|回调异常为故障，禁止使用客户端覆盖他人的拒绝策略|
+|`Cancel / CancelAsAdmin`|签发者或目标所有者可取消，未命中返回 NotFound|Invalid、Unauthorized、Faulted、Closed 各有独立状态|
+|`Step / AdvanceTo`|StepExecuted 或 Completed，耗尽预算可从 EndNow 继续|反向目标、非法预算抛参数异常，故障需明确恢复|
+|`AcquireDriverLease / Close / TryClearFault`|租约独占，Close 不可逆，清障不跳步|活跃租约下直接驱动、重复签发和回调重入抛 InvalidOperationException|
 
----
+## 5. 边界自检
 
-## 4. 公开接口与返回/异常矩阵
+本层仅依赖 K0、Dispatch、Scheduling 与 BCL。不解码、不调用异步服务，不使用墙钟，不向业务回调分发管理接口。历史与全量快照仅限可信管理端。查询异常不改变权威根，事务内协议违规优先于可消费拒绝。
 
-| 公开入口 | 正常返回 | 前置失败 / 异常 / 故障语义 | 说明 |
-|---|---|---|---|
-| `KernelRuntimeBuilder.RegisterTransaction` | `TransactionHandle<TArgs, TResult>` | 构建后抛 `InvalidOperationException`；重复注册抛 `InvalidOperationException`；非法参数抛 `ArgumentException` | **必须显式传入 `TransactionPermissions`**，默认私有不导出 |
-| `KernelRuntimeBuilder.RegisterTool` / `RegisterQueryTool` | `(Handle, ExportId)` | 预检全部配置与 `IStructuredCodec` 失败即抛异常，不留下半注册定义 | 便捷原子注册 + 唯一公共导出包装 |
-| `KernelRuntimeBuilder.ExportTransaction` / `ExportQuery` / `GrantAccess*` | `ExportId` / `void` | 重复导出、对私有定义授权或命令/查询模式交叉授权均抛异常 | `GrantAccess` 不能越过定义未开放的触发入口 |
-| `KernelRuntime.CreateClient(ExternalPrincipalId / OwnerId)` | `RuntimeClient` | 非法或跨实例主体抛 `ArgumentException` | 仅暴露发现与只读查询，绝不暴露全量快照或写入口 |
-| `KernelRuntime.AcquireDriverLease()` | `KernelDriverLease` | 已有活跃租约或回调重入抛 `InvalidOperationException` | 租约释放前直接调用 `KernelRuntime` 驱动方法均抛 `InvalidOperationException` |
-| `KernelRuntime.Execute` / `ExecuteExport`（`RuntimeClient`） | `ExecuteReceipt<TResult>` / `StructuredExecuteReceipt` | 并发/重入/租约占用抛 `InvalidOperationException`；未授权/Schema 非法返回 `Rejected`；动态不可用走 `Rejected`（`CAPABILITY_UNAVAILABLE`）；预算耗尽返回 `BudgetExhausted` | `ExecuteExport` 支持 `ExportId` 或精确 `publicName` |
-| `KernelRuntime.Schedule` / `ScheduleExport`（`RuntimeClient`） | `AdmissionReceipt` | 同上；`dueAt < Now` 或公共调度当前不可用返回 `Rejected`；队满返回 `BudgetExhausted` | 非目标所有者禁止覆盖 `rejectionPolicyOverride` |
-| `KernelRuntime.Cancel(client, workId)` / `CancelAsAdmin(workId)` | `CancelReceipt` | 无效/跨实例身份返回 `Invalid`；非签发者且非目标所有者返回 `Unauthorized`；不存在返回 `NotFound` | `CancelAsAdmin` 跳过主体匹配，仅限受信管理层 |
-| `KernelRuntime.Step` / `AdvanceTo` | `StepReceipt` / `AdvanceReceipt` | `Running` 下 `target < Now` 抛 `ArgumentOutOfRangeException`；`Closed`/`Faulted` 返回对应 `StopReason` | 保证 `StartRevision + Commits.Count == EndRevision` |
-| `KernelRuntime.TryClearFault` / `GrantExtraSameInstantWork` / `Close` | `bool` / `void` | `Close` 不可逆；`GrantExtraSameInstantWork(<=0)` 抛 `ArgumentOutOfRangeException`；`Closed` 下 `TryClearFault` 返回 `false` | `KernelDriverLease` 同步暴露对应受租约保护的 `TryClearFault` 与 `GrantExtraSameInstantWork` |
-| `KernelDriverLease` 全部驱动方法 | 对应预备/接纳/步进/取消/恢复结果 | 已释放租约调用抛 `ObjectDisposedException`；回调重入投毒并抛 `InvalidOperationException` | 供 `Avls.Hosting` 实现内核外有界并发宿主 |
+## 6. 可编译示例
 
----
-
-## 5. 语义失明与层级依赖自检
-
-- **源码路径**：`src/Avls.Kernel/Runtime/Execution/*.cs`（共 **8** 个 `.cs` 文件：`CommitHistoryBuffer.cs`、`KernelDriverLease.cs`、`KernelRuntime.cs`、`KernelRuntimeBuilder.cs`、`KernelRuntimeOptions.cs`、`RuntimeClient.cs`、`RuntimeReceipts.cs`、`StepExecutor.cs`）。
-- **依赖验证**：仅引入 `Avls.Kernel.Foundation.*`、`Avls.Kernel.Runtime.Dispatch`、`Avls.Kernel.Runtime.Scheduling` 与 BCL；零引用 `Avls.Hosting`、任何外部程序集或业务领域概念。
-- **静态自检**：无墙钟读取、无内核内部定时器、无可变静态字段、零 `Thread.Sleep`/`Task.Delay`、零 `#pragma warning disable`、零 `null!`。
-
----
-
-## 6. 最小可编译接入示例
-
-以下示例演示使用 R3.1 真实 API 完成装配、签发 `RuntimeClient`、直接驱动执行与只读查询，以及获取 `KernelDriverLease` 移交独占驱动权：
+引用 Avls.Kernel，在控制台顶层执行。显式放行任意字节只适合回显这种无需解释内容的契约。
 
 ```csharp
 using Avls.Kernel.Foundation.Primitives;
+using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
 using Avls.Kernel.Runtime.Execution;
 
 var builder = new KernelRuntimeBuilder();
-var owner = builder.RegisterOwner(new NamespaceId("sim.core"), new SymbolName("worker"));
-var ext = builder.RegisterExternalPrincipal(new NamespaceId("ext.cli"), new SymbolName("operator"));
-var countKey = builder.RegisterState(owner, new SymbolName("count"), 0);
-
-var incTx = builder.RegisterTransaction<int, int>(
-    owner,
-    new NamespaceId("sim.core"),
-    new SymbolName("inc"),
-    (ctx, delta) =>
-    {
-        var next = ctx.Read(countKey) + delta;
-        ctx.Write(countKey, next);
-        return next;
-    },
-    TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
-    RejectionPolicy.Consumable);
-
-var countQuery = builder.RegisterQuery<Unit, int>(
-    owner,
-    new NamespaceId("sim.core"),
-    new SymbolName("get_count"),
-    (qctx, _) => qctx.Read(countKey));
-
-var intSchema = StructuredSchema.Object([new StructuredPropertySchema("delta", StructuredSchema.Integer())]);
-var intCodec = new DelegateStructuredCodec<int>(
-    el => el.TryGetProperty("delta", out var p) && p.TryGetInt32(out var v) ? (true, v, string.Empty) : (false, 0, "Invalid"),
-    v => StructuredPayload.FromJson($"{{\"value\":{v}}}"));
-
-var incExport = builder.ExportTransaction(
-    incTx,
-    new ExportRegistrationOptions { PublicName = "worker.inc", Description = "累加计数", InputSchema = intSchema },
-    intCodec,
-    intCodec);
-var queryExport = builder.ExportQuery(
-    countQuery,
-    new ExportRegistrationOptions { PublicName = "worker.count", Description = "读取计数", InputSchema = StructuredSchema.EmptyObject() },
-    structuredResultCodec: intCodec);
-
-builder.GrantAccess(incExport, ext, CapabilityAccessModes.Execute);
-builder.GrantAccess(queryExport, ext, CapabilityAccessModes.Query);
-
+var owner = builder.RegisterOwner(new("example"), new("service"));
+var echo = builder.RegisterTransaction(owner, new("demo"), new("echo"),
+    (_, input) => input, TransactionPermissions.ExternalExecutable,
+    new(RejectionPolicy.Consumable, PayloadValidators.AnyBytes, PayloadValidators.AnyBytes));
 using var runtime = builder.Build();
-var client = runtime.CreateClient(ext);
-
-var execReceipt = runtime.ExecuteExport(client, "worker.inc", StructuredPayload.FromJson("{\"delta\":3}"));
-var queryReceipt = client.QueryExport("worker.count", StructuredPayload.EmptyObject);
-var advanceReceipt = runtime.AdvanceTo(runtime.Now + TimeSpan.FromMinutes(1));
-
-using var lease = runtime.AcquireDriverLease();
-// lease 活跃期间直接调用 runtime.Step(...) 将被拒绝，须经 lease.Step(...) 或宿主驱动
+var client = runtime.CreateClient(owner);
+var bytes = EncodedValue.CopyFrom([0xff, 0x00]);
+var receipt = runtime.Execute(client, echo, bytes);
+if (!receipt.HasResult || receipt.Result?.Length != 2)
+    throw new InvalidOperationException("回显未提交。");
 ```
 
----
+## 7. 测试映射
 
-## 7. 测试覆盖矩阵
+|文件（tests/Avls.Kernel.Tests/Runtime 下）|断言|
+|---|---|
+|Execution/RuntimeExecutionTests.cs|F10–13、F15–18、F22–24，同刻次序、失败时刻、清障、历史缺口、租约与直接驱动竞争|
+|Execution/ReceiptContinuityAndFaultTests.cs|混合接纳与推进的版本连续性、故障回执|
+|Execution/HostAndReentrancyR31Tests.cs|线程级重入与无关竞争、租约与关闭|
+|Dispatch/EncodedContractTests.cs|输入验证重入、输出非法、过期只读帧、整根回滚|
+|Execution/ArchitectureBoundaryTests.cs|编译依赖和禁止领域语义|
 
-| 覆盖目标 | 对应验收编号 | 实际测试落地位置 | 当前证据状态 |
-|---|---|---|---|
-| 空闲/阻塞同刻 `Execute` 队列、步进预算、故障停机恢复、确定性重放与溢出 | F10 / F15–F18 / F22 / F23 | `tests/Avls.Kernel.Tests/Runtime/Execution/RuntimeExecutionTests.cs` | 已实现并通过 `dotnet test` |
-| 同线程回调重入投毒 vs 无关线程竞争不毒化合法事务、独占 `KernelDriverLease` 排他性 | R31-F04 / R31-D02 | `RuntimeExecutionTests.cs` & `HostFairnessAndConcurrencyTests.cs` | 随 R3.1 执行与宿主测试验证 |
-| 绑定主体 `RuntimeClient`、外部 `ExecuteExport`/`ScheduleExport`、`Cancel` vs `CancelAsAdmin` | R31-D04 / R31-D05 / R31-D09 | `DispatchTests.cs` & `RuntimeExecutionTests.cs` | 随 R3.1 统一鉴权与能力目录套件验证 |
-| `AdvanceReceipt.Commits` 连续性、`CommitHistoryBuffer` 缺口与故障恢复 | F21 / §8.3 | `tests/Avls.Kernel.Tests/Runtime/Execution/ReceiptContinuityAndFaultTests.cs` | 已实现并通过 `dotnet test` |
-| 严格无环依赖 DAG、零可变静态字段与语义失明扫描 | 架构门禁 | `tests/Avls.Kernel.Tests/Runtime/Execution/ArchitectureBoundaryTests.cs` | 已实现并通过 `dotnet test` |
+## 8. 版本变化
 
----
+R4 删除泛型执行、独立结构化调用及双结果。接纳与执行仍为不同提交。接纳前拒绝不产生工作号，成功的嵌套结果只有在根提交后才能当成最终结果。
 
-## 8. 版本演进记录
-
-- **2026-12-07（R3 M2 / P2）**：全新实现 `Runtime.Execution` 核心 6 个文件。
-- **2026-12-07（R3 M3–M4 & Gate 2）**：曾内嵌 `BoundedKernelHost.cs` 并修复 Phase A/B 起始版本及 `CloseAsync` AB-BA 死锁。
-- **2026-12-07（R3.1 升级）**：
-  1. **宿主拆分（R31-D01）**：将 `BoundedKernelHost` 与宿主队列选项彻底移出 `Avls.Kernel`，迁至独立生产程序集 `Avls.Hosting`；`KernelRuntimeOptions` 精简为纯内核核心预算；
-  2. **窄驱动租约（R31-D02）**：新增 `KernelDriverLease.cs`、`PreparedWorkRequest`、`DriverStepResult` 及 `KernelRuntime.AcquireDriverLease()`，并开放受租约保护的 `TryClearFault` 与 `GrantExtraSameInstantWork`；
-  3. **绑定客户端与主体隔离（R31-D04）**：新增 `RuntimeClient.cs`，所有外部 `Execute`/`Schedule`/`Cancel` 入口均改为显式绑定 `RuntimeClient` 参数，并分离 `Cancel(client, workId)` 与 `CancelAsAdmin(workId)`；
-  4. **回调重入投毒与竞态区分（R31-F04）**：`KernelRuntime` 实现 `ICallbackScopeTracker`，精确区分同线程活跃回调重入投毒与无关线程竞争拒绝；
-  5. **显式触发入口与公共导出装配（R31-D05/D06/D09）**：`KernelRuntimeBuilder.RegisterTransaction` 取消隐式 `TransactionPermissions.All` 默认值，新增 `RegisterExternalPrincipal`、`ExportTransaction`、`RegisterTool`、`RegisterQuery`、`ExportQuery`、`RegisterQueryTool`、`GrantAccess*`。
-  6. **R3 → R3.1 迁移要点**：① 引用 `Avls.Hosting` 程序集以使用 `BoundedKernelHost` / `BoundedKernelHostOptions`；② 为所有 `RegisterTransaction` 调用补齐显式 `TransactionPermissions`；③ 通过 `runtime.CreateClient(...)` 签发 `RuntimeClient` 后再调用 `Execute`/`Schedule`/`Cancel`。
+控制入口调用 `KernelDriverLease.EnsureOutsideCallback()`，先通过内核现有线程栈判定重入，随后才允许等待切片、排队取消或改变关闭状态。否则回调内的 PumpOnce 会等待当前线程持有的门。见 `HostAndReentrancyR31Tests.C04_HostDefersValidationAndRejectsRecursiveControlBeforeWaiting`，同时验证超长载荷不占槽、排队取消不验证、合法长度的非法内容只在安全点拒绝。

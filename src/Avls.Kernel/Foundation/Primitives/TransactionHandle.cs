@@ -1,6 +1,6 @@
 // ============================================================================
 // 模块分层：K0 - Foundation.Primitives（Avls.Kernel.Foundation.Primitives）
-// 文件职责：定义非泛型事务窄标识 TransactionToken、事务调用权限枚举 TransactionPermissions
+// 文件职责：定义非泛型事务窄标识 TransactionHandle、事务调用权限枚举 TransactionPermissions
 //           与显式业务拒绝策略 RejectionPolicy，使 K0 提交根无需依赖 K1 Dispatch。
 // ============================================================================
 
@@ -53,27 +53,22 @@ public enum RejectionPolicy
 /// 表示绑定到特定运行实例的非泛型窄事务句柄标识，供 K0 待处理工作索引引用。
 /// </summary>
 /// <remarks>
-/// <see cref="TransactionToken"/> 不包含委托实现，仅记录不可伪造作用域、注册槽位索引、
-/// 所有者、名称、调用权限、默认拒绝策略以及入参/返回值静态类型，从而保证 K0 零反向依赖 K1。
+/// <see cref="TransactionHandle"/> 不包含委托实现，仅记录不可伪造作用域、注册槽位索引、
+/// 所有者、名称、调用权限、默认拒绝策略，从而保证 K0 零反向依赖 K1。
 /// </remarks>
-[KernelProvenImmutable]
-public readonly record struct TransactionToken : IComparable<TransactionToken>
+public readonly record struct TransactionHandle : IComparable<TransactionHandle>
 {
-    internal TransactionToken(
+    internal TransactionHandle(
         RuntimeScopeToken scope,
         int registrationIndex,
         OwnerId owner,
         NamespaceId @namespace,
         SymbolName name,
         TransactionPermissions permissions,
-        RejectionPolicy defaultRejectionPolicy,
-        Type argsType,
-        Type resultType)
+        RejectionPolicy defaultRejectionPolicy)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentOutOfRangeException.ThrowIfNegative(registrationIndex);
-        ArgumentNullException.ThrowIfNull(argsType);
-        ArgumentNullException.ThrowIfNull(resultType);
 
         if (!owner.IsValid || !ReferenceEquals(owner.Scope, scope))
         {
@@ -97,8 +92,6 @@ public readonly record struct TransactionToken : IComparable<TransactionToken>
         Name = name;
         Permissions = permissions;
         DefaultRejectionPolicy = defaultRejectionPolicy;
-        ArgsType = argsType;
-        ResultType = resultType;
     }
 
     /// <summary>
@@ -137,16 +130,6 @@ public readonly record struct TransactionToken : IComparable<TransactionToken>
     public RejectionPolicy DefaultRejectionPolicy { get; }
 
     /// <summary>
-    /// 获取事务入参静态类型（未初始化时为 <see langword="null"/>）。
-    /// </summary>
-    public Type? ArgsType { get; }
-
-    /// <summary>
-    /// 获取事务返回值静态类型（未初始化时为 <see langword="null"/>）。
-    /// </summary>
-    public Type? ResultType { get; }
-
-    /// <summary>
     /// 获取所属运行实例的诊断标识；未初始化时返回 <c>default(RuntimeId)</c>。
     /// </summary>
     public RuntimeId RuntimeId => Scope?.RuntimeId ?? default;
@@ -160,16 +143,14 @@ public readonly record struct TransactionToken : IComparable<TransactionToken>
         Owner.IsValid &&
         ReferenceEquals(Owner.Scope, Scope) &&
         Namespace.IsValid &&
-        Name.IsValid &&
-        ArgsType is not null &&
-        ResultType is not null;
+        Name.IsValid;
 
     /// <summary>
     /// 确定性地比较两个事务标识的顺序；未初始化标识排在所有有效标识之前。
     /// </summary>
-    /// <param name="other">要比较的另一个 <see cref="TransactionToken"/>。</param>
+    /// <param name="other">要比较的另一个 <see cref="TransactionHandle"/>。</param>
     /// <returns>小于 0 表示当前在前，0 表示相等，大于 0 表示当前在后。</returns>
-    public int CompareTo(TransactionToken other)
+    public int CompareTo(TransactionHandle other)
     {
         var validCompare = IsValid.CompareTo(other.IsValid);
         if (validCompare != 0)
@@ -223,18 +204,16 @@ public readonly record struct TransactionToken : IComparable<TransactionToken>
     /// <summary>
     /// 判断两个事务标识是否属于同一运行作用域且全部元数据完全一致。
     /// </summary>
-    /// <param name="other">要比较的另一个 <see cref="TransactionToken"/>。</param>
+    /// <param name="other">要比较的另一个 <see cref="TransactionHandle"/>。</param>
     /// <returns>相等返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
-    public bool Equals(TransactionToken other) =>
+    public bool Equals(TransactionHandle other) =>
         ReferenceEquals(Scope, other.Scope) &&
         RegistrationIndex == other.RegistrationIndex &&
         Owner.Equals(other.Owner) &&
         Namespace.Equals(other.Namespace) &&
         Name.Equals(other.Name) &&
         Permissions == other.Permissions &&
-        DefaultRejectionPolicy == other.DefaultRejectionPolicy &&
-        ArgsType == other.ArgsType &&
-        ResultType == other.ResultType;
+        DefaultRejectionPolicy == other.DefaultRejectionPolicy;
 
     /// <summary>
     /// 返回与引用作用域及全部字段一致的哈希码。
@@ -250,8 +229,6 @@ public readonly record struct TransactionToken : IComparable<TransactionToken>
         hc.Add(Name);
         hc.Add(Permissions);
         hc.Add(DefaultRejectionPolicy);
-        hc.Add(ArgsType);
-        hc.Add(ResultType);
         return hc.ToHashCode();
     }
 

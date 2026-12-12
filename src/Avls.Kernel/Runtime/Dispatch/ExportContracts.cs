@@ -1,13 +1,11 @@
 // ============================================================================
 // 模块分层：K1 - Runtime.Dispatch（Avls.Kernel.Runtime.Dispatch）
 // 文件职责：定义公共导出可见性 ExportVisibility、动态可用性谓词契约 AvailabilityPredicate、
-//           公共契约描述 ExportDescriptor、目录快照及动态调用/查询回执结构。
+//           已授权句柄投影 ExportDescriptor、目录快照及动态调用/查询回执结构。
 // ============================================================================
 
-using System.Collections.Immutable;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.State;
-using Avls.Kernel.Foundation.Transactions;
 
 namespace Avls.Kernel.Runtime.Dispatch;
 
@@ -35,13 +33,11 @@ public enum ExportVisibility
 /// </summary>
 /// <param name="Caller">发起发现或公共调用的真实绑定调用主体。</param>
 /// <param name="RequestedMode">当前正在评估的具体调用模式（单个入口位）。</param>
-/// <param name="ExportId">目标公共导出的稳定标识。</param>
 /// <param name="Now">当前评估状态视图对应的逻辑时刻。</param>
 /// <param name="Revision">当前评估状态视图对应的版本号。</param>
 public readonly record struct AvailabilityContext(
     CallerPrincipal Caller,
     CapabilityAccessModes RequestedMode,
-    ExportId ExportId,
     LogicalInstant Now,
     Revision Revision);
 
@@ -57,61 +53,26 @@ public readonly record struct AvailabilityContext(
 /// </remarks>
 public delegate bool AvailabilityPredicate(IReadOnlyStateView state, AvailabilityContext context);
 
-/// <summary>
-/// 封装装配期显式导出某项命令或查询时的公共契约配置。
-/// </summary>
-public sealed record ExportRegistrationOptions
-{
-    /// <summary>获取或初始化运行实例内全局唯一（不区分大小写防冲突）的公共导出名称。</summary>
-    public required string PublicName { get; init; }
+/// <summary>仅附着在已注册句柄上的公开规则，私有能力不需要声明。</summary>
+/// <param name="Visibility">静态可见范围，默认只允许所有者和显式授权主体。</param>
+/// <param name="Availability">可选的纯动态谓词，针对每个入口逐一评估，所有者也不能绕过。</param>
+public sealed record CapabilityExposure(
+    ExportVisibility Visibility = ExportVisibility.ExplicitGrantsOnly,
+    AvailabilityPredicate? Availability = null);
 
-    /// <summary>获取或初始化非空、有限长度的公共能力说明文本（仅作数据描述，绝不参与鉴权）。</summary>
-    public required string Description { get; init; }
-
-    /// <summary>获取或初始化必填的结构化输入参数 Schema，用于在动态调用前强制校验载荷。</summary>
-    public required StructuredSchema InputSchema { get; init; }
-
-    /// <summary>获取或初始化可选的结构化输出结果 Schema。</summary>
-    public StructuredSchema? OutputSchema { get; init; }
-
-    /// <summary>获取或初始化静态可见范围（默认 <see cref="ExportVisibility.ExplicitGrantsOnly"/>）。</summary>
-    public ExportVisibility Visibility { get; init; } = ExportVisibility.ExplicitGrantsOnly;
-
-    /// <summary>获取或初始化可选的动态可用性只读谓词；为 <see langword="null"/> 时默认恒为可用。</summary>
-    public AvailabilityPredicate? Availability { get; init; }
-
-    /// <summary>获取或初始化可选的静态契约版本标签（例如 <c>"1.0"</c>）。</summary>
-    public string? ContractVersion { get; init; }
-
-    /// <summary>获取或初始化可选的有界不可变扩展元数据字典（不参与鉴权，不承载领域执行规则）。</summary>
-    public IReadOnlyDictionary<string, string>? Metadata { get; init; }
-}
-
-/// <summary>
-/// 面向发现与解析返回的公共能力深度不可变描述 DTO，不暴露内部定义句柄、委托或访问策略实现。
-/// </summary>
-/// <param name="Id">稳定且实例绑定的公共导出标识。</param>
-/// <param name="Name">全局唯一的公共导出名称。</param>
-/// <param name="Owner">提供该能力的领域所有者身份。</param>
-/// <param name="Kind">能力操作性质（命令或只读查询）。</param>
-/// <param name="Description">能力说明文本。</param>
-/// <param name="InputSchema">输入参数结构化 Schema。</param>
-/// <param name="OutputSchema">可选的输出结果结构化 Schema。</param>
-/// <param name="AllowedModes">针对本次发现主体在当前状态下实际已授权且可用的入口模式子集。</param>
-/// <param name="ContractVersion">可选的静态契约版本标签。</param>
-/// <param name="Metadata">经过隔离复制的有界不可变扩展元数据。</param>
-[KernelProvenImmutable]
+/// <summary>在当前主体与状态下可见的单项能力投影。发现结果只供定位，不能充当后续授权凭证。</summary>
+/// <param name="Transaction">命令的运行时句柄；查询项为空。</param>
+/// <param name="Query">查询的运行时句柄；命令项为空。</param>
+/// <param name="AllowedModes">在当前快照中已通过静态授权和动态门控的入口子集。</param>
 public sealed record ExportDescriptor(
-    ExportId Id,
-    string Name,
-    OwnerId Owner,
-    CapabilityOperationKind Kind,
-    string Description,
-    StructuredSchema InputSchema,
-    StructuredSchema? OutputSchema,
-    CapabilityAccessModes AllowedModes,
-    string? ContractVersion,
-    ImmutableDictionary<string, string> Metadata);
+    TransactionHandle? Transaction, QueryHandle? Query, CapabilityAccessModes AllowedModes)
+{
+    /// <summary>获取此能力的所有者，仅用于身份核对。</summary>
+    public OwnerId Owner => Transaction?.Owner ?? Query.GetValueOrDefault().Owner;
+
+    /// <summary>获取操作性质，据此选择对应的句柄字段。</summary>
+    public CapabilityOperationKind Kind => Transaction.HasValue ? CapabilityOperationKind.Command : CapabilityOperationKind.Query;
+}
 
 /// <summary>
 /// 表示在单一一致状态视图上为特定调用主体计算得到的公共能力目录快照。
@@ -129,14 +90,14 @@ public sealed record CapabilityCatalogSnapshot(
     IReadOnlyList<ExportDescriptor> Exports);
 
 /// <summary>
-/// 标识在事务内部通过 <c>TryInvokeExport</c> 尝试调用公共导出的结果状态。
+/// 标识在事务内部通过 <c>Invoke</c> 尝试调用公共导出的结果状态。
 /// </summary>
-public enum ExportInvokeStatus
+public enum InvokeStatus
 {
     /// <summary>公共导出校验、授权与可用性均通过且目标处理函数正常返回。</summary>
     Succeeded = 0,
 
-    /// <summary>目标导出名称或标识不存在（私有定义也统一归为未找到，避免泄露隐藏定义）。</summary>
+    /// <summary>目标句柄未注册。</summary>
     NotFound = 1,
 
     /// <summary>当前调用主体缺乏目标导出的静态调用授权或目标未开放 <c>InternalInvokable</c> 入口。</summary>
@@ -145,32 +106,30 @@ public enum ExportInvokeStatus
     /// <summary>目标导出在当前草稿权威状态下动态不可用，目标处理函数未被执行。</summary>
     NotAvailable = 3,
 
-    /// <summary>结构化输入未通过 Schema 或解码器校验，目标处理函数未被执行。</summary>
+    /// <summary>输入未通过长度或绑定验证，目标处理函数未被执行。</summary>
     InvalidInput = 4
 }
 
-/// <summary>
-/// 描述事务内部通过 <c>TryInvokeExport</c> 尝试动态调用公共导出的结构化回执。
-/// </summary>
-/// <param name="Status">调用尝试的裁决状态。</param>
-/// <param name="ExportId">解析到的稳定导出标识（未找到时为 <see langword="null"/>）。</param>
-/// <param name="Result">当 <see cref="Status"/> 为 <see cref="ExportInvokeStatus.Succeeded"/> 时的隔离结构化返回值。</param>
-/// <param name="Diagnostic">当未成功时面向调用方的受控诊断说明。</param>
-public sealed record StructuredInvokeReceipt(
-    ExportInvokeStatus Status,
-    ExportId? ExportId,
-    StructuredPayload? Result,
+/// <summary>在同一草稿中同步调用得到的暂定回执，根提交前结果不能被视为已生效。</summary>
+/// <param name="Status">前置检查的裁决；处理函数中的业务拒绝或故障直接向外传播。</param>
+/// <param name="HasResult">只有成功执行且返回值已验证时为真。</param>
+/// <param name="Result">已验证的字节序列；缺失结果时为空引用。</param>
+/// <param name="Diagnostic">不包含调用参数或私有状态的有界诊断。</param>
+public sealed record InvokeReceipt(
+    InvokeStatus Status,
+    bool HasResult,
+    EncodedValue? Result,
     string? Diagnostic);
 
 /// <summary>
-/// 标识一次只读查询调用（强类型或结构化公共导出）的最终裁决状态。
+/// 标识一次只读查询调用的最终裁决状态。
 /// </summary>
 public enum QueryStatus
 {
     /// <summary>查询成功执行并返回深度隔离结果，未产生提交根或时间推进。</summary>
     Succeeded = 0,
 
-    /// <summary>目标查询标识或公共名称不存在。</summary>
+    /// <summary>目标查询标识不存在。</summary>
     NotFound = 1,
 
     /// <summary>当前调用主体无权执行目标查询。</summary>
@@ -179,7 +138,7 @@ public enum QueryStatus
     /// <summary>目标公共查询在当前状态下动态不可用，处理函数未被执行。</summary>
     NotAvailable = 3,
 
-    /// <summary>输入参数未通过类型、Schema 或隔离校验，处理函数未被执行。</summary>
+    /// <summary>输入参数未通过长度或绑定契约校验，处理函数未被执行。</summary>
     InvalidInput = 4,
 
     /// <summary>查询处理函数、可用性谓词或结果隔离期间发生未捕获异常或协议违规。</summary>
@@ -187,36 +146,18 @@ public enum QueryStatus
 }
 
 /// <summary>
-/// 描述强类型只读查询执行结果的不可变回执。
+/// 描述只读查询执行结果的不可变回执。
 /// </summary>
-/// <typeparam name="TResult">查询返回值类型。</typeparam>
 /// <param name="Status">查询裁决状态。</param>
 /// <param name="Now">查询所读取状态视图对应的逻辑时刻。</param>
 /// <param name="Revision">查询所读取状态视图对应的版本号。</param>
 /// <param name="HasResult">指示 <paramref name="Result"/> 是否包含有效隔离结果。</param>
 /// <param name="Result">当 <paramref name="HasResult"/> 为 <see langword="true"/> 时的隔离返回值。</param>
 /// <param name="Diagnostic">负结果或协议故障诊断说明。</param>
-public sealed record QueryReceipt<TResult>(
+public sealed record QueryReceipt(
     QueryStatus Status,
     LogicalInstant Now,
     Revision Revision,
     bool HasResult,
-    TResult? Result,
-    string? Diagnostic);
-
-/// <summary>
-/// 描述通过公共导出入口执行结构化只读查询的不可变回执。
-/// </summary>
-/// <param name="Status">查询裁决状态。</param>
-/// <param name="ExportId">解析到的稳定导出标识（若存在）。</param>
-/// <param name="Now">查询所读取状态视图对应的逻辑时刻。</param>
-/// <param name="Revision">查询所读取状态视图对应的版本号。</param>
-/// <param name="Result">当 <see cref="Status"/> 为 <see cref="QueryStatus.Succeeded"/> 时的隔离结构化返回值。</param>
-/// <param name="Diagnostic">负结果或协议故障诊断说明。</param>
-public sealed record StructuredQueryReceipt(
-    QueryStatus Status,
-    ExportId? ExportId,
-    LogicalInstant Now,
-    Revision Revision,
-    StructuredPayload? Result,
+    EncodedValue? Result,
     string? Diagnostic);

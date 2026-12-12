@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Avls.Kernel/Avls.Kernel.csproj" />
+    <ProjectReference Include="../Avls.Hosting/Avls.Hosting.csproj" />
+  </ItemGroup>
+</Project>

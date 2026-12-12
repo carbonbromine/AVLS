@@ -1,7 +1,6 @@
 // ============================================================================
-// 模块分层：K0 - Foundation.State（Avls.Kernel.Foundation.State）
-// 文件职责：管理装配期权威状态槽位注册、唯一 (Owner, Name) 防重、可选读取授权集合
-//           AllowedReaders 校验及运行前冻结，生成初始 StateStore。
+// 模块分层：K0 - Avls.Kernel.Foundation.State
+// 文件职责：装配私有状态、校验初值、增补显式读权并一次性冻结描述符。
 // ============================================================================
 
 using System.Collections.Immutable;
@@ -9,215 +8,116 @@ using Avls.Kernel.Foundation.Primitives;
 
 namespace Avls.Kernel.Foundation.State;
 
-/// <summary>
-/// 描述单个已注册权威状态槽位的静态元数据与访问策略。
-/// </summary>
-internal sealed class StateDescriptor
+/// <summary>声明状态初值与每次写入共同遵守的内容契约，读权另行授予。</summary>
+/// <param name="ValueValidator">必须显式提供的纯验证回调；具有任意字节语义时选用 <see cref="PayloadValidators.AnyBytes"/>。</param>
+public sealed record StateRegistrationOptions(PayloadValidator ValueValidator);
+
+/// <summary>冻结前仅允许增补读权。空集合表示私有，所有者的读取权永远不依赖集合内容。</summary>
+internal sealed record StateDescriptor(
+    StateHandle Handle, PayloadValidator Validator, ImmutableHashSet<OwnerId> AllowedReaders)
 {
-    internal StateDescriptor(
-        int slotIndex,
-        OwnerId owner,
-        SymbolName name,
-        ValueSlotIsolation isolation,
-        ImmutableHashSet<OwnerId>? allowedReaders)
-    {
-        SlotIndex = slotIndex;
-        Owner = owner;
-        Name = name;
-        Isolation = isolation;
-        AllowedReaders = allowedReaders;
-    }
-
-    internal int SlotIndex { get; }
-
-    internal OwnerId Owner { get; }
-
-    internal SymbolName Name { get; }
-
-    internal ValueSlotIsolation Isolation { get; }
-
-    /// <summary>
-    /// 显式只读授权集合；为 <see langword="null"/> 时表示允许同运行实例全部有效所有者读取。
-    /// 非空时，装配阶段已确保所属 <see cref="Owner"/> 始终包含在内。
-    /// </summary>
-    internal ImmutableHashSet<OwnerId>? AllowedReaders { get; }
-
-    internal bool AllowReadOnlyByAllOwners => AllowedReaders is null;
-
-    /// <summary>
-    /// 校验给定读取方是否有权读取本状态槽位。
-    /// </summary>
-    /// <param name="reader">
-    /// 为 <see langword="null"/> 时表示外部 <see cref="StateSnapshot"/> 或纯最终约束视图（可信全根只读观察）；
-    /// 非空时表示事务帧或预测器绑定的 <see cref="OwnerId"/>。
-    /// </param>
-    internal bool CanRead(OwnerId? reader)
-    {
-        if (reader is null)
-        {
-            return true;
-        }
-
-        var readerValue = reader.Value;
-        if (!readerValue.IsValid || !ReferenceEquals(readerValue.Scope, Owner.Scope))
-        {
-            return false;
-        }
-
-        return AllowedReaders is null || AllowedReaders.Contains(readerValue);
-    }
+    // 空身份仅由可信快照或全局约束传入。普通调用帧和受限视图均绑定真实 Reader。
+    internal bool CanRead(OwnerId? reader) =>
+        reader is null || reader == Handle.Owner || AllowedReaders.Contains(reader.Value);
 }
 
-/// <summary>
-/// 装配期状态槽位注册表，运行前冻结并构建初始权威 <see cref="StateStore"/>。
-/// </summary>
+/// <summary>按所有者和名称装配状态。冻结后不再改动描述符，全部提交根共享相同的读写策略。</summary>
 internal sealed class StateRegistry
 {
-    private readonly RuntimeScopeToken _scope;
     private readonly List<StateDescriptor> _descriptors = [];
-    private readonly List<object?> _initialStoredValues = [];
-    private readonly Dictionary<(OwnerId Owner, SymbolName Name), int> _indexByOwnerAndName = [];
+    private readonly List<EncodedValue> _initial = [];
+    private readonly HashSet<(OwnerId, SymbolName)> _names = [];
     private bool _frozen;
 
-    internal StateRegistry(RuntimeScopeToken scope)
+    internal StateRegistry(RuntimeScopeToken scope, int maxBytes = 65_536)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        _scope = scope;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
+        Scope = scope;
+        MaxBytes = maxBytes;
     }
 
-    internal RuntimeScopeToken Scope => _scope;
-
+    internal RuntimeScopeToken Scope { get; }
+    internal int MaxBytes { get; }
     internal int Count => _descriptors.Count;
 
-    /// <summary>
-    /// 在装配期注册一个强类型状态槽位并立即校验及冻结初值。
-    /// </summary>
-    internal StateKey<T> Register<T>(
-        OwnerId owner,
-        SymbolName name,
-        T initialValue,
-        IValueCodec<T>? codec,
-        bool allowNull,
-        IEnumerable<OwnerId>? allowedReaders)
+    internal StateHandle Register(
+        OwnerId owner, SymbolName name, EncodedValue initialValue, StateRegistrationOptions options)
     {
-        if (_frozen)
+        // 1. 检查身份后才可执行回调，避免向无效注册透露已有槽位的契约。
+        EnsureMutable();
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(options.ValueValidator);
+        ArgumentNullException.ThrowIfNull(initialValue);
+        if (!owner.IsValid || owner.Scope != Scope || !name.IsValid)
         {
-            throw new InvalidOperationException("Cannot register state after the runtime registry has been frozen.");
+            throw new ArgumentException("Invalid state owner or symbol.");
         }
 
-        // 1. 校验写入权威 Owner 属于本运行实例且名称有效，禁止空壳或跨实例身份挂载状态。
-        if (!owner.IsValid || !ReferenceEquals(owner.Scope, _scope))
+        if (_names.Contains((owner, name)))
         {
-            throw new ArgumentException("State owner must be valid and issued by the same runtime builder.", nameof(owner));
+            throw new InvalidOperationException("Duplicate state registration.");
         }
 
-        if (!name.IsValid)
+        // 2. 在消耗槽号之前完成所有可失败校验。回调无法通过重入注册污染本次装配。
+        if (!Scope.Validate(initialValue, MaxBytes, options.ValueValidator))
         {
-            throw new ArgumentException("State name must be valid.", nameof(name));
+            throw new ArgumentException("Invalid initial state value.", nameof(initialValue));
         }
 
-        var compositeKey = (owner, name);
-        if (_indexByOwnerAndName.ContainsKey(compositeKey))
-        {
-            throw new InvalidOperationException($"State '{owner}/{name}' is already registered.");
-        }
-
-        // 2. 若显式指定了读取白名单，所有读者必须同属当前运行实例，且所有者本身始终保留读取权。
-        ImmutableHashSet<OwnerId>? allowedReaderSet = null;
-        if (allowedReaders is not null)
-        {
-            var builder = ImmutableHashSet.CreateBuilder<OwnerId>();
-            foreach (var reader in allowedReaders)
-            {
-                if (!reader.IsValid || !ReferenceEquals(reader.Scope, _scope))
-                {
-                    throw new ArgumentException(
-                        $"Allowed reader '{reader}' must belong to the same runtime scope.",
-                        nameof(allowedReaders));
-                }
-
-                builder.Add(reader);
-            }
-
-            builder.Add(owner);
-            allowedReaderSet = builder.ToImmutable();
-        }
-
-        // 3. 校验值类型安全性并立即冻结初值，在装配期即截获不可变性违例、空值违例或编解码异常。
-        var isolation = new ValueSlotIsolation<T>(codec, allowNull);
-        var frozenInitial = isolation.Freeze(initialValue);
-
-        var slotIndex = _descriptors.Count;
-        var descriptor = new StateDescriptor(slotIndex, owner, name, isolation, allowedReaderSet);
-
-        _descriptors.Add(descriptor);
-        _initialStoredValues.Add(frozenInitial);
-        _indexByOwnerAndName.Add(compositeKey, slotIndex);
-
-        return new StateKey<T>(_scope, slotIndex, owner, name, isolation.StorageMode, allowNull);
+        var handle = new StateHandle(Scope, Count, owner, name);
+        _names.Add((owner, name));
+        _descriptors.Add(new StateDescriptor(handle, options.ValueValidator, []));
+        _initial.Add(initialValue);
+        return handle;
     }
 
-    /// <summary>
-    /// 冻结注册表并构造处于初始版本（<see cref="Revision.Zero"/>）的持久化 <see cref="StateStore"/>。
-    /// </summary>
+    internal void GrantRead(StateHandle handle, OwnerId reader)
+    {
+        EnsureMutable();
+        var descriptor = Resolve(handle);
+        if (!reader.IsValid || reader.Scope != Scope)
+        {
+            throw new ArgumentException("Invalid reader.", nameof(reader));
+        }
+
+        _descriptors[handle.SlotIndex] = descriptor with { AllowedReaders = descriptor.AllowedReaders.Add(reader) };
+    }
+
     internal StateStore FreezeAndCreateInitialStore()
     {
-        if (_frozen)
-        {
-            throw new InvalidOperationException("StateRegistry has already been frozen.");
-        }
-
+        EnsureMutable();
         _frozen = true;
-
-        var cellsBuilder = ImmutableDictionary.CreateBuilder<int, StateCell>();
-        for (var i = 0; i < _descriptors.Count; i++)
+        var cells = ImmutableDictionary.CreateBuilder<int, StateCell>();
+        for (int i = 0; i < Count; i++)
         {
-            cellsBuilder.Add(i, new StateCell(_initialStoredValues[i], Revision.Zero, HasValue: true));
+            cells.Add(i, new StateCell(_initial[i], Revision.Zero));
         }
 
-        return new StateStore(_scope, this, cellsBuilder.ToImmutable());
+        // 持久树已拥有全部引用，释放装配期的初始载荷，避免旧槽位被注册表永久保活。
+        _initial.Clear();
+        _names.Clear();
+        return new StateStore(this, cells.ToImmutable());
     }
 
-    /// <summary>
-    /// 校验强类型状态键的作用域、槽位编号、类型及所有者一致性并解析对应描述符。
-    /// </summary>
-    internal bool TryGetDescriptor<T>(StateKey<T> key, out StateDescriptor? descriptor, out string error)
+    internal StateDescriptor Resolve(StateHandle handle)
     {
-        if (!key.IsValid)
+        Scope.EnsureOutsideValidation();
+        if (!handle.IsValid || handle.Scope != Scope || (uint)handle.SlotIndex >= (uint)Count ||
+            _descriptors[handle.SlotIndex].Handle != handle)
         {
-            descriptor = null;
-            error = "StateKey is uninitialized (default).";
-            return false;
+            throw new ArgumentException("Invalid state handle.", nameof(handle));
         }
 
-        if (!ReferenceEquals(key.Scope, _scope))
-        {
-            descriptor = null;
-            error = $"StateKey '{key}' belongs to a different runtime instance.";
-            return false;
-        }
+        return _descriptors[handle.SlotIndex];
+    }
 
-        if ((uint)key.SlotIndex >= (uint)_descriptors.Count)
+    private void EnsureMutable()
+    {
+        Scope.EnsureOutsideValidation();
+        if (_frozen)
         {
-            descriptor = null;
-            error = $"StateKey '{key}' references an out-of-range slot index {key.SlotIndex}.";
-            return false;
+            throw new InvalidOperationException("State registry is frozen.");
         }
-
-        var candidate = _descriptors[key.SlotIndex];
-        if (candidate.Isolation.ValueType != typeof(T) ||
-            !candidate.Owner.Equals(key.Owner) ||
-            !candidate.Name.Equals(key.Name) ||
-            candidate.Isolation.StorageMode != key.StorageMode ||
-            candidate.Isolation.AllowNull != key.AllowNull)
-        {
-            descriptor = null;
-            error = $"StateKey '{key}' does not match the registered descriptor at slot {key.SlotIndex}.";
-            return false;
-        }
-
-        descriptor = candidate;
-        error = string.Empty;
-        return true;
     }
 }

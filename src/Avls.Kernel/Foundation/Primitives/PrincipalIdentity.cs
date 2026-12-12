@@ -35,7 +35,6 @@ public enum CallerPrincipalKind
 /// 防止将 <see cref="OwnerId"/> 暴露为可由外部参数自报的鉴权凭证。同名跨实例标识因内部作用域令牌不同而被隔离。
 /// </para>
 /// </remarks>
-[KernelProvenImmutable]
 public readonly record struct ExternalPrincipalId : IComparable<ExternalPrincipalId>
 {
     internal ExternalPrincipalId(
@@ -183,7 +182,6 @@ public readonly record struct ExternalPrincipalId : IComparable<ExternalPrincipa
 /// 待处理工作签发者与静态授权目标。该值对象仅表达主体身份，不包含隐式权限继承语义。
 /// </para>
 /// </remarks>
-[KernelProvenImmutable]
 public readonly record struct CallerPrincipal : IComparable<CallerPrincipal>
 {
     private CallerPrincipal(

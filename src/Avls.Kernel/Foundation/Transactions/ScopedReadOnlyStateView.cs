@@ -19,7 +19,12 @@ internal sealed class ScopedReadOnlyStateView : IReadOnlyStateView
     private readonly OwnerId? _reader;
     private readonly int _ownerThreadId;
     private readonly Action<string>? _onViolation;
-    private bool _invalidated;
+    // 局部错误标志在视图失效后已无人读取，须经运行实例通知当前线程仍然活跃的调用方。
+    private readonly ICallbackScopeTracker? _tracker;
+    private volatile bool _invalidated;
+    private bool _suspended;
+    private readonly LogicalInstant _now;
+    private readonly Revision _revision;
 
     internal ScopedReadOnlyStateView(
         RuntimeScopeToken scope,
@@ -28,30 +33,46 @@ internal sealed class ScopedReadOnlyStateView : IReadOnlyStateView
         StateStore store,
         OwnerId? reader,
         int ownerThreadId,
-        Action<string>? onViolation)
+        Action<string>? onViolation, ICallbackScopeTracker? tracker = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(store);
 
         _scope = scope;
-        Now = now;
-        Revision = revision;
+        _now = now;
+        _revision = revision;
         _store = store;
         _reader = reader;
         _ownerThreadId = ownerThreadId;
         _onViolation = onViolation;
+        _tracker = tracker;
     }
 
     /// <inheritdoc/>
-    public RuntimeId RuntimeId => _scope.RuntimeId;
+    public RuntimeId RuntimeId { get { EnsureActive(); return _scope.RuntimeId; } }
 
     /// <inheritdoc/>
-    public LogicalInstant Now { get; }
+    public LogicalInstant Now { get { EnsureActive(); return _now; } }
 
     /// <inheritdoc/>
-    public Revision Revision { get; }
+    public Revision Revision { get { EnsureActive(); return _revision; } }
 
     internal RuntimeScopeToken Scope => _scope;
+
+    // 查询切换所有者时暂停原视图，避免通过捕获的引用在内层继续借用外层读权。
+    internal T SuspendFor<T>(Func<T> operation)
+    {
+        EnsureActive();
+        _suspended = true;
+        try
+        {
+            return operation();
+        }
+        finally
+        {
+            _suspended = false;
+        }
+    }
 
     /// <summary>
     /// 立即失效当前视图，此后任何读写访问都将触发违例回调并抛出异常。
@@ -66,10 +87,12 @@ internal sealed class ScopedReadOnlyStateView : IReadOnlyStateView
     /// </summary>
     internal void EnsureActive()
     {
-        if (_invalidated)
+        _scope.EnsureOutsideValidation();
+        if (_invalidated || _suspended)
         {
             const string error = "ReadOnlyStateView has been invalidated after its callback scope ended.";
             _onViolation?.Invoke(error);
+            _tracker?.CheckCallbackReentrancyAndPoisonIfActive();
             throw new InvalidOperationException(error);
         }
 
@@ -83,7 +106,7 @@ internal sealed class ScopedReadOnlyStateView : IReadOnlyStateView
     }
 
     /// <inheritdoc/>
-    public T Read<T>(StateKey<T> key)
+    public EncodedValue Read(StateHandle key)
     {
         EnsureActive();
 
@@ -100,7 +123,7 @@ internal sealed class ScopedReadOnlyStateView : IReadOnlyStateView
     }
 
     /// <inheritdoc/>
-    public bool TryRead<T>(StateKey<T> key, out T value)
+    public bool TryRead(StateHandle key, out EncodedValue value)
     {
         EnsureActive();
 
@@ -116,7 +139,7 @@ internal sealed class ScopedReadOnlyStateView : IReadOnlyStateView
     }
 
     /// <inheritdoc/>
-    public bool TryRead<T>(StateKey<T> key, out T value, out Revision lastWriteRevision)
+    public bool TryRead(StateHandle key, out EncodedValue value, out Revision lastWriteRevision)
     {
         EnsureActive();
 
@@ -132,7 +155,7 @@ internal sealed class ScopedReadOnlyStateView : IReadOnlyStateView
     }
 
     /// <inheritdoc/>
-    public Revision GetLastWriteRevision<T>(StateKey<T> key)
+    public Revision GetLastWriteRevision(StateHandle key)
     {
         EnsureActive();
 
@@ -145,5 +168,31 @@ internal sealed class ScopedReadOnlyStateView : IReadOnlyStateView
             _onViolation?.Invoke(ex.Message);
             throw;
         }
+    }
+
+    /// <inheritdoc/>
+    public bool CanRead(StateHandle key)
+    {
+        EnsureActive();
+        try
+        {
+            return _store.CanRead(key, _reader);
+        }
+        catch (Exception ex)
+        {
+            _onViolation?.Invoke(ex.Message);
+            throw;
+        }
+    }
+
+    /// <inheritdoc/>
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    public void FailProtocol(string message)
+    {
+        EnsureActive();
+        var error = new InvalidOperationException(message);
+        // 使用异常自身的非空说明，避免空消息清除调用方以 null 表示的「尚无违规」状态。
+        _onViolation?.Invoke(error.Message);
+        throw error;
     }
 }

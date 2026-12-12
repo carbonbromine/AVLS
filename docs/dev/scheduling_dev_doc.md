@@ -1,165 +1,97 @@
-# Runtime.Scheduling 模块开发手册（K1）
+# Runtime.Scheduling 开发手册（Kernel R4，K1）
 
-- **模块路径**：`src/Avls.Kernel/Runtime/Scheduling/`
-- **命名空间**：`Avls.Kernel.Runtime.Scheduling`
-- **所属层级**：K1（`Simulation Runtime`）
-- **状态**：Kernel R3.1 已实现并通过 Release 零警告编译（`-warnaserror`）
+源码位于 `src/Avls.Kernel/Runtime/Scheduling/`。本层只选择正时间边界并定义回调契约，执行和发布由 [Execution](execution_dev_doc.md) 完成。
 
----
-
-## 1. 模块定位与真实子组件依赖图
-
-`Runtime.Scheduling` 负责正时间推进前的边界规划与调度委托定义：定义纯边界预测委托 `BoundaryPredictor`、正区间演化委托 `IntervalEvolutionHandler`、可选末端协调委托 `BoundaryCoordinationHandler`、预测候选值对象 `PredictionCandidate`，以及执行全量重算、预测器所有者鉴权（R31-A05）、重入投毒防线（R31-F04）与非短路候选校验的 `BoundaryPlanner`。本模块仅依赖 K0（`Primitives`、`State`、`Transactions`）、`Runtime.Dispatch` 与 BCL，对 `Runtime.Execution` 零反向依赖。
+## 1. 组件依赖
 
 ```mermaid
 flowchart TD
-    subgraph K0_D["K0 & Runtime.Dispatch"]
-        PR["Primitives: LogicalInstant / LogicalInterval / OwnerId / TransactionToken / CapabilityAccessModes"]
-        ST["State: IReadOnlyStateView"]
-        TR["Transactions: CommitRoot / ScopedReadOnlyStateView / TransactionContext / ICallbackScopeTracker"]
-        DP["Dispatch: TransactionHandle / TransactionRegistry / ExportEntry"]
-    end
-    subgraph RS["Avls.Kernel.Runtime.Scheduling"]
-        PC["PredictionCandidate"]
-        SD["SchedulingDelegates: BoundaryPredictor / IntervalEvolutionHandler / BoundaryCoordinationHandler / Registered*"]
-        BP["BoundaryPlanner / ValidatedPredictionAction / BoundarySelectionResult"]
-
-        PC --> DP
-        PC --> PR
-        SD --> PC
-        SD --> ST
-        SD --> TR
-        BP --> PC
-        BP --> SD
-        BP --> DP
-        BP --> TR
-    end
-    RS --> K0_D
+    BoundaryPlanner --> CommitRoot
+    BoundaryPlanner --> RegisteredPredictor
+    RegisteredPredictor --> BoundaryPredictor
+    BoundaryPredictor --> PredictionCandidate
+    PredictionCandidate --> TransactionHandle
+    PredictionCandidate --> EncodedValue
+    BoundaryPlanner --> ScopedReadOnlyStateView
+    BoundaryPlanner --> TransactionRegistry
+    BoundaryPlanner --> BoundarySelectionResult
+    BoundarySelectionResult --> ValidatedPredictionAction
+    IntervalEvolutionHandler --> TransactionContext
+    BoundaryCoordinationHandler --> TransactionContext
 ```
 
----
+## 2. 字段与不变量
 
-## 2. 核心类型、枚举与字段不变式字典
+| 类型 | 职责 |
+|---|---|
+| `PredictionCandidate` | `At`、`Handle`、`Args` 与可选 `RejectionPolicyOverride`。仅是本轮计划，不占永久工作表或工作号。 |
+| `RegisteredPredictor` | 固定预测器所有者。该身份决定状态读权及目标调用资格。 |
+| `ValidatedPredictionAction` | 保留 `PredictorOwner`、`Handle`、`Args` 与 `EffectiveRejectionPolicy`，不保存先前的可用性。 |
+| `BoundarySelectionResult` | `Selected` 时给出唯一边界和稳定有序的同刻动作。失败时目标回到原时刻，动作列表为空。 |
+| `IntervalEvolutionHandler` | 每个正区间读取 Before，写入草稿。不同演化器不能利用调用顺序改变积分初值。 |
+| `BoundaryCoordinationHandler` | 演化和预测动作结束后读取最新草稿，执行末端协调。 |
 
-| 类型 | 类别 / 关键字段 | 合法值与核心不变式 | 读写与生命周期边界 |
-|---|---|---|---|
-| `PredictionCandidate` | `public readonly struct`；`At`、`Token`、`RawArgs`、`ProvidedArgsType`、`RejectionPolicyOverride`、`_handleTypeValid` | 仅通过 `PredictionCandidate.Create<TArgs, TResult>(...)` 构造；`IsValid` 要求句柄与泛型参数匹配 | 仅作单轮边界临时候选，绝不进入永久 `PendingWorkIndex` |
-| `BoundaryPredictor` | 公共委托 | `(IReadOnlyStateView state, LogicalInstant now, LogicalInstant horizon) -> IEnumerable<PredictionCandidate>` | 纯只读；每轮使用独立 `ScopedReadOnlyStateView(owner, threadId)` 并压入 `ICallbackScopeTracker` 重入防线，返回后立即弹出并吊销 |
-| `IntervalEvolutionHandler` | 公共委托 | `(TransactionContext context, LogicalInterval interval) -> void` | 每次正区间 `[From, To)` 恰调用一次，应读取 `Before` 计算增量 |
-| `BoundaryCoordinationHandler` | 公共委托 | `(TransactionContext context, LogicalInterval interval) -> void` | 可选末端协调阶段（依 D05），在演化与同刻预测动作之后运行 |
-| `BoundaryPlanner` | `internal sealed`；`_scope`、`_transactionRegistry`、`_predictors`、`_callbackScopeTracker` | `horizon = min(target, earliestScheduledWork)`；全量评估全部预测器与全部候选，无提前短路 | 任意预测器异常、返回 `null`、视图越权/逃逸、同线程重入、未授权候选或非法参数均返回 `BoundarySelectionKind.Faulted` |
-| `ValidatedPredictionAction` | `internal sealed record` | `PredictorOwner`、`Token`、`FrozenArgs`、`EffectiveRejectionPolicy`、`IsPublicCrossOwner`、`ExportEntry` | 记录预测器真实所有者及跨所有者公开预测标记，供 `StepExecutor` 在边界内执行与可用性复核 |
+## 3. 规划算法、顺序与故障
 
----
+1. 当前时刻到期的工作由 Execution 先按 FIFO 处理。需要正向推进时，从当前提交根取得未来工作最早到期时刻，与目标取最小值作为 horizon。没有未来工作时使用目标。
+2. 对每个预测器按注册顺序建立受限只读视图，在受保护的线程作用域内枚举所有候选，包括延迟迭代器。即使已发现更早边界，也必须检查其余候选。离开回调立即吊销视图。
+3. 每个候选必须满足 `now < at <= horizon`、有效同实例句柄和 Predict 触发权限。跨所有者调用须显式导出和授予 Predict，目标默认策略与候选有效策略均须为 Consumable。组可见性不能替代显式预测授权。规划时检查参数长度和绑定验证器，非法候选使整轮规划失败。
+4. 最早时刻变小时清空旧集合，同刻按预测器注册序及返回序追加。无候选时推进至 horizon。计划仅在本次步骤有效，提前提交的安排或状态变化会让后续步骤全量重算。
+5. Execution 在同一草稿内依次演化、复核每个预测动作、执行末端协调和最终约束。已公开的预测在演化后动态不可用时，Consumable 安全跳过，MustSucceed 使整条边界失败。谓词异常、输出违规或已执行的预测动作拒绝均不能提交半个边界。到期同刻工作随后单独结算。
 
-## 3. 核心算法、线程安全与复杂度
+规划仅由单驱动线程调用，不持有下一轮的状态引用。设 N 为工作数，P 为预测器数，C 为候选数，排除回调和内容验证后，时间为 O(log N + P + C)，额外保留空间与同刻候选峰值成正比。内核不引入固定采样间隔或真实时钟。
 
-- **全量非短路边界选择与预测器所有者鉴权（`BoundaryPlanner.SelectNextBoundary`）**：
-  1. **视野上限计算**：查询 `beforeRoot.PendingWork.TryPeekEarliest`，取 `horizon = min(target, earliestPending.DueAt)`。
-  2. **无预测器快路**：若 `_predictors.Count == 0`，直接返回 `Selected(horizon, [])`。
-  3. **逐预测器受限只读重算 + 重入防线**：按装配注册顺序遍历全部 `RegisteredPredictor`，每次构造绑定到 `entry.Owner` 与当前线程的 `ScopedReadOnlyStateView`，并调用 `_callbackScopeTracker?.PushScope(ex => violationMessage ??= ex.Message)`；在 `finally` 中必执行 `PopScope()` 与 `scopedView.Invalidate()`，确保预测器即便捕获非法重入异常也无法继续推进（R31-F04）。
-  4. **全量候选验证与预测器所有者授权（F14 + R31-A05 + R31-D08）**：
-     - 即使先前已发现更早候选，也绝不对后续预测器或候选提前短路；
-     - 校验 `IsValid`、同作用域、`At > Now && At <= horizon`；
-     - 调用 `_transactionRegistry.TryValidateAndFreezePredictionArgsForOwner(predictorOwner, ...)` 核验：
-       - 目标事务开放 `TransactionPermissions.Predictable`；
-       - 若 `predictorOwner == target.Owner`（预测器触发自身事务）：直接通过静态鉴权；
-       - 若 `predictorOwner != target.Owner`（跨所有者预测）：目标**必须已显式导出**且拥有针对 `CallerPrincipal.FromOwner(predictorOwner)` 的**显式 `CapabilityAccessModes.Predict` 授权**（`ExportVisibility.RuntimeOwners` **不会**自动开放跨所有者 `Predict`）；同时要求目标默认拒绝策略为 `RejectionPolicy.Consumable`，且禁止候选通过 `RejectionPolicyOverride` 覆写为 `MustSucceed`；
-       - 冻结并隔离 `RawArgs`。
-  5. **同刻确定性归并（D03）**：按 `(predictorRegistrationOrder, returnOrder)` 稳定追加至 `coincidentActions`。
-- **与 `StepExecutor` 协同的跨所有者公开预测安全跳过（R31-D08）**：
-  - 在时间边界提交会话内，全部 `IntervalEvolutionHandler` 执行完毕之后、执行每一条 `ValidatedPredictionAction` 之前，若 `prediction.IsPublicCrossOwner && prediction.ExportEntry is not null`，`StepExecutor` 基于最新草稿 `CurrentState` 调用 `EvaluateAvailability(..., CapabilityAccessModes.Predict, ...)`：
-    - 若可用性谓词发生协议违规（异常/越权/重入），抛异常投毒整条时间边界进入 `Faulted`；
-    - 若谓词正常返回 `false`（演化后该跨所有者公开能力已不可用），**安全跳过该预测动作**并在回执诊断中记录跳过说明，绝不把正常不可用升格为整条时间边界故障。
-- **并发安全性**：`BoundaryPlanner` 仅在单逻辑驱动者步进期间访问不可变 `CommitRoot` 与冻结注册表；全模块零可变静态字段。
-- **时间与空间复杂度**：设预测器数量为 `P`、总候选数为 `C`，每轮规划为 `O(log N + P + C)`。
+## 4. 接口与失败矩阵
 
----
+| 入口 | 正常结果 | 失败 |
+|---|---|---|
+| `RegisterPrediction(owner, predictor)` | 按注册次序追加 | 越域身份、空回调或构建后修改被拒绝 |
+| `PredictionCandidate.Create(at, handle, args, rejectionPolicyOverride)` | 建立候选，等待统一规划 | 默认句柄、空引用或非法策略在选择阶段判为非法 |
+| `BoundaryPredictor(state, now, horizon)` | 返回有限序列，允许空集合 | 返回空引用、枚举抛错、作用域违规、越权或内容非法均阻断推进 |
+| `RegisterEvolution(owner, handler)` | 每个正区间执行一次 | 零长操作不执行。异常或非法写入回滚整条边界 |
+| `RegisterBoundaryCoordination(owner, handler)` | 在最新草稿上协调 | 故障时状态、时间和待执行安排全部保留在旧根 |
 
-## 4. 公开接口与返回/异常矩阵
+## 5. 依赖核查
 
-| 公开入口 / 行为 | 正常行为 | 故障 / 违规语义 | 说明 |
-|---|---|---|---|
-| `PredictionCandidate.Create<TArgs, TResult>` | 构造值对象，保存原始参数与静态类型 | 若传入 `default` 句柄，`IsValid == false`，由 `BoundaryPlanner` 拦截报 `Faulted` | 候选自身构造不抛异常，统一由规划器做全量裁决 |
-| `BoundaryPredictor` 返回 `null`、抛异常或同线程重入 | — | 整轮边界规划返回 `Faulted`，`Now` 保持不变 | 经 `ICallbackScopeTracker` 拦截，即使捕获异常也必故障 |
-| `BoundaryPredictor` 候选 `At <= Now` 或 `At > horizon` | — | 返回 `Faulted`，阻止零时长死循环或越界跳过已安排工作 | 满足 F14 |
-| `BoundaryPredictor` 候选指向无权访问的私有/跨所有者事务或非法 `MustSucceed` 覆写 | — | 返回 `Faulted`（R31-A05 / R31-D08） | 跨所有者预测须显式 `GrantAccess(..., Predict)` 且目标为 `Consumable` |
-| 跨所有者公开预测在边界演化后动态不可用 | 安全跳过该预测动作，继续提交该时间边界 | 若可用性谓词本身抛异常/越权则仍进 `Faulted` | 满足 R31-D08，避免正常不可用误伤时间边界 |
-| `BoundaryPredictor` 保存视图并在返回后调用 | — | `ScopedReadOnlyStateView` 已失效，触发 `InvalidOperationException` 并记作故障 | 满足 F24 |
+`PredictionCandidate.cs` 只引用 Primitives。`BoundaryPlanner.cs` 通过 Dispatch 的同一事务注册表检查权限及参数，不加载应用模型，不引用 Execution。模型求解和连续阈值声明在 Framework。突发离散写入由业务事务立即协调，不能靠未来预测弥补。
 
----
+## 6. 可编译示例
 
-## 5. 语义失明与层级依赖自检
-
-- **源码路径**：`src/Avls.Kernel/Runtime/Scheduling/*.cs`（共 3 个 `.cs` 文件：`BoundaryPlanner.cs`、`PredictionCandidate.cs`、`SchedulingDelegates.cs`）。
-- **依赖验证**：仅引入 `Avls.Kernel.Foundation.Primitives`、`Avls.Kernel.Foundation.State`、`Avls.Kernel.Foundation.Transactions`、`Avls.Kernel.Runtime.Dispatch` 与 BCL；零引用 `Runtime.Execution`。
-- **静态自检**：无固定采样网格、无微步优先级、无预测缓存/依赖图、无可变静态字段、无墙钟或业务领域词汇。
-
----
-
-## 6. 最小可编译接入示例
-
-以下示例使用 R3.1 真实 API 注册演化回调、显式声明 `TransactionPermissions.Predictable` 的边界事务以及纯预测器：
+下面的动作在第 3 刻度执行。即使目标是第 10 刻度，仍会先提交内部边界。
 
 ```csharp
+using System;
 using Avls.Kernel.Foundation.Primitives;
-using Avls.Kernel.Foundation.State;
-using Avls.Kernel.Runtime.Dispatch;
 using Avls.Kernel.Runtime.Execution;
 using Avls.Kernel.Runtime.Scheduling;
 
-static void ConfigureScheduling(KernelRuntimeBuilder builder)
+var b = new KernelRuntimeBuilder();
+var owner = b.RegisterOwner(new("demo"), new("plant"));
+var key = b.RegisterState(owner, new("flag"), EncodedValue.CopyFrom([0]), new(v => v.Length == 1));
+var cross = b.RegisterTransaction(owner, new("demo"), new("cross"), (ctx, x) =>
 {
-    var owner = builder.RegisterOwner(new NamespaceId("sim.core"), new SymbolName("tank"));
-    var levelKey = builder.RegisterState(owner, new SymbolName("level"), 0L);
-
-    var onThreshold = builder.RegisterTransaction<Unit>(
-        owner,
-        new NamespaceId("sim.core"),
-        new SymbolName("on_threshold"),
-        (ctx, _) => ctx.Write(levelKey, 100L),
-        TransactionPermissions.Predictable);
-
-    builder.RegisterEvolution(owner, (ctx, interval) =>
-    {
-        var before = ctx.ReadBefore(levelKey);
-        ctx.Write(levelKey, before + interval.Duration.Ticks);
-    });
-
-    builder.RegisterPrediction(owner, (state, now, horizon) =>
-    {
-        var current = state.Read(levelKey);
-        if (current < 100L)
-        {
-            var eta = now + TimeSpan.FromTicks(100L - current);
-            if (eta > now && eta <= horizon)
-            {
-                return [PredictionCandidate.Create(eta, onThreshold, Unit.Value)];
-            }
-        }
-
-        return [];
-    });
-}
+    ctx.Write(key, x);
+    return x;
+}, TransactionPermissions.Predictable, new(RejectionPolicy.MustSucceed, v => v.Length == 1, v => v.Length == 1));
+var at = new LogicalInstant(3);
+b.RegisterPrediction(owner, (_, now, horizon) =>
+    now < at && at <= horizon ? [PredictionCandidate.Create(at, cross, EncodedValue.CopyFrom([1]))] : []);
+using var rt = b.Build();
+var advance = rt.AdvanceTo(new LogicalInstant(10));
+if (advance.Commits.Count != 2 || advance.Commits[0].Instant != at) throw new InvalidOperationException();
 ```
 
----
+## 7. 测试映射
 
-## 7. 测试覆盖矩阵
+| 文件 | 测试 | 反例 |
+|---|---|---|
+| `tests/Avls.Kernel.Tests/Runtime/Scheduling/BoundaryPlannerTests.cs` | `SelectNextBoundary_HorizonCalculation_ShouldEqualMinOfTargetAndEarliestScheduledWork` | 目标与更早工作 |
+| 同上 | `SelectNextBoundary_RepredictsFromLatestRootAndPreservesCoincidentOrder` | 当前版本改变、同刻稳定顺序 |
+| 同上 | F14、F24 | 后置非法候选、跨实例、时间越界、长度与内容、验证器抛错、预测视图逃逸 |
+| `Runtime/Dispatch/CapabilityExportAuthQueryR31Tests.cs` | R31-A05 | 私有跨主体拒绝、演化后公开动作不可用 |
+| `Runtime/Dispatch/EncodedContractTests.cs` | V04、P03 | 缓冲区复用、同所有者预测的两种失败策略 |
+| `Runtime/Execution/RuntimeExecutionTests.cs` | F11–F13、F15–F16 | 实际提交边界、重预测、时间单调与故障恢复 |
 
-| 覆盖目标 | 对应验收编号 | 实际测试落地位置 | 当前证据状态 |
-|---|---|---|---|
-| `09:00 -> 09:10` 预测与安排交错边界 | F11 | `tests/Avls.Kernel.Tests/Runtime/Scheduling/BoundaryPlannerTests.cs` | 已实现并通过 `dotnet test` |
-| 状态变化后重算预测、旧候选失效 | F12 | `tests/Avls.Kernel.Tests/Runtime/Scheduling/BoundaryPlannerTests.cs` | 已实现并通过 `dotnet test` |
-| 同刻预测固定顺序、不短路拦截后段非法候选（`<= Now`、`> horizon`、错 `TArgs`、跨实例句柄） | F13 / F14 | `tests/Avls.Kernel.Tests/Runtime/Scheduling/BoundaryPlannerTests.cs` | 已实现并通过 `dotnet test` |
-| 只读视图无写能力、失效逃逸与越权读取故障 | F24 | `tests/Avls.Kernel.Tests/Runtime/Scheduling/BoundaryPlannerTests.cs` | 已实现并通过 `dotnet test` |
-| 预测器所有者权限校验、跨所有者公开预测 `Consumable` 约束与边界演化后动态不可用安全跳过 | R31-A05 / R31-D08 / R31-F04 | `BoundaryPlannerTests.cs`、`DispatchTests.cs`、`RuntimeExecutionTests.cs` | 随 R3.1 统一鉴权与边界调度测试验证 |
+## 8. 版本演进
 
----
-
-## 8. 版本演进记录
-
-- **2026-12-07（R3 M2 / P2）**：全新实现 `Runtime.Scheduling` 3 个核心文件，建立基于 `horizon = min(target, earliestWork)` 的全量重算与非短路候选校验机制。
-- **2026-12-07（R3.1 升级）**：
-  1. `BoundaryPlanner` 接入 `ICallbackScopeTracker` 线程级重入投毒防线（R31-F04），并升级为调用 `TryValidateAndFreezePredictionArgsForOwner` 执行预测器所有者鉴权（R31-A05）；
-  2. `ValidatedPredictionAction` 扩展记录 `PredictorOwner`、`IsPublicCrossOwner` 与 `ExportEntry`，配合 `StepExecutor` 实现跨所有者公开预测的显式 `Predict` Grant、`Consumable` 策略强制与演化后动态不可用安全跳过（R31-D08）。
+R3 引入全量重预测、正区间演化与非短路候选验证。R3.1 增加跨所有者授权和动态跳过。2026-12-13 的 R4 用唯一句柄和字节参数替换类型信息及临时导出描述符，公开预测的同所有者自调用也必须在演化后接受动态检查。

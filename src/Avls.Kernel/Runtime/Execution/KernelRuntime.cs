@@ -13,7 +13,7 @@ using Avls.Kernel.Runtime.Scheduling;
 namespace Avls.Kernel.Runtime.Execution;
 
 /// <summary>
-/// AVLS Kernel R3.1 的核心单逻辑驱动者运行实例，持有唯一逻辑时间、提交根、预算、独占驱动租约与生命周期状态。
+/// AVLS Kernel R4 的核心单逻辑驱动者运行实例，持有唯一逻辑时间、提交根、预算、独占驱动租约与生命周期状态。
 /// </summary>
 /// <remarks>
 /// <para>
@@ -79,19 +79,19 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
     public RuntimeId Id => _options.RuntimeId;
 
     /// <summary>获取当前已提交权威根的唯一逻辑模拟时刻 <c>Now</c>（线程安全无锁读取）。</summary>
-    public LogicalInstant Now => Volatile.Read(ref _currentRoot).Now;
+    public LogicalInstant Now => ReadRoot().Now;
 
     /// <summary>获取当前已提交权威根的单调版本号（线程安全无锁读取）。</summary>
-    public Revision Revision => Volatile.Read(ref _currentRoot).Revision;
+    public Revision Revision => ReadRoot().Revision;
 
     /// <summary>获取当前运行实例所处的生命周期状态（线程安全无锁读取）。</summary>
-    public RuntimeStatus Status => (RuntimeStatus)Volatile.Read(ref _status);
+    public RuntimeStatus Status { get { _scope.EnsureOutsideValidation(); return (RuntimeStatus)Volatile.Read(ref _status); } }
 
     /// <summary>获取冻结后的事务定义总数（运行期间恒定不变）。</summary>
     public int TransactionDefinitionCount => _transactionRegistry.Count;
 
     /// <summary>获取冻结后的只读查询定义总数（运行期间恒定不变）。</summary>
-    public int QueryDefinitionCount => _transactionRegistry.Catalog.QueryCount;
+    public int QueryDefinitionCount => _transactionRegistry.QueryCount;
 
     /// <summary>获取冻结后的公共导出能力总数（运行期间恒定不变）。</summary>
     public int ExportCount => _transactionRegistry.Catalog.ExportCount;
@@ -102,11 +102,17 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
     /// <summary>获取一个值，指示当前已提交根在 <see cref="Now"/> 时刻是否存在已到期的待处理工作（无锁 O(1) 读取）。</summary>
     internal bool HasDueWorkAtNow()
     {
-        var root = Volatile.Read(ref _currentRoot);
+        var root = ReadRoot();
         return root.PendingWork.TryPeekEarliestDue(root.Now, out _);
     }
 
-    internal RuntimeScopeToken Scope => _scope;
+    private CommitRoot ReadRoot()
+    {
+        _scope.EnsureOutsideValidation();
+        return Volatile.Read(ref _currentRoot);
+    }
+
+    internal RuntimeScopeToken Scope { get { _scope.EnsureOutsideValidation(); return _scope; } }
 
     internal TransactionRegistry TransactionRegistry => _transactionRegistry;
 
@@ -133,15 +139,18 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
     /// <exception cref="InvalidOperationException">当已有其他活跃驱动租约或正在执行驱动回调时抛出。</exception>
     public KernelDriverLease AcquireDriverLease()
     {
-        CheckCallbackReentrancyAndPoisonIfActive();
-
-        var candidate = new KernelDriverLease(this);
-        if (Interlocked.CompareExchange(ref _activeDriverLease, candidate, null) is not null)
+        // 1. 先占用与直接驱动相同的门。单独交换租约字段会允许在另一个线程的 Step 中途签发租约。
+        EnterDriverGuard();
+        try
         {
-            throw new InvalidOperationException("KernelRuntime already has an active exclusive KernelDriverLease.");
+            var candidate = new KernelDriverLease(this);
+            Volatile.Write(ref _activeDriverLease, candidate);
+            return candidate;
         }
-
-        return candidate;
+        finally
+        {
+            ExitDriverGuard();
+        }
     }
 
     internal void ReleaseDriverLease(KernelDriverLease lease)
@@ -153,38 +162,39 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
     /// 获取当前最新已提交根的不可变只读快照（仅受信装配与诊断层持有 <see cref="KernelRuntime"/> 时可用）。
     /// </summary>
     /// <returns>冻结的不可变 <see cref="StateSnapshot"/>。</returns>
-    public StateSnapshot GetSnapshot() => Volatile.Read(ref _currentRoot).CreateSnapshot();
+    public StateSnapshot GetSnapshot() => ReadRoot().CreateSnapshot();
 
     /// <summary>
     /// 导出当前待处理工作表按确定性执行顺序排列的只读摘要列表。
     /// </summary>
     /// <returns>待处理工作摘要集合。</returns>
     public IReadOnlyList<PendingWorkDescriptor> GetPendingWorkSnapshot() =>
-        Volatile.Read(ref _currentRoot).PendingWork.SnapshotDescriptors();
+        ReadRoot().PendingWork.SnapshotDescriptors();
 
     /// <summary>
     /// 从有界循环提交历史缓冲区读取指定起始版本号之后的提交记录，并报告是否存在覆盖缺口。
     /// </summary>
     /// <param name="fromRevisionInclusive">请求读取的起始提交版本号（包含）。</param>
     /// <returns>包含可用提交列表及缺口标记的 <see cref="CommitHistoryPage"/>。</returns>
-    public CommitHistoryPage ReadCommitHistory(Revision fromRevisionInclusive) =>
-        _commitHistory.ReadFrom(fromRevisionInclusive);
+    public CommitHistoryPage ReadCommitHistory(Revision fromRevisionInclusive)
+    {
+        _scope.EnsureOutsideValidation();
+        return _commitHistory.ReadFrom(fromRevisionInclusive);
+    }
 
     /// <summary>
-    /// 以指定绑定客户端身份将一项强类型事务接纳至待处理安排表（本方法不推进逻辑时间）。
+    /// 以指定绑定客户端身份将一项编码事务接纳至待处理安排表（本方法不推进逻辑时间）。
     /// </summary>
-    /// <typeparam name="TArgs">事务输入参数类型。</typeparam>
-    /// <typeparam name="TResult">事务返回值类型。</typeparam>
     /// <param name="client">发起请求的绑定能力客户端。</param>
     /// <param name="handle">已注册且对本主体开放 <see cref="TransactionPermissions.Schedulable"/> 的事务句柄。</param>
-    /// <param name="args">事务输入参数载荷，将在接纳前立即冻结隔离。</param>
+    /// <param name="args">事务输入参数载荷，将在接纳安全点验证内容。</param>
     /// <param name="dueAt">预定执行逻辑时刻，必须大于或等于当前 <see cref="Now"/>。</param>
     /// <param name="rejectionPolicyOverride">可选的拒绝策略覆盖（仅允许目标所有者调度自身事务时指定）。</param>
     /// <returns>接纳尝试回执。</returns>
-    public AdmissionReceipt Schedule<TArgs, TResult>(
+    public AdmissionReceipt Schedule(
         RuntimeClient client,
-        TransactionHandle<TArgs, TResult> handle,
-        TArgs args,
+        TransactionHandle handle,
+        EncodedValue args,
         LogicalInstant dueAt,
         RejectionPolicy? rejectionPolicyOverride = null)
     {
@@ -206,98 +216,16 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
     }
 
     /// <summary>
-    /// 以指定绑定客户端身份通过稳定 <see cref="ExportId"/> 安排一项公共导出命令的未来或同刻执行。
+    /// 以指定绑定客户端身份在当前安全时刻接纳一项编码立即执行事务并有界运行至其结算完成（不推进正时间）。
     /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="exportId">目标公共命令导出标识。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <param name="dueAt">预定执行逻辑时刻。</param>
-    /// <returns>接纳尝试回执。</returns>
-    public AdmissionReceipt ScheduleExport(
-        RuntimeClient client,
-        ExportId exportId,
-        StructuredPayload input,
-        LogicalInstant dueAt)
-    {
-        EnterDriverGuard();
-        try
-        {
-            var root = Volatile.Read(ref _currentRoot);
-            if (!TryPrepareExportCommandInternal(
-                    client,
-                    exportId,
-                    publicName: null,
-                    input,
-                    isImmediateExecute: false,
-                    dueAt,
-                    out var prepared,
-                    out _,
-                    out var error))
-            {
-                return BuildPreAdmissionFailure(root, error);
-            }
-
-            return AdmitPreparedWithoutDriverGuard(prepared!);
-        }
-        finally
-        {
-            ExitDriverGuard();
-        }
-    }
-
-    /// <summary>
-    /// 以指定绑定客户端身份通过唯一公共名称安排一项公共导出命令的未来或同刻执行。
-    /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="publicName">目标公共导出名称（精确匹配）。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <param name="dueAt">预定执行逻辑时刻。</param>
-    /// <returns>接纳尝试回执。</returns>
-    public AdmissionReceipt ScheduleExport(
-        RuntimeClient client,
-        string publicName,
-        StructuredPayload input,
-        LogicalInstant dueAt)
-    {
-        EnterDriverGuard();
-        try
-        {
-            var root = Volatile.Read(ref _currentRoot);
-            if (!TryPrepareExportCommandInternal(
-                    client,
-                    exportId: null,
-                    publicName,
-                    input,
-                    isImmediateExecute: false,
-                    dueAt,
-                    out var prepared,
-                    out _,
-                    out var error))
-            {
-                return BuildPreAdmissionFailure(root, error);
-            }
-
-            return AdmitPreparedWithoutDriverGuard(prepared!);
-        }
-        finally
-        {
-            ExitDriverGuard();
-        }
-    }
-
-    /// <summary>
-    /// 以指定绑定客户端身份在当前安全时刻接纳一项强类型立即执行事务并有界运行至其结算完成（不推进正时间）。
-    /// </summary>
-    /// <typeparam name="TArgs">事务输入参数类型。</typeparam>
-    /// <typeparam name="TResult">事务返回值类型。</typeparam>
     /// <param name="client">发起请求的绑定能力客户端。</param>
     /// <param name="handle">已注册且对本主体开放 <see cref="TransactionPermissions.ExternalExecutable"/> 的事务句柄。</param>
     /// <param name="args">事务输入参数载荷。</param>
-    /// <returns>强类型执行回执。</returns>
-    public ExecuteReceipt<TResult> Execute<TArgs, TResult>(
+    /// <returns>编码执行回执。</returns>
+    public ExecuteReceipt Execute(
         RuntimeClient client,
-        TransactionHandle<TArgs, TResult> handle,
-        TArgs args)
+        TransactionHandle handle,
+        EncodedValue args)
     {
         EnterDriverGuard();
         try
@@ -306,61 +234,35 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             var status = (RuntimeStatus)Volatile.Read(ref _status);
             if (status == RuntimeStatus.Closed)
             {
-                return new ExecuteReceipt<TResult>(
+                return new ExecuteReceipt(
                     ExecuteStatus.Closed, null, root.Now, root.Revision, root.Revision, false, default, null, "Runtime is closed.");
             }
 
             if (status == RuntimeStatus.Faulted)
             {
-                return new ExecuteReceipt<TResult>(
+                return new ExecuteReceipt(
                     ExecuteStatus.Faulted, null, root.Now, root.Revision, root.Revision, false, default, null, _lastFaultDiagnostic ?? "Runtime is faulted.");
             }
 
             if (!TryPrepareExecuteInternal(client, handle, args, out var prepared, out var validationError))
             {
-                return new ExecuteReceipt<TResult>(
+                return new ExecuteReceipt(
                     ExecuteStatus.Rejected, null, root.Now, root.Revision, root.Revision, false, default, null, validationError);
             }
 
             var admission = AdmitPreparedWithoutDriverGuard(prepared!);
             if (admission.Status != AdmissionStatus.Accepted || admission.WorkId is null)
             {
-                return BuildFailedExecuteAdmission<TResult>(admission);
+                return BuildFailedExecuteAdmission(admission);
             }
 
-            return DrainImmediateWorkToTypedReceipt<TResult>(admission.WorkId.Value, admission.Revision, admission.Now);
+            return DrainImmediateWorkToReceipt(admission.WorkId.Value, admission.Revision, admission.Now);
         }
         finally
         {
             ExitDriverGuard();
         }
     }
-
-    /// <summary>
-    /// 以指定绑定客户端身份通过稳定 <see cref="ExportId"/> 立即执行一项公共导出命令（不推进正时间）。
-    /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="exportId">目标公共命令导出标识。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <returns>结构化执行回执。</returns>
-    public StructuredExecuteReceipt ExecuteExport(
-        RuntimeClient client,
-        ExportId exportId,
-        StructuredPayload input) =>
-        ExecuteExportCore(client, exportId, publicName: null, input);
-
-    /// <summary>
-    /// 以指定绑定客户端身份通过唯一公共名称立即执行一项公共导出命令（不推进正时间）。
-    /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="publicName">公共导出名称（精确匹配）。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <returns>结构化执行回执。</returns>
-    public StructuredExecuteReceipt ExecuteExport(
-        RuntimeClient client,
-        string publicName,
-        StructuredPayload input) =>
-        ExecuteExportCore(client, exportId: null, publicName, input);
 
     /// <summary>
     /// 以指定绑定客户端身份取消尚未执行的待处理工作项并原子提交（须为原签发者或目标事务所有者）。
@@ -592,17 +494,8 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
     /// <summary>
     /// 释放运行实例资源并关闭运行时（若当前未持有活跃外部驱动租约）。
     /// </summary>
-    public void Dispose()
-    {
-        if (Volatile.Read(ref _activeDriverLease) is null)
-        {
-            Close();
-        }
-        else
-        {
-            Volatile.Write(ref _status, (int)RuntimeStatus.Closed);
-        }
-    }
+    /// <exception cref="InvalidOperationException">有活跃租约或其他驱动时，必须先由原驱动完成关闭。</exception>
+    public void Dispose() => Close();
 
     /// <inheritdoc/>
     WorkId IWorkSerialIssuer.AllocateWorkId()
@@ -652,6 +545,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
 
     internal CapabilityCatalogSnapshot DiscoverForPrincipal(CallerPrincipal principal, CapabilityAccessModes modeFilter)
     {
+        CheckCallbackReentrancyAndPoisonIfActive();
         var root = Volatile.Read(ref _currentRoot);
         return _transactionRegistry.Catalog.Discover(
             principal,
@@ -662,31 +556,14 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             this);
     }
 
-    internal bool TryResolveExportForPrincipal(
+    internal QueryReceipt ExecuteQueryForPrincipal(
         CallerPrincipal principal,
-        string publicName,
-        CapabilityAccessModes modeFilter,
-        out ExportDescriptor? descriptor)
+        QueryHandle handle,
+        EncodedValue args)
     {
+        CheckCallbackReentrancyAndPoisonIfActive();
         var root = Volatile.Read(ref _currentRoot);
-        return _transactionRegistry.Catalog.TryResolveExportDescriptor(
-            principal,
-            publicName,
-            root.State,
-            root.Now,
-            root.Revision,
-            modeFilter,
-            this,
-            out descriptor);
-    }
-
-    internal QueryReceipt<TResult> ExecuteQueryForPrincipal<TArgs, TResult>(
-        CallerPrincipal principal,
-        QueryHandle<TArgs, TResult> handle,
-        TArgs args)
-    {
-        var root = Volatile.Read(ref _currentRoot);
-        return _transactionRegistry.ExecuteTypedQueryInView(
+        return _transactionRegistry.ExecuteQueryInView(
             principal,
             handle,
             args,
@@ -697,169 +574,41 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             out _);
     }
 
-    internal StructuredQueryReceipt ExecuteExportQueryForPrincipal(
-        CallerPrincipal principal,
-        ExportId? exportId,
-        string? publicName,
-        StructuredPayload input)
+    // 两个入口仅区分到期语义，共用预检。排队线程不得调用用户提供的验证器或可用性谓词。
+    internal bool TryPrepareExecuteInternal(RuntimeClient? client, TransactionHandle handle, EncodedValue args,
+        out PreparedWorkRequest? prepared, out string error) =>
+        TryPrepare(client, handle, args, true, default, null, out prepared, out error);
+
+    internal bool TryPrepareScheduleInternal(RuntimeClient? client, TransactionHandle handle, EncodedValue args,
+        LogicalInstant dueAt, RejectionPolicy? rejectionPolicyOverride, out PreparedWorkRequest? prepared, out string error) =>
+        TryPrepare(client, handle, args, false, dueAt, rejectionPolicyOverride, out prepared, out error);
+
+    private bool TryPrepare(RuntimeClient? client, TransactionHandle handle, EncodedValue args, bool immediate,
+        LogicalInstant dueAt, RejectionPolicy? policy, out PreparedWorkRequest? prepared, out string error)
     {
-        var root = Volatile.Read(ref _currentRoot);
-        return _transactionRegistry.ExecuteExportQueryInView(
-            principal,
-            exportId,
-            publicName,
-            input,
-            root.State,
-            root.Now,
-            root.Revision,
-            this,
-            out _);
-    }
-
-    internal bool TryPrepareExecuteInternal<TArgs, TResult>(
-        RuntimeClient? client,
-        TransactionHandle<TArgs, TResult> handle,
-        TArgs args,
-        out PreparedWorkRequest? prepared,
-        out string error)
-    {
-        if (!ValidateClient(client, out error))
+        CheckCallbackReentrancyAndPoisonIfActive();
+        prepared = null;
+        var mode = immediate ? CapabilityAccessModes.Execute : CapabilityAccessModes.Schedule;
+        if (!ValidateClient(client, out error) || !_transactionRegistry.TryAuthorize(client!.Principal, handle, mode, out error))
         {
-            prepared = null;
+            error = "Invalid or unauthorized capability.";
             return false;
         }
 
-        if (!_transactionRegistry.TryValidateAndFreezeArgsForCaller(
-                client!.Principal,
-                handle,
-                args,
-                CapabilityAccessModes.Execute,
-                out var token,
-                out var frozenArgs,
-                out var isPublicPath,
-                out var exportEntry,
-                out error,
-                out _))
+        if (args is null || args.Length > _options.MaxEncodedValueBytes)
         {
-            prepared = null;
+            error = "Invalid payload length.";
             return false;
         }
 
-        prepared = new PreparedWorkRequest(
-            _scope,
-            token,
-            frozenArgs,
-            client.Principal,
-            isImmediateExecute: true,
-            dueAt: default,
-            isPublicPath,
-            exportEntry?.Id,
-            rejectionPolicyOverride: null,
-            encodeStructuredResult: false);
-        return true;
-    }
-
-    internal bool TryPrepareScheduleInternal<TArgs, TResult>(
-        RuntimeClient? client,
-        TransactionHandle<TArgs, TResult> handle,
-        TArgs args,
-        LogicalInstant dueAt,
-        RejectionPolicy? rejectionPolicyOverride,
-        out PreparedWorkRequest? prepared,
-        out string error)
-    {
-        if (!ValidateClient(client, out error))
+        if (policy.HasValue && (!Enum.IsDefined(policy.Value) || client.Principal.Kind != CallerPrincipalKind.Owner ||
+            !client.Principal.Owner.Equals(handle.Owner)))
         {
-            prepared = null;
+            error = "Only the owning OwnerId may override RejectionPolicy with a valid value.";
             return false;
         }
 
-        if (rejectionPolicyOverride.HasValue &&
-            (client!.Principal.Kind != CallerPrincipalKind.Owner || !client.Principal.Owner.Equals(handle.Owner)))
-        {
-            prepared = null;
-            error = "Only the owning OwnerId may override RejectionPolicy when scheduling its own transaction.";
-            return false;
-        }
-
-        if (!_transactionRegistry.TryValidateAndFreezeArgsForCaller(
-                client!.Principal,
-                handle,
-                args,
-                CapabilityAccessModes.Schedule,
-                out var token,
-                out var frozenArgs,
-                out var isPublicPath,
-                out var exportEntry,
-                out error,
-                out _))
-        {
-            prepared = null;
-            return false;
-        }
-
-        prepared = new PreparedWorkRequest(
-            _scope,
-            token,
-            frozenArgs,
-            client.Principal,
-            isImmediateExecute: false,
-            dueAt,
-            isPublicPath,
-            exportEntry?.Id,
-            rejectionPolicyOverride,
-            encodeStructuredResult: false);
-        return true;
-    }
-
-    internal bool TryPrepareExportCommandInternal(
-        RuntimeClient? client,
-        ExportId? exportId,
-        string? publicName,
-        StructuredPayload? input,
-        bool isImmediateExecute,
-        LogicalInstant dueAt,
-        out PreparedWorkRequest? prepared,
-        out ExportId? resolvedExportId,
-        out string error)
-    {
-        resolvedExportId = exportId;
-        if (!ValidateClient(client, out error))
-        {
-            prepared = null;
-            return false;
-        }
-
-        var mode = isImmediateExecute ? CapabilityAccessModes.Execute : CapabilityAccessModes.Schedule;
-        if (!_transactionRegistry.TryValidateAndFreezeExportCommandArgs(
-                client!.Principal,
-                exportId,
-                publicName,
-                input,
-                mode,
-                out var exportEntry,
-                out var definition,
-                out var frozenArgs,
-                out _,
-                out error))
-        {
-            resolvedExportId = exportEntry?.Id;
-            prepared = null;
-            return false;
-        }
-
-        resolvedExportId = exportEntry!.Id;
-        prepared = new PreparedWorkRequest(
-            _scope,
-            definition!.Token,
-            frozenArgs,
-            client.Principal,
-            isImmediateExecute,
-            dueAt,
-            isPublicPath: true,
-            exportEntry.Id,
-            rejectionPolicyOverride: null,
-            encodeStructuredResult: true);
+        prepared = new PreparedWorkRequest(_scope, handle, args, client.Principal, immediate, dueAt, policy);
         return true;
     }
 
@@ -907,7 +656,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
         EnterDriverGuard(lease);
         try
         {
-            return StepWithoutDriverGuard(target).ToDriverResult();
+            return StepWithoutDriverGuard(target);
         }
         finally
         {
@@ -970,65 +719,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
         }
     }
 
-    private StructuredExecuteReceipt ExecuteExportCore(
-        RuntimeClient client,
-        ExportId? exportId,
-        string? publicName,
-        StructuredPayload input)
-    {
-        EnterDriverGuard();
-        try
-        {
-            var root = Volatile.Read(ref _currentRoot);
-            var status = (RuntimeStatus)Volatile.Read(ref _status);
-            if (status == RuntimeStatus.Closed)
-            {
-                return new StructuredExecuteReceipt(
-                    ExecuteStatus.Closed, exportId, null, root.Now, root.Revision, root.Revision, null, null, "Runtime is closed.");
-            }
-
-            if (status == RuntimeStatus.Faulted)
-            {
-                return new StructuredExecuteReceipt(
-                    ExecuteStatus.Faulted, exportId, null, root.Now, root.Revision, root.Revision, null, null, _lastFaultDiagnostic ?? "Runtime is faulted.");
-            }
-
-            if (!TryPrepareExportCommandInternal(
-                    client,
-                    exportId,
-                    publicName,
-                    input,
-                    isImmediateExecute: true,
-                    dueAt: default,
-                    out var prepared,
-                    out var resolvedExportId,
-                    out var validationError))
-            {
-                return new StructuredExecuteReceipt(
-                    ExecuteStatus.Rejected, resolvedExportId, null, root.Now, root.Revision, root.Revision, null, null, validationError);
-            }
-
-            var admission = AdmitPreparedWithoutDriverGuard(prepared!);
-            if (admission.Status != AdmissionStatus.Accepted || admission.WorkId is null)
-            {
-                var mapped = MapAdmissionFailureToExecuteStatus(admission.Status);
-                return new StructuredExecuteReceipt(
-                    mapped, resolvedExportId, null, admission.Now, admission.Revision, admission.Revision, null, null, admission.Diagnostic);
-            }
-
-            return DrainImmediateWorkToStructuredReceipt(
-                resolvedExportId,
-                admission.WorkId.Value,
-                admission.Revision,
-                admission.Now);
-        }
-        finally
-        {
-            ExitDriverGuard();
-        }
-    }
-
-    private ExecuteReceipt<TResult> DrainImmediateWorkToTypedReceipt<TResult>(
+    private ExecuteReceipt DrainImmediateWorkToReceipt(
         WorkId workId,
         Revision admissionRevision,
         LogicalInstant instantTarget)
@@ -1041,12 +732,12 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
 
             if (detail.SettledWorkId == workId)
             {
-                return BuildSettledExecuteReceipt<TResult>(workId, admissionRevision, detail);
+                return detail.ToExecuteReceipt(admissionRevision);
             }
 
             if (detail.Receipt.StopReason == ExecutionStopReason.Faulted)
             {
-                return new ExecuteReceipt<TResult>(
+                return new ExecuteReceipt(
                     ExecuteStatus.Faulted,
                     workId,
                     detail.Receipt.Now,
@@ -1064,7 +755,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
                     ? ExecuteStatus.Closed
                     : ExecuteStatus.BudgetExhausted;
 
-                return new ExecuteReceipt<TResult>(
+                return new ExecuteReceipt(
                     stopStatus,
                     workId,
                     detail.Receipt.Now,
@@ -1078,7 +769,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
 
             if (!Volatile.Read(ref _currentRoot).PendingWork.TryGet(workId, out _))
             {
-                return new ExecuteReceipt<TResult>(
+                return new ExecuteReceipt(
                     ExecuteStatus.Cancelled,
                     workId,
                     detail.Receipt.Now,
@@ -1092,7 +783,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
         }
 
         var current = Volatile.Read(ref _currentRoot);
-        return new ExecuteReceipt<TResult>(
+        return new ExecuteReceipt(
             ExecuteStatus.BudgetExhausted,
             workId,
             current.Now,
@@ -1102,83 +793,6 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             Result: default,
             Rejection: null,
             Diagnostic: $"Execute exceeded MaxStepsPerAdvance ({_options.MaxStepsPerAdvance}) while draining preceding due work at {instantTarget}.");
-    }
-
-    private StructuredExecuteReceipt DrainImmediateWorkToStructuredReceipt(
-        ExportId? exportId,
-        WorkId workId,
-        Revision admissionRevision,
-        LogicalInstant instantTarget)
-    {
-        var steps = 0;
-        while (steps < _options.MaxStepsPerAdvance)
-        {
-            var detail = StepWithoutDriverGuard(instantTarget);
-            steps++;
-
-            if (detail.SettledWorkId == workId)
-            {
-                return BuildSettledStructuredExecuteReceipt(exportId, workId, admissionRevision, detail);
-            }
-
-            if (detail.Receipt.StopReason == ExecutionStopReason.Faulted)
-            {
-                return new StructuredExecuteReceipt(
-                    ExecuteStatus.Faulted,
-                    exportId,
-                    workId,
-                    detail.Receipt.Now,
-                    admissionRevision,
-                    detail.Receipt.Revision,
-                    Result: null,
-                    Rejection: detail.Rejection,
-                    Diagnostic: detail.Receipt.Diagnostic);
-            }
-
-            if (detail.Receipt.StopReason != ExecutionStopReason.StepExecuted)
-            {
-                var stopStatus = detail.Receipt.StopReason == ExecutionStopReason.Closed
-                    ? ExecuteStatus.Closed
-                    : ExecuteStatus.BudgetExhausted;
-
-                return new StructuredExecuteReceipt(
-                    stopStatus,
-                    exportId,
-                    workId,
-                    detail.Receipt.Now,
-                    admissionRevision,
-                    detail.Receipt.Revision,
-                    Result: null,
-                    Rejection: null,
-                    Diagnostic: detail.Receipt.Diagnostic);
-            }
-
-            if (!Volatile.Read(ref _currentRoot).PendingWork.TryGet(workId, out _))
-            {
-                return new StructuredExecuteReceipt(
-                    ExecuteStatus.Cancelled,
-                    exportId,
-                    workId,
-                    detail.Receipt.Now,
-                    admissionRevision,
-                    detail.Receipt.Revision,
-                    Result: null,
-                    Rejection: null,
-                    Diagnostic: $"WorkId '{workId}' was cancelled by an earlier due work item before execution.");
-            }
-        }
-
-        var current = Volatile.Read(ref _currentRoot);
-        return new StructuredExecuteReceipt(
-            ExecuteStatus.BudgetExhausted,
-            exportId,
-            workId,
-            current.Now,
-            admissionRevision,
-            current.Revision,
-            Result: null,
-            Rejection: null,
-            Diagnostic: $"ExecuteExport exceeded MaxStepsPerAdvance ({_options.MaxStepsPerAdvance}) while draining preceding due work at {instantTarget}.");
     }
 
     private AdmissionReceipt AdmitPreparedWithoutDriverGuard(PreparedWorkRequest prepared)
@@ -1226,38 +840,30 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
         }
 
         // 依 R31-D07：公共 Schedule 接纳时即校验当前动态可用性（未来不再可用时仍会在到期执行前复核消费）。
-        if (!prepared.IsImmediateExecute && prepared.IsPublicPath && prepared.ExportId.HasValue &&
-            _transactionRegistry.Catalog.TryGetExportById(prepared.ExportId.Value, out var exportEntry) &&
-            exportEntry is not null)
+        // 1. 此时只有当前驱动者可以发布新根。非法输入不会消耗工作号或版本。
+        //    Execute 服从同刻 FIFO，排在前面的动作可能改变可用性，因此到结算才判定动态条件。
+        try
         {
-            var eval = _transactionRegistry.Catalog.EvaluateAvailability(
-                exportEntry,
-                prepared.Caller,
-                CapabilityAccessModes.Schedule,
-                root.State,
-                root.Now,
-                root.Revision,
-                this);
-
-            if (eval.IsProtocolViolation)
+            if (!_transactionRegistry.ValidateInput(prepared.Handle, prepared.Args, this))
             {
-                var diag = eval.Diagnostic ?? $"Availability predicate protocol violation on '{exportEntry.Name}'.";
-                EnterFaultedState(diag);
-                return new AdmissionReceipt(AdmissionStatus.Faulted, null, root.Now, root.Revision, null, diag);
+                return BuildPreAdmissionFailure(root, "Invalid input.");
             }
 
-            if (!eval.IsAvailable)
+            if (!prepared.IsImmediateExecute && !_transactionRegistry.IsAvailable(prepared.Caller, prepared.Handle,
+                CapabilityAccessModes.Schedule, root.State, root.Now, root.Revision, this))
             {
-                return new AdmissionReceipt(
-                    AdmissionStatus.Rejected,
-                    null,
-                    root.Now,
-                    root.Revision,
-                    null,
-                    $"Export '{exportEntry.Name}' is currently unavailable for Schedule.");
+                return BuildPreAdmissionFailure(root, "Capability unavailable for Schedule.");
             }
         }
+        catch (Exception)
+        {
+            // 2. 验证器异常或重入属于协议故障。回执不能泄漏回调内部异常或数据。
+            const string diagnostic = "Admission callback protocol violation.";
+            EnterFaultedState(diagnostic);
+            return new AdmissionReceipt(AdmissionStatus.Faulted, null, root.Now, root.Revision, null, diagnostic);
+        }
 
+        // 3. 容量和算术边界通过后才分配身份，构造不可变索引，最后一次发布。
         if (root.PendingWork.Count >= _options.MaxPendingWork)
         {
             return new AdmissionReceipt(
@@ -1295,27 +901,24 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
         }
 
         var nextSequence = checked(root.OrderSequence + 1);
-        var effectivePolicy = prepared.RejectionPolicyOverride ?? prepared.Token.DefaultRejectionPolicy;
+        var effectivePolicy = prepared.RejectionPolicyOverride ?? prepared.Handle.DefaultRejectionPolicy;
         var issuerKind = prepared.Caller.Kind == CallerPrincipalKind.Owner
             ? WorkIssuerKind.Owner
             : WorkIssuerKind.External;
         var issuer = new WorkIssuer(
             issuerKind,
             prepared.Caller,
-            prepared.Caller,
-            prepared.IsPublicPath,
-            prepared.ExportId);
+            prepared.Caller);
 
         var entry = new PendingWorkEntry(
             workId,
-            prepared.Token,
-            prepared.FrozenArgs,
+            prepared.Handle,
+            prepared.Args,
             new WorkOrderKey(effectiveDueAt, nextSequence),
             issuer,
             effectivePolicy,
             causeWorkId: null,
-            isImmediateExecute: prepared.IsImmediateExecute,
-            encodeStructuredResult: prepared.EncodeStructuredResult);
+            isImmediateExecute: prepared.IsImmediateExecute);
 
         var updatedPending = root.PendingWork.Add(entry);
         var nextRevision = new Revision(checked(root.Revision.Value + 1));
@@ -1324,7 +927,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             root.Now,
             CommitSource.Admission,
             workId,
-            prepared.Token,
+            prepared.Handle,
             TransactionOutcome.Committed,
             Rejection: null,
             Diagnostic: null);
@@ -1445,7 +1048,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
         return new CancelReceipt(CancelStatus.Cancelled, workId, nextRoot.Now, nextRoot.Revision, record, null);
     }
 
-    private StepExecutionDetail StepWithoutDriverGuard(LogicalInstant target)
+    private DriverStepResult StepWithoutDriverGuard(LogicalInstant target)
     {
         var currentRoot = Volatile.Read(ref _currentRoot);
         var status = (RuntimeStatus)Volatile.Read(ref _status);
@@ -1458,7 +1061,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
                 currentRoot.Revision,
                 Commit: null,
                 Diagnostic: "Runtime is closed.");
-            return new StepExecutionDetail(closedReceipt, null, null, null, false, null, null);
+            return new DriverStepResult(closedReceipt, null, null, null, false, null);
         }
 
         if (status == RuntimeStatus.Faulted)
@@ -1469,7 +1072,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
                 currentRoot.Revision,
                 Commit: null,
                 Diagnostic: _lastFaultDiagnostic ?? "Runtime is faulted.");
-            return new StepExecutionDetail(faultReceipt, null, null, null, false, null, null);
+            return new DriverStepResult(faultReceipt, null, null, null, false, null);
         }
 
         if (target < currentRoot.Now)
@@ -1537,7 +1140,7 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
         _ => ExecuteStatus.Rejected
     };
 
-    private static ExecuteReceipt<TResult> BuildFailedExecuteAdmission<TResult>(AdmissionReceipt admission) =>
+    private static ExecuteReceipt BuildFailedExecuteAdmission(AdmissionReceipt admission) =>
         new(
             MapAdmissionFailureToExecuteStatus(admission.Status),
             WorkId: null,
@@ -1548,97 +1151,6 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
             Result: default,
             Rejection: null,
             Diagnostic: admission.Diagnostic);
-
-    private static ExecuteReceipt<TResult> BuildSettledExecuteReceipt<TResult>(
-        WorkId workId,
-        Revision admissionRevision,
-        StepExecutionDetail detail)
-    {
-        if (detail.WorkOutcome == TransactionOutcome.Committed)
-        {
-            return new ExecuteReceipt<TResult>(
-                ExecuteStatus.Committed,
-                workId,
-                detail.Receipt.Now,
-                admissionRevision,
-                detail.Receipt.Revision,
-                HasResult: detail.HasIsolatedResult,
-                Result: detail.HasIsolatedResult ? (TResult?)detail.IsolatedResult : default,
-                Rejection: null,
-                Diagnostic: null);
-        }
-
-        if (detail.WorkOutcome == TransactionOutcome.Rejected)
-        {
-            return new ExecuteReceipt<TResult>(
-                ExecuteStatus.Rejected,
-                workId,
-                detail.Receipt.Now,
-                admissionRevision,
-                detail.Receipt.Revision,
-                HasResult: false,
-                Result: default,
-                Rejection: detail.Rejection,
-                Diagnostic: detail.Receipt.Diagnostic);
-        }
-
-        return new ExecuteReceipt<TResult>(
-            ExecuteStatus.Faulted,
-            workId,
-            detail.Receipt.Now,
-            admissionRevision,
-            detail.Receipt.Revision,
-            HasResult: false,
-            Result: default,
-            Rejection: detail.Rejection,
-            Diagnostic: detail.Receipt.Diagnostic);
-    }
-
-    private static StructuredExecuteReceipt BuildSettledStructuredExecuteReceipt(
-        ExportId? exportId,
-        WorkId workId,
-        Revision admissionRevision,
-        StepExecutionDetail detail)
-    {
-        if (detail.WorkOutcome == TransactionOutcome.Committed)
-        {
-            return new StructuredExecuteReceipt(
-                ExecuteStatus.Committed,
-                exportId,
-                workId,
-                detail.Receipt.Now,
-                admissionRevision,
-                detail.Receipt.Revision,
-                detail.StructuredResult,
-                Rejection: null,
-                Diagnostic: null);
-        }
-
-        if (detail.WorkOutcome == TransactionOutcome.Rejected)
-        {
-            return new StructuredExecuteReceipt(
-                ExecuteStatus.Rejected,
-                exportId,
-                workId,
-                detail.Receipt.Now,
-                admissionRevision,
-                detail.Receipt.Revision,
-                Result: null,
-                Rejection: detail.Rejection,
-                Diagnostic: detail.Receipt.Diagnostic);
-        }
-
-        return new StructuredExecuteReceipt(
-            ExecuteStatus.Faulted,
-            exportId,
-            workId,
-            detail.Receipt.Now,
-            admissionRevision,
-            detail.Receipt.Revision,
-            Result: null,
-            Rejection: detail.Rejection,
-            Diagnostic: detail.Receipt.Diagnostic);
-    }
 
     private void PublishCommittedRoot(CommitRoot nextRoot, CommitRecord? record)
     {
@@ -1665,22 +1177,25 @@ public sealed class KernelRuntime : IWorkSerialIssuer, ICallbackScopeTracker, ID
     {
         CheckCallbackReentrancyAndPoisonIfActive();
 
-        var activeLease = Volatile.Read(ref _activeDriverLease);
-        if (activeLease is not null && !ReferenceEquals(activeLease, callerLease))
-        {
-            throw new InvalidOperationException(
-                "KernelRuntime is exclusively leased by an active KernelDriverLease; direct driver calls are forbidden.");
-        }
-
+        // 2. 先取得单驱动权再比较租约。检查在前会让未持租约者在检查与交换之间穿过新租约。
         if (Interlocked.CompareExchange(ref _driverActive, 1, 0) != 0)
         {
-            throw new InvalidOperationException(
-                "Concurrent cross-thread driver calls into KernelRuntime are forbidden.");
+            throw new InvalidOperationException("Concurrent cross-thread driver calls into KernelRuntime are forbidden.");
+        }
+
+        if (!ReferenceEquals(Volatile.Read(ref _activeDriverLease), callerLease))
+        {
+            ExitDriverGuard();
+            throw new InvalidOperationException("Driver lease mismatch. Only the active lease may drive the runtime.");
         }
     }
 
-    private void CheckCallbackReentrancyAndPoisonIfActive()
+    void ICallbackScopeTracker.CheckCallbackReentrancyAndPoisonIfActive() =>
+        CheckCallbackReentrancyAndPoisonIfActive();
+
+    internal void CheckCallbackReentrancyAndPoisonIfActive()
     {
+        _scope.EnsureOutsideValidation();
         Action<Exception>[]? activeHandlers = null;
         var threadId = Environment.CurrentManagedThreadId;
         lock (_callbackScopeSync)

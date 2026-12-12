@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Avls.Framework/Avls.Framework.csproj" />
+    <ProjectReference Include="../../src/Avls.Framework.Generators/Avls.Framework.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

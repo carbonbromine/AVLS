@@ -15,7 +15,30 @@ namespace Avls.Kernel.Foundation.Transactions;
 /// </summary>
 /// <param name="Name">约束诊断名称。</param>
 /// <param name="Validator">接收纯只读对比视图并验证领域不变式的委托；违背时应抛出异常。</param>
-internal sealed record FinalConstraintEntry(string Name, Action<TransactionValidationView> Validator);
+/// <param name="Reader">受限约束读取方；仅可信全局约束使用空身份。</param>
+internal sealed record FinalConstraintEntry(string Name, Action<TransactionValidationView> Validator, OwnerId? Reader = null)
+{
+    internal void Validate(CommitRoot before, StateStore current, LogicalInstant now, Revision revision,
+        ImmutableSortedSet<StateHandle> writtenKeys, Action<string> onViolation, ICallbackScopeTracker? tracker = null)
+    {
+        // 1. 独立创建视图并按约束身份过滤已写集合，防止借元数据读到其他所有者的私有槽位名。
+        var threadId = Environment.CurrentManagedThreadId;
+        var oldView = new ScopedReadOnlyStateView(before.Scope, before.Now, before.Revision,
+            before.State, Reader, threadId, onViolation, tracker);
+        var newView = new ScopedReadOnlyStateView(before.Scope, now, revision, current, Reader, threadId, onViolation, tracker);
+        try
+        {
+            var visible = Reader is null ? writtenKeys : writtenKeys.Where(newView.CanRead).ToImmutableSortedSet();
+            Validator(new TransactionValidationView(oldView, newView, visible, before.Scope, onViolation));
+        }
+        finally
+        {
+            // 2. 在执行下一项约束前立刻失效，禁止两个不同身份通过捕获互相借权。
+            oldView.Invalidate();
+            newView.Invalidate();
+        }
+    }
+}
 
 /// <summary>
 /// 提供给纯最终约束回调的只读提交前后对比视图（无任何写、调度或子事务调用能力）。
@@ -36,13 +59,13 @@ public sealed class TransactionValidationView
     internal TransactionValidationView(
         ScopedReadOnlyStateView before,
         ScopedReadOnlyStateView current,
-        ImmutableSortedSet<StateKeyId> writtenKeys,
+        ImmutableSortedSet<StateHandle> writtenKeys,
         RuntimeScopeToken scope,
         Action<string>? onViolation)
     {
         _before = before;
         _current = current;
-        WrittenKeys = writtenKeys;
+        _writtenKeys = writtenKeys;
         _scope = scope;
         _onViolation = onViolation;
     }
@@ -50,38 +73,39 @@ public sealed class TransactionValidationView
     /// <summary>
     /// 获取事务执行前已提交基线根的只读状态视图。
     /// </summary>
-    public IReadOnlyStateView Before => _before;
+    public IReadOnlyStateView Before { get { _before.EnsureActive(); return _before; } }
 
     /// <summary>
     /// 获取本次事务草稿全部修改完成后的拟提交只读状态视图。
     /// </summary>
-    public IReadOnlyStateView Current => _current;
+    public IReadOnlyStateView Current { get { _current.EnsureActive(); return _current; } }
 
     /// <summary>
     /// 获取本次草稿中被写入过的全部状态槽位非泛型标识集合（按确定性序排列）。
     /// </summary>
-    public ImmutableSortedSet<StateKeyId> WrittenKeys { get; }
+    public ImmutableSortedSet<StateHandle> WrittenKeys { get { _current.EnsureActive(); return _writtenKeys; } }
+
+    private readonly ImmutableSortedSet<StateHandle> _writtenKeys;
 
     /// <summary>
-    /// 判断指定强类型状态键在本次事务草稿中是否曾被写入。
+    /// 判断指定状态键在本次事务草稿中是否曾被写入。
     /// </summary>
-    /// <typeparam name="T">状态槽位类型。</typeparam>
     /// <param name="key">待查询的状态键，必须属于当前运行实例。</param>
     /// <returns>若本次草稿至少对该槽位执行过一次 <c>Write</c>，返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
     /// <exception cref="ArgumentException">当 <paramref name="key"/> 未初始化或属于其他运行实例时抛出。</exception>
     /// <exception cref="InvalidOperationException">当约束视图已失效或发生跨线程访问时抛出。</exception>
-    public bool HasWritten<T>(StateKey<T> key)
+    public bool HasWritten(StateHandle key)
     {
         _before.EnsureActive();
         _current.EnsureActive();
 
         if (!key.IsValid || !ReferenceEquals(key.Scope, _scope))
         {
-            var error = $"StateKey '{key}' is uninitialized or belongs to a different runtime instance.";
+            const string error = "Invalid state handle.";
             _onViolation?.Invoke(error);
             throw new ArgumentException(error, nameof(key));
         }
 
-        return WrittenKeys.Contains(key.Id);
+        return WrittenKeys.Contains(key);
     }
 }

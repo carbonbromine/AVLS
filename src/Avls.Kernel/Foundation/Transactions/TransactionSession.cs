@@ -28,6 +28,9 @@ internal interface ICallbackScopeTracker
 
     /// <summary>从当前线程弹出最近压入的活跃回调违规处理器。</summary>
     void PopScope();
+
+    /// <summary>失效上下文被再次使用时，也通知同一实例在当前线程上仍存活的外层回调。</summary>
+    void CheckCallbackReentrancyAndPoisonIfActive();
 }
 
 /// <summary>
@@ -35,24 +38,12 @@ internal interface ICallbackScopeTracker
 /// </summary>
 internal interface ITransactionDispatcher
 {
-    /// <summary>在当前活跃会话的嵌套执行帧中同步调用目标事务，校验调用者权限、公共可用性并隔离入参及返回值。</summary>
-    TResult InvokeInSession<TArgs, TResult>(
+    /// <summary>校验发起者、触发权限、内容和动态门控；仅动态不可用时返回假，协议问题直接抛出。</summary>
+    bool ValidateSchedule(
         TransactionSession session,
         CallerPrincipal caller,
-        TransactionToken token,
-        TArgs args);
-
-    /// <summary>校验调用者调度权限（含公共路径的动态可用性）并冻结待安排工作项的输入参数。</summary>
-    object? ValidateAndFreezeArgsForSchedule(
-        TransactionSession session,
-        CallerPrincipal caller,
-        TransactionToken token,
-        object? args,
-        bool isPublicPath,
-        out bool effectiveIsPublicPath,
-        out ExportId? resolvedExportId,
-        out bool availabilityRejected,
-        out string? availabilityDiagnostic);
+        TransactionHandle handle,
+        EncodedValue args);
 }
 
 /// <summary>
@@ -155,6 +146,34 @@ internal sealed class TransactionSession
 
     internal ITransactionDispatcher Dispatcher => _dispatcher;
 
+    // 1. 只读回调不能通过捕获外层上下文绕过自身权限。暂停帧不产生新的事务或身份。
+    // 2. 失败先投毒，finally 只恢复调用方生命周期，不能撤销本次投毒。
+    internal T RunReadOnly<T>(Func<T> action)
+    {
+        _frames.TryPeek(out var parent);
+        if (parent is not null)
+        {
+            parent.IsActive = false;
+        }
+
+        try
+        {
+            return action();
+        }
+        catch (Exception ex)
+        {
+            Poison(ex);
+            throw;
+        }
+        finally
+        {
+            if (parent is not null)
+            {
+                parent.IsActive = true;
+            }
+        }
+    }
+
     internal bool IsFinalized => _finalized;
 
     internal bool IsPoisoned => _poisonFault is not null;
@@ -171,7 +190,7 @@ internal sealed class TransactionSession
     internal void Poison(Exception fault)
     {
         ArgumentNullException.ThrowIfNull(fault);
-        _poisonFault ??= fault;
+        Interlocked.CompareExchange(ref _poisonFault, fault, null);
     }
 
     /// <summary>
@@ -244,8 +263,9 @@ internal sealed class TransactionSession
         {
             return action(context);
         }
-        catch (TransactionRejectedException)
+        catch (TransactionRejectedException ex)
         {
+            MarkRejected(ex.Reason);
             throw;
         }
         catch (Exception ex)
@@ -290,15 +310,11 @@ internal sealed class TransactionSession
     internal WorkId StageSchedule(
         OwnerId issuerOwner,
         WorkIssuerKind issuerKind,
-        TransactionToken token,
-        object? args,
+        TransactionHandle token,
+        EncodedValue args,
         LogicalInstant dueAt,
         RejectionPolicy? rejectionPolicyOverride,
-        WorkId? causeWorkId,
-        bool isPublicPath = false,
-        ExportId? explicitExportId = null,
-        object? preFrozenArgs = null,
-        bool encodeStructuredResult = false)
+        WorkId? causeWorkId)
     {
         if (_finalized || Environment.CurrentManagedThreadId != OwnerThreadId)
         {
@@ -346,65 +362,32 @@ internal sealed class TransactionSession
             throw ex;
         }
 
-        object? frozenArgs;
-        bool effectiveIsPublicPath = isPublicPath;
-        ExportId? resolvedExportId = explicitExportId;
+        // 5. 授权与验证先于工作号签发。动态不可用沿用业务拒绝；其他异常不可降级为拒绝。
         WorkId workId;
-        if (preFrozenArgs is not null || (isPublicPath && explicitExportId is not null))
+        try
         {
-            frozenArgs = preFrozenArgs;
-            try
+            if (rejectionPolicyOverride is { } policy && !Enum.IsDefined(policy))
             {
-                workId = _workSerialIssuer.AllocateWorkId();
-            }
-            catch (Exception ex)
-            {
-                Poison(ex);
-                throw;
-            }
-        }
-        else
-        {
-            bool availabilityRejected;
-            string? availabilityDiagnostic;
-            try
-            {
-                frozenArgs = _dispatcher.ValidateAndFreezeArgsForSchedule(
-                    this,
-                    issuerPrincipal,
-                    token,
-                    args,
-                    isPublicPath,
-                    out effectiveIsPublicPath,
-                    out resolvedExportId,
-                    out availabilityRejected,
-                    out availabilityDiagnostic);
-            }
-            catch (Exception ex)
-            {
-                Poison(ex);
-                throw;
+                throw new ArgumentOutOfRangeException(nameof(rejectionPolicyOverride));
             }
 
-            if (availabilityRejected)
+            if (!RunReadOnly(() => _dispatcher.ValidateSchedule(this, issuerPrincipal, token, args)))
             {
-                var reason = new RejectionReason(
-                    "CAPABILITY_UNAVAILABLE",
-                    availabilityDiagnostic ?? $"Exported capability for '{token}' is currently unavailable.",
-                    token.Owner);
+                var reason = new RejectionReason("CAPABILITY_UNAVAILABLE", "Capability unavailable.", token.Owner);
                 MarkRejected(reason);
                 throw new TransactionRejectedException(reason);
             }
 
-            try
-            {
-                workId = _workSerialIssuer.AllocateWorkId();
-            }
-            catch (Exception ex)
-            {
-                Poison(ex);
-                throw;
-            }
+            workId = _workSerialIssuer.AllocateWorkId();
+        }
+        catch (TransactionRejectedException) when (IsRejected)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Poison(ex);
+            throw;
         }
 
         var nextSeq = checked(Draft.LastOrderSequence + 1);
@@ -413,13 +396,12 @@ internal sealed class TransactionSession
         var entry = new PendingWorkEntry(
             workId,
             token,
-            frozenArgs,
+            args,
             new WorkOrderKey(dueAt, nextSeq),
-            new WorkIssuer(issuerKind, issuerPrincipal, origin, effectiveIsPublicPath, resolvedExportId),
+            new WorkIssuer(issuerKind, issuerPrincipal, origin),
             effectivePolicy,
             causeWorkId,
-            isImmediateExecute: false,
-            encodeStructuredResult: encodeStructuredResult);
+            isImmediateExecute: false);
 
         Draft.CurrentPendingWork = Draft.CurrentPendingWork.Add(entry);
         Draft.LastOrderSequence = nextSeq;
@@ -432,7 +414,7 @@ internal sealed class TransactionSession
     internal SessionFinalizeResult FinalizeRoot(
         CommitSource source,
         WorkId? workId,
-        TransactionToken? transaction,
+        TransactionHandle? transaction,
         RejectionPolicy effectiveRejectionPolicy,
         bool incrementSameInstantWorkCount,
         bool resetSameInstantWorkCount = false)
@@ -529,37 +511,14 @@ internal sealed class TransactionSession
         }
 
         // 3. 在完整草稿上运行所有纯最终约束；使用受限只读视图并在 finally 立即失效，防止引用逃逸。
-        var beforeView = new ScopedReadOnlyStateView(
-            BeforeRoot.Scope,
-            BeforeRoot.Now,
-            BeforeRoot.Revision,
-            Draft.BeforeState,
-            reader: null,
-            OwnerThreadId,
-            msg => Poison(new InvalidOperationException(msg)));
-
-        var currentView = new ScopedReadOnlyStateView(
-            BeforeRoot.Scope,
-            Draft.Now,
-            PendingRevision,
-            Draft.CurrentState,
-            reader: null,
-            OwnerThreadId,
-            msg => Poison(new InvalidOperationException(msg)));
-
-        var validationView = new TransactionValidationView(
-            beforeView,
-            currentView,
-            Draft.WrittenKeys.ToImmutable(),
-            BeforeRoot.Scope,
-            msg => Poison(new InvalidOperationException(msg)));
-
+        var written = Draft.WrittenKeys.ToImmutable();
         _callbackScopeTracker?.PushScope(Poison);
         try
         {
             foreach (var constraint in _constraints)
             {
-                constraint.Validator(validationView);
+                constraint.Validate(BeforeRoot, Draft.CurrentState, Draft.Now, PendingRevision, written,
+                    msg => Poison(new InvalidOperationException(msg)), _callbackScopeTracker);
                 if (_poisonFault is not null)
                 {
                     break;
@@ -573,8 +532,6 @@ internal sealed class TransactionSession
         finally
         {
             _callbackScopeTracker?.PopScope();
-            beforeView.Invalidate();
-            currentView.Invalidate();
         }
 
         if (_poisonFault is not null)

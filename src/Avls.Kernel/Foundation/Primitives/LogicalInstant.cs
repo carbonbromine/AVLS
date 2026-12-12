@@ -5,7 +5,6 @@
 // ============================================================================
 
 using System.Globalization;
-using System.Text.Json.Serialization;
 
 namespace Avls.Kernel.Foundation.Primitives;
 
@@ -32,7 +31,6 @@ public readonly record struct LogicalInstant : IComparable<LogicalInstant>
     /// 使用指定的有符号 100 纳秒刻度构造 <see cref="LogicalInstant"/>。
     /// </summary>
     /// <param name="ticks">相对于逻辑时间轴原点的刻度值，允许全部 <see cref="long"/> 范围。</param>
-    [JsonConstructor]
     public LogicalInstant(long ticks)
     {
         Ticks = ticks;

@@ -1,3 +1,5 @@
+> **历史基线，已由 [Kernel R4 与 Framework V1](../architecture/kernel_r4_architecture.md) 替代。** 旧存储、泛型句柄、默认读权、结构化执行链、项目依赖及示例只对应当时的源码。当前接口见 [迁移指南](../dev/r4_migration.md)。
+
 # AVLS Kernel R3.1 实施与验收执行报告
 
 - **版本**：Kernel R3.1 / v1.0 实施验收

@@ -35,6 +35,57 @@ internal sealed class RuntimeScopeToken
     /// 获取关联的运行时诊断标识。
     /// </summary>
     internal RuntimeId RuntimeId { get; }
+
+    // 每个运行实例独立跟踪同步验证器所在的线程。只在调用的栈帧存活期间占用槽位，
+    // 其他线程仍可并发读取同一不可变快照，不能误投毒无关操作。
+    private readonly ThreadLocal<ValidationFrame?> _validation = new();
+
+    private sealed class ValidationFrame
+    {
+        internal bool Violated { get; set; }
+    }
+
+    internal void EnsureOutsideValidation()
+    {
+        if (_validation.Value is { } frame)
+        {
+            // 先记录不可逆的违规，再抛错。验证器即使自行吞掉异常也不能返回成功。
+            frame.Violated = true;
+            throw new InvalidOperationException("Runtime access from a payload validator is forbidden.");
+        }
+    }
+
+    internal bool Validate(EncodedValue? value, int maxBytes, PayloadValidator validator)
+    {
+        // 1. 空引用和超长输入不得进入受信任的验证回调，更不能先执行目标业务。
+        EnsureOutsideValidation();
+        if (value is null || value.Length > maxBytes)
+        {
+            return false;
+        }
+
+        // 2. 同一线程只允许一层验证。协议异常统一封装，防止伪造业务拒绝或泄露内容。
+        var frame = new ValidationFrame();
+        _validation.Value = frame;
+        try
+        {
+            var valid = validator(value);
+            if (frame.Violated)
+            {
+                throw new InvalidOperationException("Payload validator violated isolation.");
+            }
+
+            return valid;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("Payload validator failed.", ex);
+        }
+        finally
+        {
+            _validation.Value = null;
+        }
+    }
 }
 
 /// <summary>
@@ -49,7 +100,6 @@ internal sealed class RuntimeScopeToken
 /// 遵循与 <see cref="NamespaceId"/> 相同的纯 ASCII 分段命名文法。
 /// </para>
 /// </remarks>
-[KernelProvenImmutable]
 public readonly record struct RuntimeId : IComparable<RuntimeId>
 {
     private readonly string? _value;
@@ -141,7 +191,6 @@ public readonly record struct RuntimeId : IComparable<RuntimeId>
 /// 命名空间与名称仅用于诊断与注册防重，不构成跨实例权限推导依据。
 /// </para>
 /// </remarks>
-[KernelProvenImmutable]
 public readonly record struct OwnerId : IComparable<OwnerId>
 {
     internal OwnerId(

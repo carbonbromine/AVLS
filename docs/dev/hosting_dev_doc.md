@@ -3,7 +3,7 @@
 - **模块路径**：`src/Avls.Hosting/`
 - **程序集 / 命名空间**：`Avls.Hosting`
 - **所属层级**：Host / Adapter（内核外独立并发有界宿主程序集）
-- **状态**：Kernel R3.1 全新拆出并实现，通过 Release 零警告编译（`-warnaserror`）
+- **状态**：Kernel R4 单一编码载荷，通过 Release 零警告编译（`-warnaserror`）
 
 ---
 
@@ -14,8 +14,8 @@
 ```mermaid
 flowchart TD
     subgraph Callers["外部多线程调用方 / 模型与 I/O 适配器"]
-        C1["SubmitExecuteAsync / SubmitExecuteExportAsync"]
-        C2["SubmitScheduleAsync / SubmitScheduleExportAsync"]
+        C1["SubmitExecuteAsync"]
+        C2["SubmitScheduleAsync"]
         C3["SubmitCancelAsync / SubmitCancelAsAdminAsync"]
         C4["AdvanceToAsync / PumpOnce / TryClearFault / GrantExtraSameInstantWork / CloseAsync"]
     end
@@ -53,7 +53,7 @@ flowchart TD
 | `BoundedKernelHostOptions` | `public sealed record` | 五项配置均须严格 `> 0`：<br/>• `MaxIngressQueueCapacity = 1024`<br/>• `MaxIngressAdmissionsPerBatch = 32`<br/>• `MaxAdvanceStepsPerHostSlice = 32`<br/>• `DefaultMaxStepsPerAdvanceRequest = 1024`<br/>• `DefaultMaxCommitsPerAdvanceRequest = 2048` | 在 `BoundedKernelHost` 构造时经 `Validate()` 校验；与 `KernelRuntimeOptions` 完全解耦（R31-D01 / R31-D03） |
 | `BoundedKernelHost` | `public sealed : IDisposable` | 独占持有不可为 `null` 且未释放的 `KernelDriverLease`；提供 `(KernelDriverLease, options?, autoDrive)` 主构造与 `(KernelRuntime, options?, autoDrive)` 便捷构造（内部调用 `runtime.AcquireDriverLease()`） | 线程安全对外；`CloseAsync()` 幂等且在释放底层运行实例后自动调用 `_lease.Dispose()` |
 | `_ingressQueue` / `PendingIngressRequest` | `LinkedList<PendingIngressRequest>` | 处于 `Queued` 状态的物理节点总数严格满足 `_ingressQueue.Count <= MaxIngressQueueCapacity`；状态单向跃迁 `Queued -> Claimed / Cancelled / Closed` | 仅在短锁 `_queueSync` 内操作链表节点与状态；摘除或取消时立即 `ClearPayload()` 并返回 `CancellationTokenRegistration` 在锁外 `Dispose()` |
-| `_inFlightExecuteWaiters` | `Dictionary<WorkId, InFlightExecuteWaiter>` | 追踪已接纳进入内核但尚未结算的强类型（`TypedExecuteWaiter<TResult>`）与结构化（`StructuredExecuteWaiter`）立即执行请求 | 结算、被取消、停机故障或宿主关闭时必从映射移除并在锁外完成 `TaskCompletionSource`（启用 `RunContinuationsAsynchronously`） |
+| `_inFlightExecuteWaiters` | `Dictionary<WorkId, ExecuteWaiter>` | 追踪已接纳进入内核但尚未结算的编码立即执行请求 | 结算、被取消、停机故障或宿主关闭时必从映射移除并在锁外完成 `TaskCompletionSource`（启用 `RunContinuationsAsynchronously`） |
 | `ActiveAdvanceRequest` | `private sealed class` | 追踪当前唯一活跃 `AdvanceToAsync` 请求的 `Target`、`MaxSteps`、`MaxCommits`、`StartNow`、`StartRevision`、`StepsExecuted` 与连续 `_commits` 列表 | 任意时刻至多一个活跃 `AdvanceToAsync`；并发双推进立即抛出 `InvalidOperationException` |
 | `_sliceGate` / `_driverSignal` | `SemaphoreSlim(1, 1)` / `SemaphoreSlim(0)` | `_sliceGate` 串行化后台 `DriverLoopAsync`、手动 `PumpOnce`、`TryClearFault`、`GrantExtraSameInstantWork` 与 `CloseCoreAsync` 对 `_lease` 的全部驱动访问 | `_signalPending` 合并唤醒信号，避免无界释放 `_driverSignal` |
 
@@ -62,8 +62,8 @@ flowchart TD
 ## 3. 核心算法、并发安全、公平性与复杂度
 
 - **入队前隔离与物理槽位 O(1) 取消回收（F20）**：
-  - 所有 `SubmitExecute*` / `SubmitSchedule*` 在进入 `_queueSync` 之前先调用 `_lease.TryPrepare*` 完成绑定客户端作用域检查、静态授权、结构化 Schema 检验与参数冻结隔离，避免非法请求占用队列槽位。
-  - 入队后若 `CancellationToken` 触发，回调 `CancelQueuedRequest` 在短锁内 O(1) 将 `LinkedListNode` 从 `_ingressQueue` 物理移除、置状态为 `Cancelled`、调用 `PreparedWorkRequest.ClearPayload()` 立即释放冻结参数引用、解绑 `CancellationTokenRegistration`，随后**在锁外**释放注册句柄并完成任务。即使驱动长期阻塞，万次提交/取消也不会产生墓碑或内存泄漏。
+  - 所有 `SubmitExecute*` / `SubmitSchedule*` 在进入 `_queueSync` 之前先调用 `_lease.TryPrepare*` 完成绑定客户端作用域检查、静态授权、长度与策略检查。不可变字节可以直接传递。输入验证回调只在驱动的接纳安全点执行，绝不在队列锁内或提交线程执行。
+  - 入队后若 `CancellationToken` 触发，回调 `CancelQueuedRequest` 在短锁内 O(1) 将 `LinkedListNode` 从 `_ingressQueue` 物理移除、置状态为 `Cancelled`、调用 `请求节点的 ClearPayload()` 立即释放冻结参数引用、解绑 `CancellationTokenRegistration`，随后**在锁外**释放注册句柄并完成任务。即使驱动长期阻塞，万次提交/取消也不会产生墓碑或内存泄漏。
 - **两阶段切片与每步后安全点优先接纳（R31-F02 / F19 双向公平）**：
   1. **阶段 A（安全点有界接纳）**：在短锁内初始化活跃 `AdvanceToAsync` 的 `StartNow`/`StartRevision`（确保后续 `Commits` 连续覆盖本批提交），并摘取至多 `MaxIngressAdmissionsPerBatch` 条请求。锁外释放取消注册后逐条调用 `ProcessAdmissionInSlice`：
      - 若活跃 `AdvanceToAsync` 已耗尽 `MaxCommits` 总提交预算，先完结该推进请求（避免提交列表超界）；
@@ -94,10 +94,8 @@ flowchart TD
 | 公开入口 | 正常返回 | 前置失败 / 异常 / 拒绝 / 故障矩阵 | 说明 |
 |---|---|---|---|
 | `BoundedKernelHost(KernelDriverLease / KernelRuntime, options?, autoDrive)` | 构造完成的宿主实例 | 租约为 `null` 抛 `ArgumentNullException`；已释放租约抛 `ObjectDisposedException`；`runtime` 已被占用抛 `InvalidOperationException`；任意配置 `<= 0` 抛 `ArgumentOutOfRangeException` | `autoDrive: false` 禁用后台循环，供 `PumpOnce()` 确定性步进 |
-| `SubmitExecuteAsync<TArgs, TResult>(client, handle, args, ct)` | `Task<ExecuteReceipt<TResult>>` | 关闭返回 `Closed`；预取消返回 `Cancelled`；`TryPrepareExecute` 失败返回 `Rejected`；队满返回 `BudgetExhausted`；运行时故障/预算耗尽返回 `Faulted`/`BudgetExhausted`（保留已接纳 `WorkId`） | 绝不无限挂起在途任务 |
-| `SubmitExecuteExportAsync(client, exportId / publicName, input, ct)` | `Task<StructuredExecuteReceipt>` | 同上；公共导出未找到/未授权/Schema 非法在入队前返回 `Rejected`；执行期动态不可用走 `Rejected`（`CAPABILITY_UNAVAILABLE`） | 通过公共导出标识或精确名称提交结构化命令 |
-| `SubmitScheduleAsync<TArgs, TResult>(client, handle, args, dueAt, policyOverride?, ct)` | `Task<AdmissionReceipt>` | 关闭返回 `Closed`；预取消返回 `Cancelled`；静态鉴权/策略覆盖越权/参数隔离/`dueAt < Now`/公共不可用返回 `Rejected`；队满返回 `BudgetExhausted` | 接纳成功不等于已执行 |
-| `SubmitScheduleExportAsync(client, exportId, input, dueAt, ct)` | `Task<AdmissionReceipt>` | 同上；接纳安全点自动复核 `CapabilityAccessModes.Schedule` 动态可用性 | 返回 `AdmissionReceipt` |
+| `SubmitExecuteAsync(client, handle, args, ct)` | `Task<ExecuteReceipt>` | 关闭返回 `Closed`；预取消返回 `Cancelled`；`TryPrepareExecute` 失败返回 `Rejected`；队满返回 `BudgetExhausted`；运行时故障/预算耗尽返回 `Faulted`/`BudgetExhausted`（保留已接纳 `WorkId`） | 绝不无限挂起在途任务 |
+| `SubmitScheduleAsync(client, handle, args, dueAt, policyOverride?, ct)` | `Task<AdmissionReceipt>` | 关闭返回 `Closed`；预取消返回 `Cancelled`；静态鉴权/策略覆盖越权/输入验证失败/`dueAt < Now`/公共不可用返回 `Rejected`；队满返回 `BudgetExhausted` | 接纳成功不等于已执行 |
 | `SubmitCancelAsync(client, workId, ct)` / `SubmitCancelAsAdminAsync(workId, ct)` | `Task<CancelReceipt>` | 关闭返回 `Closed`；`ct` 取消排队请求将任务置为 Canceled；队满返回 `CancelStatus.Faulted` 附容量诊断；其余按内核 `Cancel` / `CancelAsAdmin` 语义返回 | 普通客户端仅可使用 `SubmitCancelAsync` |
 | `AdvanceToAsync(target, maxSteps?, maxCommits?, ct)` | `Task<AdvanceReceipt>` | `maxSteps`/`maxCommits <= 0` 或 `target < Now` 抛 `ArgumentOutOfRangeException`；并发双推进抛 `InvalidOperationException`；关闭/故障返回对应 `StopReason`；`ct` 取消置任务为 Canceled | 受双总预算约束（R31-F03），返回连续提交列表 |
 | `PumpOnce()` | `bool`（本切片是否处理了任何工作） | 若宿主已关闭返回 `false` | 同步获取 `_sliceGate` 执行单个完整切片 |
@@ -118,70 +116,30 @@ flowchart TD
 
 ## 6. 最小可编译接入示例
 
-以下示例演示使用 R3.1 真实 `Avls.Hosting` 与 `Avls.Kernel` API 构造独占宿主的绑定主体提交、公共导出异步执行、双预算异步推进、故障恢复与优雅关闭：
+引用 Avls.Hosting 和 Avls.Kernel，在启用隐式 using 的控制台中运行。先等待立即请求，再推进未来目标。配置在签发租约前检查，避免无效选项占用实例。
 
 ```csharp
 using Avls.Hosting;
 using Avls.Kernel.Foundation.Primitives;
+using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
 using Avls.Kernel.Runtime.Execution;
 
 var builder = new KernelRuntimeBuilder();
-var owner = builder.RegisterOwner(new NamespaceId("sim.core"), new SymbolName("worker"));
-var ext = builder.RegisterExternalPrincipal(new NamespaceId("ext.host"), new SymbolName("client"));
-var countKey = builder.RegisterState(owner, new SymbolName("count"), 0);
-
-var intSchema = StructuredSchema.Object([new StructuredPropertySchema("delta", StructuredSchema.Integer(minimum: 1))]);
-var intCodec = new DelegateStructuredCodec<int>(
-    el => el.TryGetProperty("delta", out var p) && p.TryGetInt32(out var v) ? (true, v, string.Empty) : (false, 0, "Invalid"),
-    v => StructuredPayload.FromJson($"{{\"count\":{v}}}"));
-
-var (_, incExport) = builder.RegisterTool<int, int>(
-    owner,
-    new NamespaceId("sim.core"),
-    new SymbolName("inc"),
-    (ctx, delta) =>
-    {
-        var next = ctx.Read(countKey) + delta;
-        ctx.Write(countKey, next);
-        return next;
-    },
-    TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
-    new ExportRegistrationOptions
-    {
-        PublicName = "worker.inc",
-        Description = "增加计数",
-        InputSchema = intSchema
-    },
-    intCodec,
-    intCodec);
-
-builder.GrantAccess(incExport, ext, CapabilityAccessModes.Execute | CapabilityAccessModes.Schedule);
-
+var owner = builder.RegisterOwner(new("example"), new("service"));
+var echo = builder.RegisterTransaction(owner, new("demo"), new("echo"),
+    (_, input) => input, TransactionPermissions.ExternalExecutable,
+    new(RejectionPolicy.Consumable, PayloadValidators.AnyBytes, PayloadValidators.AnyBytes));
 using var runtime = builder.Build();
-var client = runtime.CreateClient(ext);
-
-var hostOptions = new BoundedKernelHostOptions
-{
-    MaxIngressQueueCapacity = 1024,
-    MaxIngressAdmissionsPerBatch = 32,
-    MaxAdvanceStepsPerHostSlice = 32,
-    DefaultMaxStepsPerAdvanceRequest = 1024,
-    DefaultMaxCommitsPerAdvanceRequest = 2048
-};
-
-using var host = new BoundedKernelHost(runtime, hostOptions, autoDrive: false);
-var execTask = host.SubmitExecuteExportAsync(client, "worker.inc", StructuredPayload.FromJson("{\"delta\":5}"));
-var advanceTask = host.AdvanceToAsync(runtime.Now + TimeSpan.FromMinutes(1), maxSteps: 64, maxCommits: 128);
-
-while (host.PumpOnce()) { }
-
-var execReceipt = await execTask;
-var advanceReceipt = await advanceTask;
+var client = runtime.CreateClient(owner);
+var bytes = EncodedValue.CopyFrom([0xff, 0x00]);
+using var host = new BoundedKernelHost(runtime);
+var receipt = await host.SubmitExecuteAsync(client, echo, bytes);
+if (receipt.Status != ExecuteStatus.Committed) throw new InvalidOperationException();
+var progress = await host.AdvanceToAsync(new LogicalInstant(10));
+Console.WriteLine(progress.EndRevision);
 await host.CloseAsync();
 ```
-
----
 
 ## 7. 测试覆盖矩阵
 
@@ -198,10 +156,6 @@ await host.CloseAsync();
 
 ## 8. 版本演进记录
 
-- **2026-12-07（R3.1 新建程序集）**：
-  1. 依 **R31-D01** 与 **R31-D02** 将原位于 `Avls.Kernel.Runtime.Execution` 的 `BoundedKernelHost` 完整迁出至独立程序集 `src/Avls.Hosting/`，新增独立配置类型 `BoundedKernelHostOptions`，仅通过 `KernelDriverLease` 排他窄边界驱动 `KernelRuntime`；
-  2. 新增 **R31-F02** 单步后外部队列安全点即时检测，确保外部输入在紧邻下一逻辑安全点优先接纳；
-  3. 新增 **R31-F03** `AdvanceToAsync` 总步数（默认 1024）与总提交记录数（默认 2048）双预算约束；
-  4. 新增公共结构化导出提交入口 `SubmitExecuteExportAsync` / `SubmitScheduleExportAsync`，区分绑定客户端取消 `SubmitCancelAsync(client, workId)` 与管理员取消 `SubmitCancelAsAdminAsync(workId)`；
-  5. 暴露受 `_sliceGate` 与独占租约保护的 `TryClearFault(out string?)` 与 `GrantExtraSameInstantWork(int)`，使宿主托管实例可安全恢复故障与放宽同刻预算而无需释放租约；
-  6. 完整保留 Gate 2 修复的无 AB-BA 死锁 `CloseAsync()` 实现与 F20 物理槽位 O(1) 取消清理。
+R3.1 拆出独立有界宿主。R4 合并执行和调度的重复入口，所有 Execute 等待者按工作号使用一个结果类型，取消物理回收、双预算和关闭顺序保持。租约在已占用的直接驱动期间无法取得。
+
+控制入口调用 `KernelDriverLease.EnsureOutsideCallback()`，先通过内核现有线程栈判定重入，随后才允许等待切片、排队取消或改变关闭状态。否则回调内的 PumpOnce 会等待当前线程持有的门。见 `HostAndReentrancyR31Tests.C04_HostDefersValidationAndRejectsRecursiveControlBeforeWaiting`，同时验证超长载荷不占槽、排队取消不验证、合法长度的非法内容只在安全点拒绝。

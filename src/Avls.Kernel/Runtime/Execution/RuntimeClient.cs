@@ -66,44 +66,11 @@ public sealed class RuntimeClient
         _runtime.DiscoverForPrincipal(Principal, modeFilter);
 
     /// <summary>
-    /// 在当前最新已提交的一致快照上，按全局唯一公共名称解析一条对本主体已授权且当前可用的公共能力描述。
+    /// 以本绑定主体身份在最新已提交的一致快照上执行编码同步只读查询（零提交、零时间推进）。
     /// </summary>
-    /// <param name="publicName">公共导出名称（精确匹配）。</param>
-    /// <param name="descriptor">解析成功时输出隔离后的公共能力描述 DTO；否则为 <see langword="null"/>。</param>
-    /// <param name="modeFilter">可选的调用模式过滤掩码。</param>
-    /// <returns>存在、已授权且当前可用返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
-    public bool TryResolveExport(
-        string publicName,
-        out ExportDescriptor? descriptor,
-        CapabilityAccessModes modeFilter = CapabilityAccessModes.None) =>
-        _runtime.TryResolveExportForPrincipal(Principal, publicName, modeFilter, out descriptor);
-
-    /// <summary>
-    /// 以本绑定主体身份在最新已提交的一致快照上执行强类型同步只读查询（零提交、零时间推进）。
-    /// </summary>
-    /// <typeparam name="TArgs">查询输入参数类型。</typeparam>
-    /// <typeparam name="TResult">查询返回值类型。</typeparam>
-    /// <param name="handle">已注册的强类型查询句柄。</param>
+    /// <param name="handle">已注册的编码查询句柄。</param>
     /// <param name="args">查询输入参数。</param>
-    /// <returns>包含查询状态与隔离返回值的 <see cref="QueryReceipt{TResult}"/>。</returns>
-    public QueryReceipt<TResult> Query<TArgs, TResult>(QueryHandle<TArgs, TResult> handle, TArgs args) =>
+    /// <returns>包含查询状态与隔离返回值的 <see cref="QueryReceipt"/>。</returns>
+    public QueryReceipt Query(QueryHandle handle, EncodedValue args) =>
         _runtime.ExecuteQueryForPrincipal(Principal, handle, args);
-
-    /// <summary>
-    /// 以本绑定主体身份在最新已提交的一致快照上通过稳定 <see cref="ExportId"/> 执行结构化公共只读查询。
-    /// </summary>
-    /// <param name="exportId">目标公共查询导出标识。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <returns>结构化查询回执。</returns>
-    public StructuredQueryReceipt QueryExport(ExportId exportId, StructuredPayload input) =>
-        _runtime.ExecuteExportQueryForPrincipal(Principal, exportId, publicName: null, input);
-
-    /// <summary>
-    /// 以本绑定主体身份在最新已提交的一致快照上通过唯一公共名称执行结构化公共只读查询。
-    /// </summary>
-    /// <param name="publicName">目标公共查询导出名称。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <returns>结构化查询回执。</returns>
-    public StructuredQueryReceipt QueryExport(string publicName, StructuredPayload input) =>
-        _runtime.ExecuteExportQueryForPrincipal(Principal, exportId: null, publicName, input);
 }

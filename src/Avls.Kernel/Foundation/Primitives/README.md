@@ -1,3 +1,5 @@
+> **R3.1 历史笔记（fe9c585）**。下文保留原记录。R4 已替换双调用入口、存储和身份契约，当前开发请参考 [Primitives 手册](../../../../docs/dev/primitives_dev_doc.md) 和 [Dispatch 手册](../../../../docs/dev/dispatch_dev_doc.md)。
+
 # Kernel 1 Primitives
 第一部分主要定义了内核的基本原语和数据结构，后面的执行和装配都依赖这一层
 ## 时间模块

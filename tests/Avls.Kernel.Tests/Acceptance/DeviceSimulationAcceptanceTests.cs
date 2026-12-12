@@ -6,11 +6,11 @@
 // ============================================================================
 
 using System.Reflection;
-using System.Text.Json;
 using System.Xml.Linq;
 using Avls.DeviceSimulation;
 using Avls.Hosting;
 using Avls.Kernel.Foundation.Primitives;
+using static Avls.DeviceSimulation.DeviceWire;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
@@ -23,6 +23,9 @@ namespace Avls.Kernel.Tests.Acceptance;
 /// </summary>
 public sealed class DeviceSimulationAcceptanceTests
 {
+    private static string Name(ExportDescriptor descriptor) =>
+        "device." + (descriptor.Transaction?.Name ?? descriptor.Query!.Value.Name).Value;
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -95,12 +98,12 @@ public sealed class DeviceSimulationAcceptanceTests
         AdmissionReceipt diagSched = await host.SubmitScheduleAsync(
             scenario.OperatorClient,
             scenario.DiagnosticTx,
-            new DiagnosticCommandArgs(ExpectedMaxTemperatureC: 60.0, DiagnosticTag: "pre-maint"),
+            Encode(new DiagnosticCommandArgs(ExpectedMaxTemperatureC: 60.0, DiagnosticTag: "pre-maint")),
             t0800 + TimeSpan.FromMinutes(25));
         AdmissionReceipt maintSched = await host.SubmitScheduleAsync(
             scenario.OperatorClient,
             scenario.MaintenanceTx,
-            Unit.Value,
+            Empty,
             t0800 + TimeSpan.FromMinutes(30));
 
         Assert.Equal(AdmissionStatus.Accepted, diagSched.Status);
@@ -111,10 +114,10 @@ public sealed class DeviceSimulationAcceptanceTests
         Assert.Equal(ExecutionStopReason.Completed, adv0822.StopReason);
 
         StateSnapshot snap0822 = host.GetSnapshot();
-        Assert.True(snap0822.Read(scenario.ThermalKey).IsOverheated);
-        Assert.Equal(300.0, snap0822.Read(scenario.PowerKey).AvailableWatts, precision: 6);
-        Assert.Equal(300.0, snap0822.Read(scenario.PowerKey).AllocatedWatts, precision: 6);
-        Assert.Equal(DeviceOperatingMode.Cooling, snap0822.Read(scenario.ControllerKey).Mode);
+        Assert.True(ReadThermalState(snap0822.Read(scenario.ThermalKey)).IsOverheated);
+        Assert.Equal(300.0, ReadPowerSupplyState(snap0822.Read(scenario.PowerKey)).AvailableWatts, precision: 6);
+        Assert.Equal(300.0, ReadPowerSupplyState(snap0822.Read(scenario.PowerKey)).AllocatedWatts, precision: 6);
+        Assert.Equal(DeviceOperatingMode.Cooling, ReadControllerState(snap0822.Read(scenario.ControllerKey)).Mode);
 
         // 3. 推进至 09:00：检查 08:25 RejectionSettlement 与 08:30 Maintenance 恢复。
         AdvanceReceipt adv0900 = await host.AdvanceToAsync(t0800 + TimeSpan.FromMinutes(60));
@@ -122,18 +125,18 @@ public sealed class DeviceSimulationAcceptanceTests
         Assert.Contains(adv0900.Commits, c => c.Source == CommitSource.RejectionSettlement && c.Rejection?.Code == "temp-out-of-window");
 
         StateSnapshot snap0900 = host.GetSnapshot();
-        Assert.False(snap0900.Read(scenario.ThermalKey).IsOverheated);
-        Assert.Equal(1, snap0900.Read(scenario.ControllerKey).MaintenanceCycles);
-        Assert.Equal(DeviceOperatingMode.Processing, snap0900.Read(scenario.ControllerKey).Mode);
-        Assert.Equal(1000.0, snap0900.Read(scenario.PowerKey).AvailableWatts, precision: 6);
+        Assert.False(ReadThermalState(snap0900.Read(scenario.ThermalKey)).IsOverheated);
+        Assert.Equal(1, ReadControllerState(snap0900.Read(scenario.ControllerKey)).MaintenanceCycles);
+        Assert.Equal(DeviceOperatingMode.Processing, ReadControllerState(snap0900.Read(scenario.ControllerKey)).Mode);
+        Assert.Equal(1000.0, ReadPowerSupplyState(snap0900.Read(scenario.PowerKey)).AvailableWatts, precision: 6);
 
         // 4. 外部 Execute 注入突发供电上限收紧至 500W，验证立即同步降级并遵守硬上限。
-        ExecuteReceipt<Unit> surge = await host.SubmitExecuteAsync(scenario.OperatorClient, scenario.ExternalLoadSurgeTx, 500.0);
+        ExecuteReceipt surge = await host.SubmitExecuteAsync(scenario.OperatorClient, scenario.ExternalLoadSurgeTx, Encode(500.0));
         Assert.Equal(ExecuteStatus.Committed, surge.Status);
         StateSnapshot snapSurge = host.GetSnapshot();
-        Assert.Equal(500.0, snapSurge.Read(scenario.PowerKey).AvailableWatts, precision: 6);
-        Assert.Equal(500.0, snapSurge.Read(scenario.PowerKey).AllocatedWatts, precision: 6);
-        Assert.Equal(DeviceOperatingMode.Cooling, snapSurge.Read(scenario.ControllerKey).Mode);
+        Assert.Equal(500.0, ReadPowerSupplyState(snapSurge.Read(scenario.PowerKey)).AvailableWatts, precision: 6);
+        Assert.Equal(500.0, ReadPowerSupplyState(snapSurge.Read(scenario.PowerKey)).AllocatedWatts, precision: 6);
+        Assert.Equal(DeviceOperatingMode.Cooling, ReadControllerState(snapSurge.Read(scenario.ControllerKey)).Mode);
 
         await host.CloseAsync();
     }
@@ -156,9 +159,9 @@ public sealed class DeviceSimulationAcceptanceTests
         Assert.Equal(ExecutionStopReason.Completed, adv.StopReason);
 
         StateSnapshot snap = scenario.Runtime.GetSnapshot();
-        WearExtensionState wear = snap.Read(scenario.WearKey.Value);
-        PowerSupplyState power = snap.Read(scenario.PowerKey);
-        ControllerState ctrl = snap.Read(scenario.ControllerKey);
+        WearExtensionState wear = ReadWearExtensionState(snap.Read(scenario.WearKey.Value));
+        PowerSupplyState power = ReadPowerSupplyState(snap.Read(scenario.PowerKey));
+        ControllerState ctrl = ReadControllerState(snap.Read(scenario.ControllerKey));
 
         Assert.Equal(1, wear.AlertsTriggered);
         Assert.True(wear.WearUnits > 50.0);
@@ -170,7 +173,7 @@ public sealed class DeviceSimulationAcceptanceTests
     /// <summary>
     /// R31-L05（Case D）：验证私有过热/维护回调永不导出、Operator 与 Observer 双外部主体严格权限隔离、
     /// 温度演化自动隐藏 <c>device.adjust_power</c>、过热后到达的已调度调功率干净消费拒绝，
-    /// 以及维护恢复后同一 <see cref="ExportId"/> 重新开放且定义计数不变。
+    /// 以及维护恢复后同一 <see cref="TransactionHandle"/> 重新开放且定义计数不变。
     /// </summary>
     [Fact]
     public async Task R31_L05_CaseD_DeviceDynamicAvailabilityPrivateCallbacksAndDualPrincipalIsolation_ShouldPass()
@@ -192,7 +195,7 @@ public sealed class DeviceSimulationAcceptanceTests
         CapabilityCatalogSnapshot obsCatalog = scenario.ObserverClient.Discover();
         Assert.Equal(revBeforeDiscover, host.GetSnapshot().Revision);
 
-        string[] opStoppedNames = opStoppedCatalog.Exports.Select(e => e.Name).ToArray();
+        string[] opStoppedNames = opStoppedCatalog.Exports.Select(e => Name(e)).ToArray();
         Assert.Contains("device.start", opStoppedNames);
         Assert.Contains("device.get_temperature", opStoppedNames);
         Assert.DoesNotContain("device.adjust_power", opStoppedNames);
@@ -202,77 +205,77 @@ public sealed class DeviceSimulationAcceptanceTests
 
         // Observer 仅能发现只读查询 device.get_temperature，绝不能看到任何命令或私有回调。
         ExportDescriptor obsOnly = Assert.Single(obsCatalog.Exports);
-        Assert.Equal("device.get_temperature", obsOnly.Name);
+        Assert.Equal("device.get_temperature", Name(obsOnly));
         Assert.Equal(CapabilityAccessModes.Query, obsOnly.AllowedModes);
 
         // 2. Observer 查询温度成功且零 Revision 递增；Observer 尝试执行或调度任何命令或私有回调全部被拒。
-        StructuredQueryReceipt obsTempQuery = scenario.ObserverClient.QueryExport("device.get_temperature", StructuredPayload.EmptyObject);
+        QueryReceipt obsTempQuery = scenario.ObserverClient.Query(scenario.GetTemperatureHandle, Empty);
         Assert.Equal(QueryStatus.Succeeded, obsTempQuery.Status);
         Assert.Equal(revBeforeDiscover, host.GetSnapshot().Revision);
 
-        StructuredExecuteReceipt obsStartAttempt = await host.SubmitExecuteExportAsync(
+        ExecuteReceipt obsStartAttempt = await host.SubmitExecuteAsync(
             scenario.ObserverClient,
-            "device.start",
-            StructuredPayload.EmptyObject);
+            scenario.StartDeviceHandle,
+            Empty);
         Assert.Equal(ExecuteStatus.Rejected, obsStartAttempt.Status);
 
-        AdmissionReceipt obsSchedAttempt = await host.SubmitScheduleExportAsync(
+        AdmissionReceipt obsSchedAttempt = await host.SubmitScheduleAsync(
             scenario.ObserverClient,
-            scenario.AdjustPowerExportId,
-            StructuredPayload.FromJson("{\"targetPowerPercent\":80}"),
+            scenario.AdjustPowerHandle,
+            Encode(new AdjustPowerArgs(80)),
             t0800 + TimeSpan.FromMinutes(2));
         Assert.Equal(AdmissionStatus.Rejected, obsSchedAttempt.Status);
 
         // Operator 试图通过句柄直接触发私有 OnOverheat 或 OnMaintenanceCompleted 也必须被阻断。
-        ExecuteReceipt<Unit> opPrivateOverheatAttempt = await host.SubmitExecuteAsync(
+        ExecuteReceipt opPrivateOverheatAttempt = await host.SubmitExecuteAsync(
             scenario.OperatorClient,
             scenario.OnOverheatPrivateTx,
-            Unit.Value);
+            Empty);
         Assert.Equal(ExecuteStatus.Rejected, opPrivateOverheatAttempt.Status);
 
         AdmissionReceipt opPrivateMaintAttempt = await host.SubmitScheduleAsync(
             scenario.OperatorClient,
             scenario.OnMaintenanceCompletedPrivateTx,
-            Unit.Value,
+            Empty,
             t0800 + TimeSpan.FromMinutes(2));
         Assert.Equal(AdmissionStatus.Rejected, opPrivateMaintAttempt.Status);
 
-        // 3. Operator 启动设备 -> device.adjust_power 动态出现，定义数/导出数不变且 ExportId 与装配期一致。
-        StructuredExecuteReceipt startReceipt = await host.SubmitExecuteExportAsync(
+        // 3. Operator 启动设备 -> device.adjust_power 动态出现，定义数/导出数不变且 Handle 与装配期一致。
+        ExecuteReceipt startReceipt = await host.SubmitExecuteAsync(
             scenario.OperatorClient,
-            "device.start",
-            StructuredPayload.EmptyObject);
+            scenario.StartDeviceHandle,
+            Empty);
         Assert.Equal(ExecuteStatus.Committed, startReceipt.Status);
 
         CapabilityCatalogSnapshot opRunningCatalog = scenario.OperatorClient.Discover();
-        ExportDescriptor adjustDescriptorBefore = Assert.Single(opRunningCatalog.Exports, e => e.Name == "device.adjust_power");
-        Assert.Equal(scenario.AdjustPowerExportId, adjustDescriptorBefore.Id);
+        ExportDescriptor adjustDescriptorBefore = Assert.Single(opRunningCatalog.Exports, e => Name(e) == "device.adjust_power");
+        Assert.Equal(scenario.AdjustPowerHandle, adjustDescriptorBefore.Transaction!.Value);
         Assert.Equal(CapabilityAccessModes.Execute | CapabilityAccessModes.Schedule, adjustDescriptorBefore.AllowedModes);
         Assert.Equal(initialTxCount, scenario.Runtime.TransactionDefinitionCount);
         Assert.Equal(initialQueryCount, scenario.Runtime.QueryDefinitionCount);
         Assert.Equal(initialExportCount, scenario.Runtime.ExportCount);
 
         // Observer 即使在设备运行后依然无法看到或调用 device.adjust_power。
-        Assert.DoesNotContain(scenario.ObserverClient.Discover().Exports, e => e.Name == "device.adjust_power");
-        StructuredExecuteReceipt obsAdjustAttempt = await host.SubmitExecuteExportAsync(
+        Assert.DoesNotContain(scenario.ObserverClient.Discover().Exports, e => Name(e) == "device.adjust_power");
+        ExecuteReceipt obsAdjustAttempt = await host.SubmitExecuteAsync(
             scenario.ObserverClient,
-            scenario.AdjustPowerExportId,
-            StructuredPayload.FromJson("{\"targetPowerPercent\":70}"));
+            scenario.AdjustPowerHandle,
+            Encode(new AdjustPowerArgs(70)));
         Assert.Equal(ExecuteStatus.Rejected, obsAdjustAttempt.Status);
 
         // 4. 运行态立即调功率成功，并在 08:00 合法调度一条 08:15 调功率任务（晚于 08:10 预测过热时刻）。
-        StructuredExecuteReceipt immediateAdjust = await host.SubmitExecuteExportAsync(
+        ExecuteReceipt immediateAdjust = await host.SubmitExecuteAsync(
             scenario.OperatorClient,
-            adjustDescriptorBefore.Id,
-            StructuredPayload.FromJson("{\"targetPowerPercent\":75}"));
+            adjustDescriptorBefore.Transaction!.Value,
+            Encode(new AdjustPowerArgs(75)));
         Assert.Equal(ExecuteStatus.Committed, immediateAdjust.Status);
-        Assert.Equal(1, host.GetSnapshot().Read(scenario.DeviceKey).AdjustPowerExecutions);
-        Assert.Equal(75.0, host.GetSnapshot().Read(scenario.DeviceKey).PowerPercent, precision: 6);
+        Assert.Equal(1, ReadDeviceControlState(host.GetSnapshot().Read(scenario.DeviceKey)).AdjustPowerExecutions);
+        Assert.Equal(75.0, ReadDeviceControlState(host.GetSnapshot().Read(scenario.DeviceKey)).PowerPercent, precision: 6);
 
-        AdmissionReceipt scheduledAdjust = await host.SubmitScheduleExportAsync(
+        AdmissionReceipt scheduledAdjust = await host.SubmitScheduleAsync(
             scenario.OperatorClient,
-            adjustDescriptorBefore.Id,
-            StructuredPayload.FromJson("{\"targetPowerPercent\":90}"),
+            adjustDescriptorBefore.Transaction!.Value,
+            Encode(new AdjustPowerArgs(90)),
             t0800 + TimeSpan.FromMinutes(15));
         Assert.Equal(AdmissionStatus.Accepted, scheduledAdjust.Status);
 
@@ -280,21 +283,21 @@ public sealed class DeviceSimulationAcceptanceTests
         AdvanceReceipt adv0812 = await host.AdvanceToAsync(t0800 + TimeSpan.FromMinutes(12));
         Assert.Equal(ExecutionStopReason.Completed, adv0812.StopReason);
 
-        DeviceControlState state0812 = host.GetSnapshot().Read(scenario.DeviceKey);
+        DeviceControlState state0812 = ReadDeviceControlState(host.GetSnapshot().Read(scenario.DeviceKey));
         Assert.Equal(DeviceRunMode.Overheated, state0812.RunMode);
         Assert.Equal(DeviceMaintenanceState.InProgress, state0812.MaintenanceState);
         Assert.Equal(1, state0812.OverheatCount);
         Assert.Equal(0.0, state0812.PowerPercent, precision: 6);
 
-        Assert.DoesNotContain(scenario.OperatorClient.Discover().Exports, e => e.Name == "device.adjust_power");
+        Assert.DoesNotContain(scenario.OperatorClient.Discover().Exports, e => Name(e) == "device.adjust_power");
         Assert.Equal(initialTxCount, scenario.Runtime.TransactionDefinitionCount);
         Assert.Equal(initialExportCount, scenario.Runtime.ExportCount);
 
         // 过热态直接调用 device.adjust_power 干净拒绝，不使运行时进入故障态。
-        StructuredExecuteReceipt overheatedDirectAdjust = await host.SubmitExecuteExportAsync(
+        ExecuteReceipt overheatedDirectAdjust = await host.SubmitExecuteAsync(
             scenario.OperatorClient,
-            adjustDescriptorBefore.Id,
-            StructuredPayload.FromJson("{\"targetPowerPercent\":50}"));
+            adjustDescriptorBefore.Transaction!.Value,
+            Encode(new AdjustPowerArgs(50)));
         Assert.Equal(ExecuteStatus.Rejected, overheatedDirectAdjust.Status);
         Assert.Equal(RuntimeStatus.Running, host.Status);
 
@@ -305,40 +308,38 @@ public sealed class DeviceSimulationAcceptanceTests
         Assert.Contains(
             adv0816.Commits,
             c => c.Source == CommitSource.RejectionSettlement && c.Rejection?.Code == "CAPABILITY_UNAVAILABLE");
-        Assert.Equal(1, host.GetSnapshot().Read(scenario.DeviceKey).AdjustPowerExecutions);
+        Assert.Equal(1, ReadDeviceControlState(host.GetSnapshot().Read(scenario.DeviceKey)).AdjustPowerExecutions);
 
-        // 7. 推进至 08:21：08:20 私有 OnMaintenanceCompleted 自主触发恢复运行 -> 同一 ExportId 重新开放并可成功执行！
+        // 7. 推进至 08:21：08:20 私有 OnMaintenanceCompleted 自主触发恢复运行 -> 同一 Handle 重新开放并可成功执行！
         AdvanceReceipt adv0821 = await host.AdvanceToAsync(t0800 + TimeSpan.FromMinutes(21));
         Assert.Equal(ExecutionStopReason.Completed, adv0821.StopReason);
 
-        DeviceControlState state0821 = host.GetSnapshot().Read(scenario.DeviceKey);
+        DeviceControlState state0821 = ReadDeviceControlState(host.GetSnapshot().Read(scenario.DeviceKey));
         Assert.Equal(DeviceRunMode.Running, state0821.RunMode);
         Assert.Equal(DeviceMaintenanceState.Completed, state0821.MaintenanceState);
         Assert.Equal(1, state0821.MaintenanceCompletedCount);
 
         ExportDescriptor adjustDescriptorAfter = Assert.Single(
             scenario.OperatorClient.Discover().Exports,
-            e => e.Name == "device.adjust_power");
-        Assert.Equal(adjustDescriptorBefore.Id, adjustDescriptorAfter.Id);
+            e => Name(e) == "device.adjust_power");
+        Assert.Equal(adjustDescriptorBefore.Transaction!.Value, adjustDescriptorAfter.Transaction!.Value);
 
-        StructuredExecuteReceipt recoveredAdjust = await host.SubmitExecuteExportAsync(
+        ExecuteReceipt recoveredAdjust = await host.SubmitExecuteAsync(
             scenario.OperatorClient,
-            adjustDescriptorAfter.Id,
-            StructuredPayload.FromJson("{\"targetPowerPercent\":85}"));
+            adjustDescriptorAfter.Transaction!.Value,
+            Encode(new AdjustPowerArgs(85)));
         Assert.Equal(ExecuteStatus.Committed, recoveredAdjust.Status);
-        Assert.Equal(2, host.GetSnapshot().Read(scenario.DeviceKey).AdjustPowerExecutions);
-        Assert.Equal(85.0, host.GetSnapshot().Read(scenario.DeviceKey).PowerPercent, precision: 6);
+        Assert.Equal(2, ReadDeviceControlState(host.GetSnapshot().Read(scenario.DeviceKey)).AdjustPowerExecutions);
+        Assert.Equal(85.0, ReadDeviceControlState(host.GetSnapshot().Read(scenario.DeviceKey)).PowerPercent, precision: 6);
 
         // Observer 仍可只读观测恢复后的真实温度与维护统计。
-        StructuredQueryReceipt finalQuery = scenario.ObserverClient.QueryExport("device.get_temperature", StructuredPayload.EmptyObject);
+        QueryReceipt finalQuery = scenario.ObserverClient.Query(scenario.GetTemperatureHandle, Empty);
         Assert.Equal(QueryStatus.Succeeded, finalQuery.Status);
         Assert.NotNull(finalQuery.Result);
-        using (JsonDocument doc = finalQuery.Result.ParseDocument())
-        {
-            Assert.Equal("Running", doc.RootElement.GetProperty("runMode").GetString());
-            Assert.Equal(1, doc.RootElement.GetProperty("maintenanceCompletedCount").GetInt32());
-            Assert.Equal(85.0, doc.RootElement.GetProperty("powerPercent").GetDouble(), precision: 6);
-        }
+        var reading = ReadDeviceTemperatureReading(finalQuery.Result);
+        Assert.Equal(DeviceRunMode.Running, reading.RunMode);
+        Assert.Equal(1, reading.MaintenanceCompletedCount);
+        Assert.Equal(85.0, reading.PowerPercent, precision: 6);
 
         await host.CloseAsync();
     }

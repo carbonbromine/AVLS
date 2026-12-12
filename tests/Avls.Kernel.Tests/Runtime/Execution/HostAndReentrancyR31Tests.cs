@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Reflection;
 using Avls.Hosting;
 using Avls.Kernel.Foundation.Primitives;
+using static Avls.Kernel.Tests.Runtime.Execution.TestPayload;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
@@ -28,9 +29,69 @@ public sealed class HostAndReentrancyR31Tests
 {
     private static LogicalInstant Minutes(int m) => new(TimeSpan.FromMinutes(m).Ticks);
 
-    private static readonly IStructuredCodec<int> IntStructuredCodec = new DelegateStructuredCodec<int>(
-        elem => elem.TryGetInt32(out int v) ? (true, v, string.Empty) : (false, 0, "Expected int"),
-        v => StructuredPayload.FromJson(v.ToString(CultureInfo.InvariantCulture)));
+    /// <summary>入队只检查静态边界。安全点才触发验证器，回调不得借宿主控制入口等待自身或改写队列。</summary>
+    /// <returns>验证入队、取消、接纳拒绝和投毒回滚的任务。</returns>
+    [Fact]
+    public async Task C04_HostDefersValidationAndRejectsRecursiveControlBeforeWaiting()
+    {
+        int validations = 0;
+        int handlers = 0;
+        int rejected = 0;
+        Action? reenter = null;
+        var builder = new KernelRuntimeBuilder(new() { MaxEncodedValueBytes = 1 });
+        var owner = builder.RegisterOwner(new("demo"), new("actor"));
+        var handle = builder.RegisterTransaction(owner, new("demo"), new("ping"), (_, value) =>
+        {
+            handlers++;
+            reenter?.Invoke();
+            return value;
+        }, TransactionPermissions.ExternalExecutable, new(RejectionPolicy.Consumable,
+            bytes => { validations++; return bytes.Length == 1; }, PayloadValidators.AnyBytes));
+        using var runtime = builder.Build();
+        var client = runtime.CreateClient(owner);
+        using var host = new BoundedKernelHost(runtime, autoDrive: false);
+        var valid = EncodedValue.CopyFrom([1]);
+        Assert.Equal(ExecuteStatus.Rejected,
+            (await host.SubmitExecuteAsync(client, handle, EncodedValue.CopyFrom([1, 2]))).Status);
+        Assert.Equal(0, host.PendingIngressCount);
+        using var cancellation = new CancellationTokenSource();
+        var cancelled = host.SubmitExecuteAsync(client, handle, valid, cancellation.Token);
+        cancellation.Cancel();
+        Assert.Equal(ExecuteStatus.Cancelled, (await cancelled).Status);
+        var invalid = host.SubmitExecuteAsync(client, handle, EncodedValue.CopyFrom([]));
+        Assert.Equal(1, host.PendingIngressCount);
+        Assert.Equal(0, validations);
+        host.PumpOnce();
+        Assert.Equal(ExecuteStatus.Rejected, (await invalid).Status);
+        Assert.Equal(1, validations);
+        Assert.Equal(0, handlers);
+        Assert.Equal(Revision.Zero, runtime.Revision);
+
+        void Check(Action call)
+        {
+            try { call(); }
+            catch (InvalidOperationException) { rejected++; }
+        }
+        reenter = () =>
+        {
+            // 前两项不需等待切片。若守卫意外消失，提前退出以免后续自等待阻塞测试进程。
+            Check(() => _ = host.AdvanceToAsync(Minutes(1)));
+            Check(() => _ = host.SubmitCancelAsync(client, default));
+            if (rejected != 2) return;
+            Check(() => host.PumpOnce());
+            Check(() => host.TryClearFault(out _));
+            Check(() => host.GrantExtraSameInstantWork(1));
+            Check(() => _ = host.CloseAsync());
+        };
+        var receipt = host.SubmitExecuteAsync(client, handle, valid);
+        host.PumpOnce();
+        Assert.Equal(6, rejected);
+        Assert.Equal(ExecuteStatus.Faulted, (await receipt).Status);
+        Assert.Equal(2, validations);
+        Assert.Equal(1, handlers);
+        Assert.Equal(RuntimeStatus.Faulted, runtime.Status);
+        Assert.Single(runtime.GetPendingWorkSnapshot());
+    }
 
     /// <summary>
     /// R31-F01：验证 <c>Avls.Kernel</c> 与 <c>Avls.Hosting</c> 程序集物理拆分边界、排他
@@ -57,17 +118,18 @@ public sealed class HostAndReentrancyR31Tests
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sys"), new SymbolName("driver"));
         ExternalPrincipalId ext = builder.RegisterExternalPrincipal(new NamespaceId("ext"), new SymbolName("client"));
-        StateKey<int> valKey = builder.RegisterState(owner, new SymbolName("val"), 0);
-        TransactionHandle<int, int> setTx = builder.RegisterTransaction<int, int>(
+        StateHandle valKey = builder.RegisterState(owner, new SymbolName("val"), Pack(0), new(Valid<int>));
+        TransactionHandle setTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sys"),
             new SymbolName("set"),
-            (ctx, v) =>
+            FunctionOf<int, int>((ctx, v) =>
             {
-                ctx.Write(valKey, v);
+                ctx.Write(valKey, Pack(v));
                 return v;
-            },
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            }),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime runtime = builder.Build();
         RuntimeClient ownerClient = runtime.CreateClient(owner);
@@ -98,6 +160,9 @@ public sealed class HostAndReentrancyR31Tests
 
         // 3. 获取独占驱动租约后，直接驱动 KernelRuntime 全部被拒绝，且重复获取租约被拒绝。
         Assert.False(runtime.HasActiveDriverLease);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BoundedKernelHost(runtime, new() { MaxIngressQueueCapacity = 0 }));
+        Assert.False(runtime.HasActiveDriverLease);
         using (KernelDriverLease lease = runtime.AcquireDriverLease())
         {
             Assert.True(runtime.HasActiveDriverLease);
@@ -106,8 +171,8 @@ public sealed class HostAndReentrancyR31Tests
             Assert.Throws<InvalidOperationException>(() => runtime.AcquireDriverLease());
             Assert.Throws<InvalidOperationException>(() => runtime.Step(Minutes(1)));
             Assert.Throws<InvalidOperationException>(() => runtime.AdvanceTo(Minutes(1)));
-            Assert.Throws<InvalidOperationException>(() => runtime.Execute(ownerClient, setTx, 1));
-            Assert.Throws<InvalidOperationException>(() => runtime.Schedule(ownerClient, setTx, 1, Minutes(1)));
+            Assert.Throws<InvalidOperationException>(() => runtime.Execute(ownerClient, setTx, Pack(1)));
+            Assert.Throws<InvalidOperationException>(() => runtime.Schedule(ownerClient, setTx, Pack(1), Minutes(1)));
             Assert.Throws<InvalidOperationException>(() => runtime.Cancel(ownerClient, default));
             Assert.Throws<InvalidOperationException>(() => runtime.CancelAsAdmin(default));
             Assert.Throws<InvalidOperationException>(() => runtime.TryClearFault(out _));
@@ -115,20 +180,20 @@ public sealed class HostAndReentrancyR31Tests
             Assert.Throws<InvalidOperationException>(() => runtime.Close());
 
             // 经由窄租约自身可正常预备、接纳并单步驱动。
-            Assert.True(lease.TryPrepareExecute(ownerClient, setTx, 42, out PreparedWorkRequest? prepared, out _));
+            Assert.True(lease.TryPrepareExecute(ownerClient, setTx, Pack(42), out PreparedWorkRequest? prepared, out _));
             AdmissionReceipt adm = lease.AdmitPrepared(prepared!);
             Assert.Equal(AdmissionStatus.Accepted, adm.Status);
             DriverStepResult stepRes = lease.Step(t0);
             Assert.Equal(ExecutionStopReason.StepExecuted, stepRes.Receipt.StopReason);
-            Assert.Equal(42, stepRes.IsolatedResult);
-            Assert.Equal(42, lease.GetSnapshot().Read(valKey));
+            Assert.Equal(42, stepRes.Result.Unpack<int>());
+            Assert.Equal(42, lease.GetSnapshot().Read(valKey).Unpack<int>());
         }
 
         // 4. 释放租约后恢复直接驱动权限，且已释放租约拒绝后续操作。
         Assert.False(runtime.HasActiveDriverLease);
-        ExecuteReceipt<int> directReceipt = runtime.Execute(ownerClient, setTx, 99);
+        ExecuteReceipt directReceipt = runtime.Execute(ownerClient, setTx, Pack(99));
         Assert.Equal(ExecuteStatus.Committed, directReceipt.Status);
-        Assert.Equal(99, runtime.GetSnapshot().Read(valKey));
+        Assert.Equal(99, runtime.GetSnapshot().Read(valKey).Unpack<int>());
 
         KernelDriverLease lease2 = runtime.AcquireDriverLease();
         lease2.Dispose();
@@ -157,28 +222,29 @@ public sealed class HostAndReentrancyR31Tests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("clock"));
-        StateKey<int> seqCounterKey = builder.RegisterState(owner, new SymbolName("seq"), 0);
+        StateHandle seqCounterKey = builder.RegisterState(owner, new SymbolName("seq"), Pack(0), new(Valid<int>));
 
         var step1Entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var allowStep1Exit = new ManualResetEventSlim(false);
         var executionOrderAtT1 = new List<string>();
         var firstBoundaryObserved = false;
 
-        TransactionHandle<string, LogicalInstant> recordTx = builder.RegisterTransaction<string, LogicalInstant>(
+        TransactionHandle recordTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("record"),
-            (ctx, label) =>
+            FunctionOf<string, long>((ctx, label) =>
             {
-                ctx.Write(seqCounterKey, ctx.Read(seqCounterKey) + 1);
+                ctx.Write(seqCounterKey, Pack(ctx.Read(seqCounterKey).Unpack<int>() + 1));
                 if (ctx.Now == t1)
                 {
                     executionOrderAtT1.Add(label);
                 }
 
-                return ctx.Now;
-            },
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+                return ctx.Now.Ticks;
+            }),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<string>, Valid<long>));
 
         builder.RegisterEvolution(owner, (ctx, interval) =>
         {
@@ -206,7 +272,7 @@ public sealed class HostAndReentrancyR31Tests
         var initScheds = new List<Task<AdmissionReceipt>>();
         for (int m = 1; m <= 10; m++)
         {
-            initScheds.Add(host.SubmitScheduleAsync(client, recordTx, $"sched_t{m}", Minutes(m)));
+            initScheds.Add(host.SubmitScheduleAsync(client, recordTx, Pack($"sched_t{m}"), Minutes(m)));
         }
 
         AdmissionReceipt[] initReceipts = await Task.WhenAll(initScheds).WaitAsync(TimeSpan.FromSeconds(5));
@@ -216,24 +282,24 @@ public sealed class HostAndReentrancyR31Tests
         Task<AdvanceReceipt> advanceTask = host.AdvanceToAsync(t10);
         await step1Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Task<ExecuteReceipt<LogicalInstant>> midExecuteTask = host.SubmitExecuteAsync(client, recordTx, "external_exec_after_step1");
+        Task<ExecuteReceipt> midExecuteTask = host.SubmitExecuteAsync(client, recordTx, Pack("external_exec_after_step1"));
         Assert.Equal(1, host.PendingIngressCount);
 
         // 3. 放行 Step 1：宿主必须在 Step 1 结束后立刻中断本轮 32 步切片，在精确 Now == t1 接纳并结算外部 Execute！
         allowStep1Exit.Set();
 
-        ExecuteReceipt<LogicalInstant> execReceipt = await midExecuteTask.WaitAsync(TimeSpan.FromSeconds(5));
+        ExecuteReceipt execReceipt = await midExecuteTask.WaitAsync(TimeSpan.FromSeconds(5));
         AdvanceReceipt advReceipt = await advanceTask.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(ExecuteStatus.Committed, execReceipt.Status);
         Assert.Equal(t1, execReceipt.Now);
-        Assert.Equal(t1, execReceipt.Result);
+        Assert.Equal(t1.Ticks, execReceipt.Result.Unpack<long>());
 
         // 同时验证 FIFO 保持：t1 时刻原有 sched_t1 必须先于刚在 t1 接纳的 external_exec_after_step1 执行，且二者均早于 t2。
         Assert.Equal(["sched_t1", "external_exec_after_step1"], executionOrderAtT1);
         Assert.Equal(ExecutionStopReason.Completed, advReceipt.StopReason);
         Assert.Equal(t10, advReceipt.EndNow);
-        Assert.Equal(11, host.GetSnapshot().Read(seqCounterKey));
+        Assert.Equal(11, host.GetSnapshot().Read(seqCounterKey).Unpack<int>());
 
         // 4. 双向公平验证（手动切片，零 Sleep）：MaxIngressAdmissionsPerBatch=1 且 MaxAdvanceStepsPerHostSlice=32，
         //    同时存在连续待接纳队列与多步推进时，每个切片既给接纳 1 次机会又给推进至少 1 步，且每步后见新输入即让渡。
@@ -243,18 +309,19 @@ public sealed class HostAndReentrancyR31Tests
             InitialInstant = t0
         });
         OwnerId fairOwner = fairBuilder.RegisterOwner(new NamespaceId("sim"), new SymbolName("fair"));
-        StateKey<int> fairCountKey = fairBuilder.RegisterState(fairOwner, new SymbolName("count"), 0);
-        TransactionHandle<int, int> fairTx = fairBuilder.RegisterTransaction<int, int>(
+        StateHandle fairCountKey = fairBuilder.RegisterState(fairOwner, new SymbolName("count"), Pack(0), new(Valid<int>));
+        TransactionHandle fairTx = fairBuilder.RegisterTransaction(
             fairOwner,
             new NamespaceId("sim"),
             new SymbolName("inc"),
-            (ctx, d) =>
+            FunctionOf<int, int>((ctx, d) =>
             {
-                int next = ctx.Read(fairCountKey) + d;
-                ctx.Write(fairCountKey, next);
+                int next = ctx.Read(fairCountKey).Unpack<int>() + d;
+                ctx.Write(fairCountKey, Pack(next));
                 return next;
-            },
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            }),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime fairRt = fairBuilder.Build();
         RuntimeClient fairClient = fairRt.CreateClient(fairOwner);
@@ -267,9 +334,9 @@ public sealed class HostAndReentrancyR31Tests
             },
             autoDrive: false);
 
-        Task<AdmissionReceipt> q1 = fairHost.SubmitScheduleAsync(fairClient, fairTx, 1, Minutes(1));
-        Task<AdmissionReceipt> q2 = fairHost.SubmitScheduleAsync(fairClient, fairTx, 1, Minutes(2));
-        Task<AdmissionReceipt> q3 = fairHost.SubmitScheduleAsync(fairClient, fairTx, 1, Minutes(3));
+        Task<AdmissionReceipt> q1 = fairHost.SubmitScheduleAsync(fairClient, fairTx, Pack(1), Minutes(1));
+        Task<AdmissionReceipt> q2 = fairHost.SubmitScheduleAsync(fairClient, fairTx, Pack(1), Minutes(2));
+        Task<AdmissionReceipt> q3 = fairHost.SubmitScheduleAsync(fairClient, fairTx, Pack(1), Minutes(3));
         Task<AdvanceReceipt> fairAdv = fairHost.AdvanceToAsync(Minutes(4));
 
         // 第 1 切片：仅接纳 q1 (队列剩 2) 并仅推 1 步到达 Minutes(1) 即见队列非空而让渡。
@@ -286,7 +353,7 @@ public sealed class HostAndReentrancyR31Tests
         Assert.Equal(AdmissionStatus.Accepted, (await q2).Status);
         Assert.Equal(AdmissionStatus.Accepted, (await q3).Status);
         Assert.Equal(ExecutionStopReason.Completed, (await fairAdv).StopReason);
-        Assert.Equal(3, fairHost.GetSnapshot().Read(fairCountKey));
+        Assert.Equal(3, fairHost.GetSnapshot().Read(fairCountKey).Unpack<int>());
     }
 
     /// <summary>
@@ -308,18 +375,19 @@ public sealed class HostAndReentrancyR31Tests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("budget"));
-        StateKey<int> doneKey = builder.RegisterState(owner, new SymbolName("done"), 0);
-        TransactionHandle<int, int> workTx = builder.RegisterTransaction<int, int>(
+        StateHandle doneKey = builder.RegisterState(owner, new SymbolName("done"), Pack(0), new(Valid<int>));
+        TransactionHandle workTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("sim"),
             new SymbolName("work"),
-            (ctx, delta) =>
+            FunctionOf<int, int>((ctx, delta) =>
             {
-                int next = ctx.Read(doneKey) + delta;
-                ctx.Write(doneKey, next);
+                int next = ctx.Read(doneKey).Unpack<int>() + delta;
+                ctx.Write(doneKey, Pack(next));
                 return next;
-            },
-            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable);
+            }),
+            TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime runtime = builder.Build();
         RuntimeClient client = runtime.CreateClient(owner);
@@ -338,7 +406,7 @@ public sealed class HostAndReentrancyR31Tests
         var workIds = new List<WorkId>();
         for (int m = 1; m <= 20; m++)
         {
-            Task<AdmissionReceipt> admTask = host.SubmitScheduleAsync(client, workTx, 1, Minutes(m));
+            Task<AdmissionReceipt> admTask = host.SubmitScheduleAsync(client, workTx, Pack(1), Minutes(m));
             while (host.PumpOnce())
             {
             }
@@ -375,7 +443,7 @@ public sealed class HostAndReentrancyR31Tests
         // 2. maxCommits 预算独立触发 BudgetExhausted（含交错外部接纳与取消提交）：限制 maxSteps=100, maxCommits=4。
         Task<AdvanceReceipt> commitBoundedTask = host.AdvanceToAsync(t20, maxSteps: 100, maxCommits: 4);
         Task<CancelReceipt> cancelLastTask = host.SubmitCancelAsync(client, workIds[^1]);
-        Task<AdmissionReceipt> extraSchedTask = host.SubmitScheduleAsync(client, workTx, 1, Minutes(19));
+        Task<AdmissionReceipt> extraSchedTask = host.SubmitScheduleAsync(client, workTx, Pack(1), Minutes(19));
         while (!commitBoundedTask.IsCompleted && host.PumpOnce())
         {
         }
@@ -391,12 +459,12 @@ public sealed class HostAndReentrancyR31Tests
 
         // 3. 预算耗尽后发起的新外部 Execute 仍正常接纳并结算，且绝不渗入已完成回执的 Commits 列表。
         int snapshotCommitCount = commitBounded.Commits.Count;
-        Task<ExecuteReceipt<int>> postBudgetExecTask = host.SubmitExecuteAsync(client, workTx, 100);
+        Task<ExecuteReceipt> postBudgetExecTask = host.SubmitExecuteAsync(client, workTx, Pack(100));
         while (!postBudgetExecTask.IsCompleted && host.PumpOnce())
         {
         }
 
-        ExecuteReceipt<int> postBudgetExec = await postBudgetExecTask;
+        ExecuteReceipt postBudgetExec = await postBudgetExecTask;
         Assert.Equal(ExecuteStatus.Committed, postBudgetExec.Status);
         Assert.Equal(snapshotCommitCount, commitBounded.Commits.Count);
         Assert.True(postBudgetExec.SettlementRevision > commitBounded.EndRevision);
@@ -413,7 +481,7 @@ public sealed class HostAndReentrancyR31Tests
         AssertContiguousCommits(finished);
         Assert.Empty(host.GetPendingWorkSnapshot());
         // 原始 20 项取消 1 项 + 追加 1 项 = 20 项 (+20)，加上一次 Execute(+100) = 120。
-        Assert.Equal(120, host.GetSnapshot().Read(doneKey));
+        Assert.Equal(120, host.GetSnapshot().Read(doneKey).Unpack<int>());
     }
 
     /// <summary>
@@ -431,28 +499,29 @@ public sealed class HostAndReentrancyR31Tests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("tx"), new SymbolName("worker"));
-        StateKey<int> valKey = builder.RegisterState(owner, new SymbolName("val"), 10);
+        StateHandle valKey = builder.RegisterState(owner, new SymbolName("val"), Pack(10), new(Valid<int>));
 
         KernelRuntime? capturedRuntime = null;
         RuntimeClient? capturedClient = null;
         WorkId? stagedScheduleFromReentrant = null;
 
-        TransactionHandle<int, Unit> childWork = builder.RegisterTransaction<int>(
+        TransactionHandle childWork = builder.RegisterTransaction(
             owner,
             new NamespaceId("tx"),
             new SymbolName("child"),
-            (ctx, v) => ctx.Write(valKey, v),
-            TransactionPermissions.Schedulable);
+            ActionOf<int>((ctx, v) => ctx.Write(valKey, Pack(v))),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> reentrantTx = builder.RegisterTransaction<int>(
+        TransactionHandle reentrantTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("tx"),
             new SymbolName("reentrant"),
-            (ctx, mode) =>
+            ActionOf<int>((ctx, mode) =>
             {
                 // 先修改状态并安排未来工作，再分别尝试重入 Step / Execute / Schedule / Cancel 并吞掉异常。
-                ctx.Write(valKey, 999);
-                stagedScheduleFromReentrant = ctx.Schedule(childWork, 888, ctx.Now + TimeSpan.FromMinutes(5));
+                ctx.Write(valKey, Pack(999));
+                stagedScheduleFromReentrant = ctx.Schedule(childWork, Pack(888), ctx.Now + TimeSpan.FromMinutes(5));
 
                 Assert.Throws<InvalidOperationException>(() =>
                 {
@@ -462,34 +531,36 @@ public sealed class HostAndReentrancyR31Tests
                             capturedRuntime!.Step(t0);
                             break;
                         case 1:
-                            capturedRuntime!.Execute(capturedClient!, childWork, 1);
+                            capturedRuntime!.Execute(capturedClient!, childWork, Pack(1));
                             break;
                         case 2:
-                            capturedRuntime!.Schedule(capturedClient!, childWork, 1, t0);
+                            capturedRuntime!.Schedule(capturedClient!, childWork, Pack(1), t0);
                             break;
                         default:
                             capturedRuntime!.Cancel(capturedClient!, stagedScheduleFromReentrant.Value);
                             break;
                     }
                 });
-            },
-            TransactionPermissions.ExternalExecutable);
+            }),
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         var enteredBlockingTx = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var allowBlockingTxExit = new ManualResetEventSlim(false);
-        TransactionHandle<int, int> legitimateBlockingTx = builder.RegisterTransaction<int, int>(
+        TransactionHandle legitimateBlockingTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("tx"),
             new SymbolName("legit_block"),
-            (ctx, v) =>
+            FunctionOf<int, int>((ctx, v) =>
             {
-                ctx.Write(valKey, v);
-                _ = ctx.Schedule(childWork, v + 1, ctx.Now + TimeSpan.FromMinutes(2));
+                ctx.Write(valKey, Pack(v));
+                _ = ctx.Schedule(childWork, Pack(v + 1), ctx.Now + TimeSpan.FromMinutes(2));
                 enteredBlockingTx.TrySetResult();
                 allowBlockingTxExit.Wait();
                 return v;
-            },
-            TransactionPermissions.ExternalExecutable);
+            }),
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         using KernelRuntime runtime = builder.Build();
         RuntimeClient client = runtime.CreateClient(owner);
@@ -500,10 +571,10 @@ public sealed class HostAndReentrancyR31Tests
         for (int mode = 0; mode < 4; mode++)
         {
             stagedScheduleFromReentrant = null;
-            ExecuteReceipt<Unit> receipt = runtime.Execute(client, reentrantTx, mode);
+            ExecuteReceipt receipt = runtime.Execute(client, reentrantTx, Pack(mode));
             Assert.Equal(ExecuteStatus.Faulted, receipt.Status);
             Assert.Equal(RuntimeStatus.Faulted, runtime.Status);
-            Assert.Equal(10, runtime.GetSnapshot().Read(valKey));
+            Assert.Equal(10, runtime.GetSnapshot().Read(valKey).Unpack<int>());
             Assert.NotNull(stagedScheduleFromReentrant);
             Assert.DoesNotContain(runtime.GetPendingWorkSnapshot(), d => d.Id == stagedScheduleFromReentrant!.Value);
 
@@ -514,20 +585,20 @@ public sealed class HostAndReentrancyR31Tests
 
         // 2. 无关线程并发调用 Step / Execute / Schedule / Cancel 必须抛出 InvalidOperationException，
         //    但绝不得毒化合法驱动线程正在执行的事务。
-        Task<ExecuteReceipt<int>> driverTask = Task.Run(() => runtime.Execute(client, legitimateBlockingTx, 77));
+        Task<ExecuteReceipt> driverTask = Task.Run(() => runtime.Execute(client, legitimateBlockingTx, Pack(77)));
         await enteredBlockingTx.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Throws<InvalidOperationException>(() => runtime.Step(t0));
-        Assert.Throws<InvalidOperationException>(() => runtime.Execute(client, legitimateBlockingTx, 1));
-        Assert.Throws<InvalidOperationException>(() => runtime.Schedule(client, childWork, 1, Minutes(1)));
+        Assert.Throws<InvalidOperationException>(() => runtime.Execute(client, legitimateBlockingTx, Pack(1)));
+        Assert.Throws<InvalidOperationException>(() => runtime.Schedule(client, childWork, Pack(1), Minutes(1)));
         Assert.Throws<InvalidOperationException>(() => runtime.CancelAsAdmin(default));
 
         allowBlockingTxExit.Set();
-        ExecuteReceipt<int> legitReceipt = await driverTask.WaitAsync(TimeSpan.FromSeconds(5));
+        ExecuteReceipt legitReceipt = await driverTask.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(ExecuteStatus.Committed, legitReceipt.Status);
-        Assert.Equal(77, legitReceipt.Result);
+        Assert.Equal(77, legitReceipt.Result.Unpack<int>());
         Assert.Equal(RuntimeStatus.Running, runtime.Status);
-        Assert.Equal(77, runtime.GetSnapshot().Read(valKey));
+        Assert.Equal(77, runtime.GetSnapshot().Read(valKey).Unpack<int>());
         Assert.Single(runtime.GetPendingWorkSnapshot());
     }
 
@@ -565,18 +636,19 @@ public sealed class HostAndReentrancyR31Tests
         {
             var b = new KernelRuntimeBuilder(new KernelRuntimeOptions { InitialInstant = t0 });
             OwnerId owner = b.RegisterOwner(new NamespaceId("ro"), new SymbolName("cons"));
-            StateKey<int> valKey = b.RegisterState(owner, new SymbolName("val"), 1);
-            TransactionHandle<int, Unit> writeTx = b.RegisterTransaction<int>(
+            StateHandle valKey = b.RegisterState(owner, new SymbolName("val"), Pack(1), new(Valid<int>));
+            TransactionHandle writeTx = b.RegisterTransaction(
                 owner,
                 new NamespaceId("ro"),
                 new SymbolName("write"),
-                (ctx, v) => ctx.Write(valKey, v),
-                TransactionPermissions.ExternalExecutable);
+                ActionOf<int>((ctx, v) => ctx.Write(valKey, Pack(v))),
+                TransactionPermissions.ExternalExecutable,
+                new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
             KernelRuntime? rtRef = null;
             b.RegisterConstraint("reentrant-constraint", view =>
             {
-                if (view.Current.Read(valKey) != 1)
+                if (view.Current.Read(valKey).Unpack<int>() != 1)
                 {
                     Assert.Throws<InvalidOperationException>(() => rtRef!.Step(t0));
                 }
@@ -585,53 +657,54 @@ public sealed class HostAndReentrancyR31Tests
             using KernelRuntime rt = b.Build();
             rtRef = rt;
             RuntimeClient client = rt.CreateClient(owner);
-            ExecuteReceipt<Unit> receipt = rt.Execute(client, writeTx, 55);
+            ExecuteReceipt receipt = rt.Execute(client, writeTx, Pack(55));
             Assert.Equal(ExecuteStatus.Faulted, receipt.Status);
             Assert.Equal(RuntimeStatus.Faulted, rt.Status);
-            Assert.Equal(1, rt.GetSnapshot().Read(valKey));
+            Assert.Equal(1, rt.GetSnapshot().Read(valKey).Unpack<int>());
         }
 
         // 3. Query 回调重入并 catch：外部查询返回 QueryStatus.Faulted；事务内查询抛异常并投毒整根回滚。
         {
             var b = new KernelRuntimeBuilder(new KernelRuntimeOptions { InitialInstant = t0 });
             OwnerId owner = b.RegisterOwner(new NamespaceId("ro"), new SymbolName("qry"));
-            StateKey<int> valKey = b.RegisterState(owner, new SymbolName("val"), 5);
+            StateHandle valKey = b.RegisterState(owner, new SymbolName("val"), Pack(5), new(Valid<int>));
             KernelRuntime? rtRef = null;
 
-            QueryHandle<Unit, int> reentrantQuery = b.RegisterQuery<Unit, int>(
+            QueryHandle reentrantQuery = b.RegisterQuery(
                 owner,
                 new NamespaceId("ro"),
                 new SymbolName("bad_query"),
                 (qctx, _) =>
                 {
                     Assert.Throws<InvalidOperationException>(() => rtRef!.Step(t0));
-                    return qctx.Read(valKey);
-                });
+                    return Pack(qctx.Read(valKey).Unpack<int>());
+                }, new(Valid<int>, Valid<int>));
 
-            TransactionHandle<int, int> txCallingQuery = b.RegisterTransaction<int, int>(
+            TransactionHandle txCallingQuery = b.RegisterTransaction(
                 owner,
                 new NamespaceId("ro"),
                 new SymbolName("call_query"),
-                (ctx, nextVal) =>
+                FunctionOf<int, int>((ctx, nextVal) =>
                 {
-                    ctx.Write(valKey, nextVal);
-                    Assert.Throws<InvalidOperationException>(() => ctx.Query(reentrantQuery, Unit.Value));
+                    ctx.Write(valKey, Pack(nextVal));
+                    Assert.Throws<InvalidOperationException>(() => ctx.Query(reentrantQuery, Pack(0)));
                     return nextVal;
-                },
-                TransactionPermissions.ExternalExecutable);
+                }),
+                TransactionPermissions.ExternalExecutable,
+                new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
             using KernelRuntime rt = b.Build();
             rtRef = rt;
             RuntimeClient client = rt.CreateClient(owner);
 
-            QueryReceipt<int> externalQueryReceipt = client.Query(reentrantQuery, Unit.Value);
+            QueryReceipt externalQueryReceipt = client.Query(reentrantQuery, Pack(0));
             Assert.Equal(QueryStatus.Faulted, externalQueryReceipt.Status);
             Assert.Equal(RuntimeStatus.Running, rt.Status);
 
-            ExecuteReceipt<int> txReceipt = rt.Execute(client, txCallingQuery, 99);
+            ExecuteReceipt txReceipt = rt.Execute(client, txCallingQuery, Pack(99));
             Assert.Equal(ExecuteStatus.Faulted, txReceipt.Status);
             Assert.Equal(RuntimeStatus.Faulted, rt.Status);
-            Assert.Equal(5, rt.GetSnapshot().Read(valKey));
+            Assert.Equal(5, rt.GetSnapshot().Read(valKey).Unpack<int>());
         }
 
         // 4. AvailabilityPredicate 重入并 catch：Discover 抛出 InvalidOperationException；
@@ -640,41 +713,32 @@ public sealed class HostAndReentrancyR31Tests
             var b = new KernelRuntimeBuilder(new KernelRuntimeOptions { InitialInstant = t0 });
             OwnerId ownerA = b.RegisterOwner(new NamespaceId("ro"), new SymbolName("avail_a"));
             OwnerId ownerB = b.RegisterOwner(new NamespaceId("ro"), new SymbolName("avail_b"));
-            StateKey<int> valBKey = b.RegisterState(ownerB, new SymbolName("val_b"), 7);
+            StateHandle valBKey = b.RegisterState(ownerB, new SymbolName("val_b"), Pack(7), new(Valid<int>));
             KernelRuntime? rtRef = null;
 
-            var (_, exportId) = b.RegisterTool<int, int>(
-                ownerA,
-                new NamespaceId("ro"),
-                new SymbolName("tool"),
-                (_, x) => x,
+            var guarded = b.RegisterTransaction(
+                ownerA, new NamespaceId("ro"), new SymbolName("tool"),
+                FunctionOf<int, int>((_, x) => x),
                 TransactionPermissions.ExternalExecutable | TransactionPermissions.InternalInvokable | TransactionPermissions.Schedulable,
-                new ExportRegistrationOptions
-                {
-                    PublicName = "ro.reentrant_avail",
-                    Description = "Tool with reentrant availability predicate",
-                    InputSchema = StructuredSchema.Integer(),
-                    Visibility = ExportVisibility.RuntimeOwners,
-                    Availability = (_, _) =>
-                    {
-                        Assert.Throws<InvalidOperationException>(() => rtRef!.Step(t0));
-                        return true;
-                    }
-                },
-                IntStructuredCodec,
-                IntStructuredCodec);
+                new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
+            b.Export(guarded, new(ExportVisibility.RuntimeOwners, (_, _) =>
+            {
+                Assert.Throws<InvalidOperationException>(() => rtRef!.Step(t0));
+                return true;
+            }));
 
-            TransactionHandle<int, Unit> callerTx = b.RegisterTransaction<int>(
+            TransactionHandle callerTx = b.RegisterTransaction(
                 ownerB,
                 new NamespaceId("ro"),
                 new SymbolName("invoke_bad_avail"),
-                (ctx, x) =>
+                ActionOf<int>((ctx, x) =>
                 {
-                    ctx.Write(valBKey, 888);
+                    ctx.Write(valBKey, Pack(888));
                     Assert.Throws<InvalidOperationException>(() =>
-                        ctx.TryInvokeExport(exportId, StructuredPayload.FromJson(x.ToString(CultureInfo.InvariantCulture))));
-                },
-                TransactionPermissions.ExternalExecutable);
+                        ctx.Invoke(guarded, Pack(x)));
+                }),
+                TransactionPermissions.ExternalExecutable,
+                new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
             using KernelRuntime rt = b.Build();
             rtRef = rt;
@@ -682,15 +746,15 @@ public sealed class HostAndReentrancyR31Tests
 
             Assert.Throws<InvalidOperationException>(() => clientB.Discover());
 
-            ExecuteReceipt<Unit> txRes = rt.Execute(clientB, callerTx, 1);
+            ExecuteReceipt txRes = rt.Execute(clientB, callerTx, Pack(1));
             Assert.Equal(ExecuteStatus.Faulted, txRes.Status);
             Assert.Equal(RuntimeStatus.Faulted, rt.Status);
-            Assert.Equal(7, rt.GetSnapshot().Read(valBKey));
+            Assert.Equal(7, rt.GetSnapshot().Read(valBKey).Unpack<int>());
 
             Assert.True(rt.TryClearFault(out _));
             Assert.Equal(CancelStatus.Cancelled, rt.Cancel(clientB, txRes.WorkId!.Value).Status);
 
-            AdmissionReceipt schedRes = rt.ScheduleExport(clientB, exportId, StructuredPayload.FromJson("1"), t5);
+            AdmissionReceipt schedRes = rt.Schedule(clientB, guarded, Pack(1), t5);
             Assert.Equal(AdmissionStatus.Faulted, schedRes.Status);
             Assert.Equal(RuntimeStatus.Faulted, rt.Status);
         }

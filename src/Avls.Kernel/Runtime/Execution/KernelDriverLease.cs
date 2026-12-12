@@ -35,6 +35,11 @@ public sealed class KernelDriverLease : IDisposable
         _runtime = runtime;
     }
 
+    /// <summary>在宿主等待切片或修改控制队列前，检查当前线程是否正处在本运行实例的同步回调内。</summary>
+    /// <exception cref="InvalidOperationException">若重入，先将本次回调标记为协议故障再抛出异常。</exception>
+    /// <remarks>这项检查不取得驱动权。宿主关闭后仍可调用以便重复关闭，不影响其他线程的排队请求。</remarks>
+    public void EnsureOutsideCallback() => _runtime.CheckCallbackReentrancyAndPoisonIfActive();
+
     /// <summary>获取所绑定运行实例的诊断标识。</summary>
     public RuntimeId Id => _runtime.Id;
 
@@ -72,83 +77,25 @@ public sealed class KernelDriverLease : IDisposable
         _runtime.ReadCommitHistory(fromRevisionInclusive);
 
     /// <summary>
-    /// 在宿主入队前（无需持有驱动锁）校验强类型立即执行请求的静态权限并隔离冻结入参。
+    /// 在宿主入队前（无需持有驱动锁）校验编码立即执行请求的静态权限和载荷长度。
     /// </summary>
-    /// <typeparam name="TArgs">事务输入参数类型。</typeparam>
-    /// <typeparam name="TResult">事务返回值类型。</typeparam>
     /// <param name="client">发起请求的绑定能力客户端。</param>
     /// <param name="handle">目标事务句柄。</param>
     /// <param name="args">原始输入参数。</param>
     /// <param name="prepared">校验成功时输出不透明的已预备工作请求包。</param>
     /// <param name="error">校验失败时输出诊断信息。</param>
-    /// <returns>静态权限与参数冻结均通过返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
-    public bool TryPrepareExecute<TArgs, TResult>(
+    /// <returns>静态权限与长度预检均通过返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
+    public bool TryPrepareExecute(
         RuntimeClient client,
-        TransactionHandle<TArgs, TResult> handle,
-        TArgs args,
+        TransactionHandle handle,
+        EncodedValue args,
         out PreparedWorkRequest? prepared,
         out string error) =>
         _runtime.TryPrepareExecuteInternal(client, handle, args, out prepared, out error);
 
     /// <summary>
-    /// 在宿主入队前校验结构化公共导出立即执行请求的静态权限、Schema 并冻结入参。
+    /// 在宿主入队前校验编码调度请求的静态权限和载荷长度。
     /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="exportId">目标公共命令导出标识。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <param name="prepared">校验成功时输出不透明的已预备工作请求包。</param>
-    /// <param name="error">校验失败时输出诊断信息。</param>
-    /// <returns>静态权限、Schema 与解码冻结均通过返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
-    public bool TryPrepareExecuteExport(
-        RuntimeClient client,
-        ExportId exportId,
-        StructuredPayload input,
-        out PreparedWorkRequest? prepared,
-        out string error) =>
-        _runtime.TryPrepareExportCommandInternal(
-            client,
-            exportId,
-            publicName: null,
-            input,
-            isImmediateExecute: true,
-            dueAt: default,
-            out prepared,
-            out _,
-            out error);
-
-    /// <summary>
-    /// 在宿主入队前按公共名称校验结构化公共导出立即执行请求并冻结入参。
-    /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="publicName">公共导出名称（精确匹配）。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <param name="prepared">校验成功时输出不透明的已预备工作请求包。</param>
-    /// <param name="resolvedExportId">若解析到公共导出则输出其稳定标识。</param>
-    /// <param name="error">校验失败时输出诊断信息。</param>
-    /// <returns>静态权限、Schema 与解码冻结均通过返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
-    public bool TryPrepareExecuteExport(
-        RuntimeClient client,
-        string publicName,
-        StructuredPayload input,
-        out PreparedWorkRequest? prepared,
-        out ExportId? resolvedExportId,
-        out string error) =>
-        _runtime.TryPrepareExportCommandInternal(
-            client,
-            exportId: null,
-            publicName,
-            input,
-            isImmediateExecute: true,
-            dueAt: default,
-            out prepared,
-            out resolvedExportId,
-            out error);
-
-    /// <summary>
-    /// 在宿主入队前校验强类型调度请求的静态权限并隔离冻结入参。
-    /// </summary>
-    /// <typeparam name="TArgs">事务输入参数类型。</typeparam>
-    /// <typeparam name="TResult">事务返回值类型。</typeparam>
     /// <param name="client">发起请求的绑定能力客户端。</param>
     /// <param name="handle">目标事务句柄。</param>
     /// <param name="args">原始输入参数。</param>
@@ -156,44 +103,16 @@ public sealed class KernelDriverLease : IDisposable
     /// <param name="rejectionPolicyOverride">可选拒绝策略覆盖（仅允许目标所有者调度自身事务时指定）。</param>
     /// <param name="prepared">校验成功时输出不透明的已预备工作请求包。</param>
     /// <param name="error">校验失败时输出诊断信息。</param>
-    /// <returns>静态权限与参数冻结均通过返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
-    public bool TryPrepareSchedule<TArgs, TResult>(
+    /// <returns>静态权限与长度预检均通过返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
+    public bool TryPrepareSchedule(
         RuntimeClient client,
-        TransactionHandle<TArgs, TResult> handle,
-        TArgs args,
+        TransactionHandle handle,
+        EncodedValue args,
         LogicalInstant dueAt,
         RejectionPolicy? rejectionPolicyOverride,
         out PreparedWorkRequest? prepared,
         out string error) =>
         _runtime.TryPrepareScheduleInternal(client, handle, args, dueAt, rejectionPolicyOverride, out prepared, out error);
-
-    /// <summary>
-    /// 在宿主入队前校验结构化公共导出调度请求的静态权限、Schema 并冻结入参。
-    /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="exportId">目标公共命令导出标识。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <param name="dueAt">预定执行逻辑时刻。</param>
-    /// <param name="prepared">校验成功时输出不透明的已预备工作请求包。</param>
-    /// <param name="error">校验失败时输出诊断信息。</param>
-    /// <returns>静态权限、Schema 与解码冻结均通过返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
-    public bool TryPrepareScheduleExport(
-        RuntimeClient client,
-        ExportId exportId,
-        StructuredPayload input,
-        LogicalInstant dueAt,
-        out PreparedWorkRequest? prepared,
-        out string error) =>
-        _runtime.TryPrepareExportCommandInternal(
-            client,
-            exportId,
-            publicName: null,
-            input,
-            isImmediateExecute: false,
-            dueAt,
-            out prepared,
-            out _,
-            out error);
 
     /// <summary>
     /// 在安全点将已预备的工作请求包原子接纳写入内核待处理安排表（对公共调度同步复核当前动态可用性）。
@@ -277,6 +196,7 @@ public sealed class KernelDriverLease : IDisposable
     /// </summary>
     public void Dispose()
     {
+        _runtime.CheckCallbackReentrancyAndPoisonIfActive();
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
             _runtime.ReleaseDriverLease(this);

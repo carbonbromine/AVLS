@@ -9,6 +9,8 @@ using System.Reflection;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.Transactions;
 
+using static Avls.Kernel.Tests.Foundation.Primitives.BinaryFixture;
+
 namespace Avls.Kernel.Tests.Foundation.Transactions;
 
 /// <summary>
@@ -16,20 +18,18 @@ namespace Avls.Kernel.Tests.Foundation.Transactions;
 /// </summary>
 public sealed class PendingWorkIndexTests
 {
-    private static (RuntimeScopeToken Scope, OwnerId Owner, TransactionToken Tx) CreateTestContext()
+    private static (RuntimeScopeToken Scope, OwnerId Owner, TransactionHandle Tx) CreateTestContext()
     {
         var scope = new RuntimeScopeToken(new RuntimeId("pending.idx"));
         var owner = new OwnerId(scope, 1, new NamespaceId("ns.work"), new SymbolName("worker"));
-        var tx = new TransactionToken(
+        var tx = new TransactionHandle(
             scope,
             0,
             owner,
             new NamespaceId("ns.work"),
             new SymbolName("run"),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            typeof(int),
-            typeof(Unit));
+            RejectionPolicy.MustSucceed);
         return (scope, owner, tx);
     }
 
@@ -50,10 +50,10 @@ public sealed class PendingWorkIndexTests
         var t300 = new LogicalInstant(300);
 
         var ownerPrincipal = CallerPrincipal.FromOwner(owner);
-        var e1 = new PendingWorkEntry(new WorkId(scope, 1), tx, 1, new WorkOrderKey(t200, 10), new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null);
-        var e2 = new PendingWorkEntry(new WorkId(scope, 2), tx, 2, new WorkOrderKey(t100, 12), new WorkIssuer(WorkIssuerKind.Owner, ownerPrincipal), RejectionPolicy.MustSucceed, null);
-        var e3 = new PendingWorkEntry(new WorkId(scope, 3), tx, 3, new WorkOrderKey(t100, 11), new WorkIssuer(WorkIssuerKind.Owner, ownerPrincipal), RejectionPolicy.Consumable, e1.Id);
-        var e4 = new PendingWorkEntry(new WorkId(scope, 4), tx, 4, new WorkOrderKey(t300, 13), new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null);
+        var e1 = new PendingWorkEntry(new WorkId(scope, 1), tx, EncodeInt(1), new WorkOrderKey(t200, 10), new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null);
+        var e2 = new PendingWorkEntry(new WorkId(scope, 2), tx, EncodeInt(2), new WorkOrderKey(t100, 12), new WorkIssuer(WorkIssuerKind.Owner, ownerPrincipal), RejectionPolicy.MustSucceed, null);
+        var e3 = new PendingWorkEntry(new WorkId(scope, 3), tx, EncodeInt(3), new WorkOrderKey(t100, 11), new WorkIssuer(WorkIssuerKind.Owner, ownerPrincipal), RejectionPolicy.Consumable, e1.Id);
+        var e4 = new PendingWorkEntry(new WorkId(scope, 4), tx, EncodeInt(4), new WorkOrderKey(t300, 13), new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null);
 
         PendingWorkIndex index = index0.Add(e1).Add(e2).Add(e3).Add(e4);
 
@@ -93,7 +93,7 @@ public sealed class PendingWorkIndexTests
             index = index.Add(new PendingWorkEntry(
                 id,
                 tx,
-                i,
+                EncodeInt(i),
                 new WorkOrderKey(new LogicalInstant(i * 10), i),
                 new WorkIssuer(WorkIssuerKind.Owner, CallerPrincipal.FromOwner(owner)),
                 RejectionPolicy.MustSucceed,
@@ -143,16 +143,14 @@ public sealed class PendingWorkIndexTests
         var (scope, owner, tx) = CreateTestContext();
         var foreignScope = new RuntimeScopeToken(new RuntimeId("pending.idx"));
         var foreignOwner = new OwnerId(foreignScope, 1, new NamespaceId("ns.work"), new SymbolName("worker"));
-        var foreignTx = new TransactionToken(
+        var foreignTx = new TransactionHandle(
             foreignScope,
             0,
             foreignOwner,
             new NamespaceId("ns.work"),
             new SymbolName("run"),
             TransactionPermissions.All,
-            RejectionPolicy.MustSucceed,
-            typeof(int),
-            typeof(Unit));
+            RejectionPolicy.MustSucceed);
 
         var id1 = new WorkId(scope, 1);
         var id2 = new WorkId(scope, 2);
@@ -160,25 +158,25 @@ public sealed class PendingWorkIndexTests
         var key2 = new WorkOrderKey(new LogicalInstant(50), 2);
 
         PendingWorkIndex index = PendingWorkIndex.Empty(scope)
-            .Add(new PendingWorkEntry(id1, tx, 1, key1, new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null));
+            .Add(new PendingWorkEntry(id1, tx, EncodeInt(1), key1, new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null));
 
         // 1. 重复 WorkId 或重复 WorkOrderKey 抛出 InvalidOperationException。
         Assert.Throws<InvalidOperationException>(() => index.Add(
-            new PendingWorkEntry(id1, tx, 9, key2, new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null)));
+            new PendingWorkEntry(id1, tx, EncodeInt(9), key2, new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null)));
         Assert.Throws<InvalidOperationException>(() => index.Add(
-            new PendingWorkEntry(id2, tx, 9, key1, new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null)));
+            new PendingWorkEntry(id2, tx, EncodeInt(9), key1, new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null)));
 
         // 2. 跨作用域或未初始化 WorkId 抛出 ArgumentException；TryGet/TryRemove 对跨作用域干净返回 false。
         var foreignId = new WorkId(foreignScope, 1);
         Assert.Throws<ArgumentException>(() => index.Add(
-            new PendingWorkEntry(foreignId, foreignTx, 1, key2, new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null)));
+            new PendingWorkEntry(foreignId, foreignTx, EncodeInt(1), key2, new WorkIssuer(WorkIssuerKind.External, default), RejectionPolicy.MustSucceed, null)));
         Assert.False(index.TryGet(foreignId, out _));
         Assert.False(index.TryRemove(foreignId, out _, out _));
 
         // 3. 删除 id1 后添加新的 id2（占用新顺序号），旧 id1 永不命中 id2。
         Assert.True(index.TryRemove(id1, out _, out PendingWorkIndex afterRemove));
         PendingWorkIndex afterReinsert = afterRemove.Add(
-            new PendingWorkEntry(id2, tx, 2, key2, new WorkIssuer(WorkIssuerKind.Owner, CallerPrincipal.FromOwner(owner)), RejectionPolicy.MustSucceed, null));
+            new PendingWorkEntry(id2, tx, EncodeInt(2), key2, new WorkIssuer(WorkIssuerKind.Owner, CallerPrincipal.FromOwner(owner)), RejectionPolicy.MustSucceed, null));
 
         Assert.False(afterReinsert.TryGet(id1, out _));
         Assert.True(afterReinsert.TryGet(id2, out PendingWorkEntry? entry2));

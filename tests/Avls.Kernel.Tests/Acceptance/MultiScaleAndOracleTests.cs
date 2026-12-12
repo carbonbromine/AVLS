@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Runtime;
 using System.Runtime.InteropServices;
 using Avls.Kernel.Foundation.Primitives;
+using static Avls.Kernel.Tests.Runtime.Execution.TestPayload;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
@@ -66,72 +67,77 @@ public sealed class MultiScaleAndOracleTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("sim"), new SymbolName("multiscale"));
-        StateKey<double> energyKey = builder.RegisterState(owner, new SymbolName("energy"), 100.0);
-        StateKey<int> secEventsKey = builder.RegisterState(owner, new SymbolName("sec_events"), 0);
-        StateKey<int> minEventsKey = builder.RegisterState(owner, new SymbolName("min_events"), 0);
-        StateKey<int> hourEventsKey = builder.RegisterState(owner, new SymbolName("hour_events"), 0);
-        StateKey<int> dayEventsKey = builder.RegisterState(owner, new SymbolName("day_events"), 0);
-        StateKey<int> predTriggersKey = builder.RegisterState(owner, new SymbolName("pred_triggers"), 0);
+        StateHandle energyKey = builder.RegisterState(owner, new SymbolName("energy"), Pack(100.0), new(Valid<double>));
+        StateHandle secEventsKey = builder.RegisterState(owner, new SymbolName("sec_events"), Pack(0), new(Valid<int>));
+        StateHandle minEventsKey = builder.RegisterState(owner, new SymbolName("min_events"), Pack(0), new(Valid<int>));
+        StateHandle hourEventsKey = builder.RegisterState(owner, new SymbolName("hour_events"), Pack(0), new(Valid<int>));
+        StateHandle dayEventsKey = builder.RegisterState(owner, new SymbolName("day_events"), Pack(0), new(Valid<int>));
+        StateHandle predTriggersKey = builder.RegisterState(owner, new SymbolName("pred_triggers"), Pack(0), new(Valid<int>));
 
         long evoCalls = 0;
         long predCalls = 0;
 
-        TransactionHandle<int, Unit> secTx = builder.RegisterTransaction<int>(
+        TransactionHandle secTx = builder.RegisterTransaction(
             owner, new NamespaceId("sim"), new SymbolName("sec_burst"),
-            (ctx, count) => ctx.Write(secEventsKey, ctx.Read(secEventsKey) + count),
-            TransactionPermissions.Schedulable);
+            ActionOf<int>((ctx, count) => ctx.Write(secEventsKey, Pack(ctx.Read(secEventsKey).Unpack<int>() + count))),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> minTx = builder.RegisterTransaction<int>(
+        TransactionHandle minTx = builder.RegisterTransaction(
             owner, new NamespaceId("sim"), new SymbolName("min_tick"),
-            (ctx, count) => ctx.Write(minEventsKey, ctx.Read(minEventsKey) + count),
-            TransactionPermissions.Schedulable);
+            ActionOf<int>((ctx, count) => ctx.Write(minEventsKey, Pack(ctx.Read(minEventsKey).Unpack<int>() + count))),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> hourTx = builder.RegisterTransaction<int>(
+        TransactionHandle hourTx = builder.RegisterTransaction(
             owner, new NamespaceId("sim"), new SymbolName("hour_check"),
-            (ctx, count) => ctx.Write(hourEventsKey, ctx.Read(hourEventsKey) + count),
-            TransactionPermissions.Schedulable);
+            ActionOf<int>((ctx, count) => ctx.Write(hourEventsKey, Pack(ctx.Read(hourEventsKey).Unpack<int>() + count))),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> dayTx = builder.RegisterTransaction<int>(
+        TransactionHandle dayTx = builder.RegisterTransaction(
             owner, new NamespaceId("sim"), new SymbolName("day_reset"),
-            (ctx, count) =>
+            ActionOf<int>((ctx, count) =>
             {
-                ctx.Write(dayEventsKey, ctx.Read(dayEventsKey) + count);
-                ctx.Write(energyKey, 100.0);
-            },
-            TransactionPermissions.Schedulable);
+                ctx.Write(dayEventsKey, Pack(ctx.Read(dayEventsKey).Unpack<int>() + count));
+                ctx.Write(energyKey, Pack(100.0));
+            }),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<Unit, Unit> rechargePredTx = builder.RegisterTransaction<Unit>(
+        TransactionHandle rechargePredTx = builder.RegisterTransaction(
             owner, new NamespaceId("sim"), new SymbolName("low_energy_recharge"),
-            (ctx, _) =>
+            ActionOf<int>((ctx, _) =>
             {
-                ctx.Write(energyKey, 100.0);
-                ctx.Write(predTriggersKey, ctx.Read(predTriggersKey) + 1);
-            },
-            TransactionPermissions.Predictable);
+                ctx.Write(energyKey, Pack(100.0));
+                ctx.Write(predTriggersKey, Pack(ctx.Read(predTriggersKey).Unpack<int>() + 1));
+            }),
+            TransactionPermissions.Predictable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         builder.RegisterEvolution(owner, (ctx, interval) =>
         {
             evoCalls++;
-            double before = ctx.ReadBefore(energyKey);
+            double before = ctx.ReadBefore(energyKey).Unpack<double>();
             double drained = Math.Max(0.0, before - 0.5 * interval.Duration.TotalMinutes);
-            ctx.Write(energyKey, drained);
+            ctx.Write(energyKey, Pack(drained));
         });
 
         builder.RegisterPrediction(owner, (state, now, horizon) =>
         {
             predCalls++;
-            double e = state.Read(energyKey);
+            double e = state.Read(energyKey).Unpack<double>();
             if (e <= 20.0)
             {
                 LogicalInstant next = now + TimeSpan.FromTicks(1);
-                return next <= horizon ? [PredictionCandidate.Create(next, rechargePredTx, Unit.Value)] : [];
+                return next <= horizon ? [PredictionCandidate.Create(next, rechargePredTx, Pack(0))] : [];
             }
 
             double minutesTo20 = (e - 20.0) / 0.5; // 160 分钟触发一次阈值预测
             long ticks = Math.Max(1L, (long)Math.Ceiling(minutesTo20 * TimeSpan.TicksPerMinute));
             LogicalInstant eta = now + TimeSpan.FromTicks(ticks);
             return eta > now && eta <= horizon
-                ? [PredictionCandidate.Create(eta, rechargePredTx, Unit.Value)]
+                ? [PredictionCandidate.Create(eta, rechargePredTx, Pack(0))]
                 : [];
         });
 
@@ -145,11 +151,11 @@ public sealed class MultiScaleAndOracleTests
         for (int day = 0; day < 7; day++)
         {
             LogicalInstant dayStart = t0 + TimeSpan.FromDays(day);
-            Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, dayTx, 1, dayStart + TimeSpan.FromHours(23)).Status);
+            Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, dayTx, Pack(1), dayStart + TimeSpan.FromHours(23)).Status);
 
             for (int s = 1; s <= 10; s++)
             {
-                Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, secTx, 1, dayStart + TimeSpan.FromSeconds(s * 5)).Status);
+                Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, secTx, Pack(1), dayStart + TimeSpan.FromSeconds(s * 5)).Status);
             }
 
             for (int h = 0; h < 24; h++)
@@ -157,10 +163,10 @@ public sealed class MultiScaleAndOracleTests
                 LogicalInstant hourMark = dayStart + TimeSpan.FromHours(h);
                 if (h > 0)
                 {
-                    Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, hourTx, 1, hourMark).Status);
+                    Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, hourTx, Pack(1), hourMark).Status);
                 }
 
-                Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, minTx, 1, hourMark + TimeSpan.FromMinutes(30)).Status);
+                Assert.Equal(AdmissionStatus.Accepted, runtime.Schedule(client, minTx, Pack(1), hourMark + TimeSpan.FromMinutes(30)).Status);
             }
         }
 
@@ -175,15 +181,15 @@ public sealed class MultiScaleAndOracleTests
         Assert.Empty(runtime.GetPendingWorkSnapshot());
 
         StateSnapshot snap = runtime.GetSnapshot();
-        Assert.Equal(70, snap.Read(secEventsKey));
-        Assert.Equal(168, snap.Read(minEventsKey));
-        Assert.Equal(161, snap.Read(hourEventsKey));
-        Assert.Equal(7, snap.Read(dayEventsKey));
-        Assert.True(snap.Read(predTriggersKey) > 0);
+        Assert.Equal(70, snap.Read(secEventsKey).Unpack<int>());
+        Assert.Equal(168, snap.Read(minEventsKey).Unpack<int>());
+        Assert.Equal(161, snap.Read(hourEventsKey).Unpack<int>());
+        Assert.Equal(7, snap.Read(dayEventsKey).Unpack<int>());
+        Assert.True(snap.Read(predTriggersKey).Unpack<int>() > 0);
 
         _output.WriteLine(
             $"[L07-7Day] Steps={adv.StepsExecuted}, Commits={adv.Commits.Count}, FinalRev={snap.Revision.Value}, " +
-            $"EvoCalls={evoCalls}, PredCalls={predCalls}, PredTriggers={snap.Read(predTriggersKey)}, " +
+            $"EvoCalls={evoCalls}, PredCalls={predCalls}, PredTriggers={snap.Read(predTriggersKey).Unpack<int>()}, " +
             $"ElapsedMs={sw.Elapsed.TotalMilliseconds:F2}, AllocBytes={allocBytes:N0}");
     }
 
@@ -213,37 +219,39 @@ public sealed class MultiScaleAndOracleTests
         });
 
         OwnerId owner = builder.RegisterOwner(new NamespaceId("bench"), new SymbolName("oracle"));
-        StateKey<bool> poisonSwitchKey = builder.RegisterState(owner, new SymbolName("poison_switch"), false);
-        StateKey<int> lastTagKey = builder.RegisterState(owner, new SymbolName("last_tag"), -1);
+        StateHandle poisonSwitchKey = builder.RegisterState(owner, new SymbolName("poison_switch"), Pack(false), new(Valid<bool>));
+        StateHandle lastTagKey = builder.RegisterState(owner, new SymbolName("last_tag"), Pack(-1), new(Valid<int>));
 
         var actualExecutionTrace = new List<int>(scaleN);
 
-        TransactionHandle<int, Unit> execItemTx = builder.RegisterTransaction<int>(
+        TransactionHandle execItemTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("bench"),
             new SymbolName("exec_item"),
-            (ctx, tag) =>
+            ActionOf<int>((ctx, tag) =>
             {
                 actualExecutionTrace.Add(tag);
-                ctx.Write(lastTagKey, tag);
-            },
-            TransactionPermissions.Schedulable);
+                ctx.Write(lastTagKey, Pack(tag));
+            }),
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        TransactionHandle<int, Unit> rollbackBatchTx = builder.RegisterTransaction<int>(
+        TransactionHandle rollbackBatchTx = builder.RegisterTransaction(
             owner,
             new NamespaceId("bench"),
             new SymbolName("rollback_batch"),
-            (ctx, baseTag) =>
+            ActionOf<int>((ctx, baseTag) =>
             {
-                _ = ctx.Schedule(execItemTx, baseTag, ctx.Now + TimeSpan.FromMinutes(1));
-                _ = ctx.Schedule(execItemTx, baseTag + 1, ctx.Now + TimeSpan.FromMinutes(2));
-                ctx.Write(poisonSwitchKey, true);
-            },
-            TransactionPermissions.ExternalExecutable);
+                _ = ctx.Schedule(execItemTx, Pack(baseTag), ctx.Now + TimeSpan.FromMinutes(1));
+                _ = ctx.Schedule(execItemTx, Pack(baseTag + 1), ctx.Now + TimeSpan.FromMinutes(2));
+                ctx.Write(poisonSwitchKey, Pack(true));
+            }),
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
         builder.RegisterConstraint("reject-poison-switch", view =>
         {
-            if (view.Current.Read(poisonSwitchKey))
+            if (view.Current.Read(poisonSwitchKey).Unpack<bool>())
             {
                 throw new InvalidOperationException("Intentional constraint rollback for L07 oracle check.");
             }
@@ -268,7 +276,7 @@ public sealed class MultiScaleAndOracleTests
             LogicalInstant dueAt = t0 + TimeSpan.FromMinutes(minuteBucket);
             int tag = i + 1;
 
-            AdmissionReceipt receipt = runtime.Schedule(client, execItemTx, tag, dueAt);
+            AdmissionReceipt receipt = runtime.Schedule(client, execItemTx, Pack(tag), dueAt);
             Assert.Equal(AdmissionStatus.Accepted, receipt.Status);
             WorkId workId = receipt.WorkId!.Value;
             long orderSeq = receipt.Commit!.Revision.Value; // 验证单调递增（本轮无其他修改序列号的提交，或在快照取准确值）
@@ -300,7 +308,7 @@ public sealed class MultiScaleAndOracleTests
         // 触发一次必然回滚的外部事务（内部安排了 2 个工作并违背最终约束）：
         // MustSucceed 故障后自身工作项保留在 PendingWork，而内部安排的 2 个子工作必须全部回滚无残留；
         // 清除故障并取消该故障工作项后，PendingWork 与 Oracle 完全吻合。
-        ExecuteReceipt<Unit> rollbackReceipt = runtime.Execute(client, rollbackBatchTx, 999_999);
+        ExecuteReceipt rollbackReceipt = runtime.Execute(client, rollbackBatchTx, Pack(999_999));
         Assert.Equal(ExecuteStatus.Faulted, rollbackReceipt.Status);
         Assert.NotNull(rollbackReceipt.WorkId);
         Assert.True(runtime.TryClearFault(out _));
@@ -370,19 +378,17 @@ public sealed class MultiScaleAndOracleTests
         OwnerId ownerB = builder.RegisterOwner(new NamespaceId("cat"), new SymbolName("owner_b"));
         ExternalPrincipalId ext = builder.RegisterExternalPrincipal(new NamespaceId("cat"), new SymbolName("external_agent"));
 
-        StateKey<int> phaseKey = builder.RegisterState(ownerA, new SymbolName("phase"), 0, allowedReaders: [ownerB]);
-        TransactionHandle<int, Unit> setPhaseTx = builder.RegisterTransaction<int>(
+        StateHandle phaseKey = builder.RegisterState(ownerA, new SymbolName("phase"), Pack(0), new(Valid<int>));
+        builder.GrantRead(phaseKey, ownerB);
+        TransactionHandle setPhaseTx = builder.RegisterTransaction(
             ownerA,
             new NamespaceId("cat"),
             new SymbolName("set_phase"),
-            (ctx, p) => ctx.Write(phaseKey, p),
-            TransactionPermissions.ExternalExecutable);
+            ActionOf<int>((ctx, p) => ctx.Write(phaseKey, Pack(p))),
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
 
-        var intCodec = new DelegateStructuredCodec<int>(
-            elem => elem.TryGetInt32(out int v) ? (true, v, string.Empty) : (false, 0, "Expected int"),
-            v => StructuredPayload.FromJson(v.ToString(CultureInfo.InvariantCulture)));
-
-        var oracleEntries = new List<(string Name, ExportId Id, bool IsQuery, bool ExtGranted, bool OnlyPhaseZero, int ExpectedQueryVal)>(exportCount);
+        var oracleEntries = new List<(string Name, (TransactionHandle? Tx, QueryHandle? Query) Id, bool IsQuery, bool ExtGranted, bool OnlyPhaseZero, int ExpectedQueryVal)>(exportCount);
 
         for (int i = 0; i < exportCount; i++)
         {
@@ -393,55 +399,27 @@ public sealed class MultiScaleAndOracleTests
             int capturedIndex = i;
 
             AvailabilityPredicate? availability = onlyPhaseZero
-                ? (state, _) => state.Read(phaseKey) == 0
+                ? (state, _) => state.Read(phaseKey).Unpack<int>() == 0
                 : null;
 
-            ExportId id;
+            (TransactionHandle? Tx, QueryHandle? Query) id;
+            var exposure = new CapabilityExposure(ExportVisibility.RuntimeOwners, availability);
             if (isQuery)
             {
-                (_, id) = builder.RegisterQueryTool<Unit, int>(
-                    ownerA,
-                    new NamespaceId("cat"),
-                    new SymbolName($"q_{i}"),
-                    (qctx, _) => capturedIndex + qctx.Read(phaseKey) * 1000,
-                    new ExportRegistrationOptions
-                    {
-                        PublicName = exportName,
-                        Description = $"Query {i}",
-                        InputSchema = StructuredSchema.EmptyObject(),
-                        OutputSchema = StructuredSchema.Integer(),
-                        Visibility = ExportVisibility.RuntimeOwners,
-                        Availability = availability
-                    },
-                    structuredArgsCodec: UnitStructuredCodec.Instance,
-                    structuredResultCodec: intCodec);
-
-                if (extGranted)
-                {
-                    builder.GrantAccess(id, ext, CapabilityAccessModes.Query);
-                }
+                var query = builder.RegisterQuery(ownerA, new("cap"), new($"q_{i}"),
+                    (qctx, _) => Pack(capturedIndex + qctx.Read(phaseKey).Unpack<int>() * 1000), new(Valid<int>, Valid<int>));
+                builder.Export(query, exposure);
+                if (extGranted) builder.GrantAccess(query, CallerPrincipal.FromExternal(ext), CapabilityAccessModes.Query);
+                id = (null, query);
             }
             else
             {
-                (_, id) = builder.RegisterTool<Unit, Unit>(
-                    ownerA,
-                    new NamespaceId("cat"),
-                    new SymbolName($"cmd_{i}"),
-                    (_, _) => Unit.Value,
+                var tx = builder.RegisterTransaction(ownerA, new("cap"), new($"cmd_{i}"), (_, bytes) => bytes,
                     TransactionPermissions.ExternalExecutable | TransactionPermissions.InternalInvokable,
-                    new ExportRegistrationOptions
-                    {
-                        PublicName = exportName,
-                        Description = $"Command {i}",
-                        InputSchema = StructuredSchema.EmptyObject(),
-                        Visibility = ExportVisibility.RuntimeOwners,
-                        Availability = availability
-                    });
-
-                if (extGranted)
-                {
-                    builder.GrantAccess(id, ext, CapabilityAccessModes.Execute);
-                }
+                    new(RejectionPolicy.MustSucceed, Valid<int>, Valid<int>));
+                builder.Export(tx, exposure);
+                if (extGranted) builder.GrantAccess(tx, CallerPrincipal.FromExternal(ext), CapabilityAccessModes.Execute);
+                id = (tx, null);
             }
 
             oracleEntries.Add((exportName, id, isQuery, extGranted, onlyPhaseZero, capturedIndex));
@@ -481,7 +459,7 @@ public sealed class MultiScaleAndOracleTests
                 .Select(e => (e.Name, e.Id, e.IsQuery ? CapabilityAccessModes.Query : CapabilityAccessModes.Execute))
                 .ToArray();
             var actualExt = lastExtCatalog!.Exports
-                .Select(d => (d.Name, d.Id, d.AllowedModes))
+                .Select(d => ("cap." + (d.Query?.Name ?? d.Transaction!.Value.Name).Value, (d.Transaction, d.Query), d.AllowedModes))
                 .ToArray();
             Assert.Equal(expectedExt, actualExt);
 
@@ -491,7 +469,7 @@ public sealed class MultiScaleAndOracleTests
                 .Select(e => (e.Name, e.Id, e.IsQuery ? CapabilityAccessModes.Query : (CapabilityAccessModes.Execute | CapabilityAccessModes.Invoke)))
                 .ToArray();
             var actualOwnerB = lastOwnerBCatalog!.Exports
-                .Select(d => (d.Name, d.Id, d.AllowedModes))
+                .Select(d => ("cap." + (d.Query?.Name ?? d.Transaction!.Value.Name).Value, (d.Transaction, d.Query), d.AllowedModes))
                 .ToArray();
             Assert.Equal(expectedOwnerB, actualOwnerB);
 
@@ -501,11 +479,11 @@ public sealed class MultiScaleAndOracleTests
             var swQuery = Stopwatch.StartNew();
             foreach (var q in queryTargets)
             {
-                Assert.True(extClient.TryResolveExport(q.Name, out ExportDescriptor? resolved));
-                Assert.Equal(q.Id, resolved!.Id);
-                StructuredQueryReceipt qReceipt = extClient.QueryExport(q.Id, StructuredPayload.EmptyObject);
+                var resolved = Assert.Single(lastExtCatalog.Exports, item => item.Query == q.Id.Query);
+                Assert.Equal(q.Id.Query, resolved.Query);
+                QueryReceipt qReceipt = extClient.Query(q.Id.Query!.Value, Pack(0));
                 Assert.Equal(QueryStatus.Succeeded, qReceipt.Status);
-                Assert.Equal((q.ExpectedQueryVal + phase * 1000).ToString(CultureInfo.InvariantCulture), qReceipt.Result!.RawJson);
+                Assert.Equal(q.ExpectedQueryVal + phase * 1000, qReceipt.Result.Unpack<int>());
             }
 
             swQuery.Stop();
@@ -521,7 +499,7 @@ public sealed class MultiScaleAndOracleTests
 
         VerifyPhase(0, out double dMs0, out long dAlloc0, out double qMs0, out long qAlloc0, out int qCount0);
 
-        Assert.Equal(ExecuteStatus.Committed, runtime.Execute(ownerAClient, setPhaseTx, 1).Status);
+        Assert.Equal(ExecuteStatus.Committed, runtime.Execute(ownerAClient, setPhaseTx, Pack(1)).Status);
         Assert.Equal(exportCount, runtime.ExportCount);
 
         VerifyPhase(1, out double dMs1, out long dAlloc1, out double qMs1, out long qAlloc1, out int qCount1);

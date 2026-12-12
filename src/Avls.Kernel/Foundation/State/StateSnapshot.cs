@@ -13,12 +13,11 @@ namespace Avls.Kernel.Foundation.State;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="StateSnapshot"/> 支持无锁跨线程安全读取，是外部宿主、UI 展示或异步适配器观察内核权威状态的唯一只读入口。
+/// <see cref="StateSnapshot"/> 支持无锁跨线程安全读取，仅供可信管理员使用，不授予普通外部主体。
 /// 后续事务提交只会发布新的提交根，绝不会回溯修改已获取的历史 <see cref="StateSnapshot"/>。
 /// </para>
 /// <para>
-/// 对所有受编解码隔离保护的槽位，每次调用读取方法都会重新物化独立副本，
-/// 因此外部调用方修改返回的可变对象也不会污染快照本身。
+/// 快照与持久树共享不可变字节值，调用方如需可变缓冲区应调用 <see cref="EncodedValue.ToArray"/>。
 /// </para>
 /// </remarks>
 public sealed class StateSnapshot : IReadOnlyStateView
@@ -50,17 +49,20 @@ public sealed class StateSnapshot : IReadOnlyStateView
     public Revision Revision { get; }
 
     /// <inheritdoc/>
-    public T Read<T>(StateKey<T> key) => _store.Read(key, reader: null);
+    public EncodedValue Read(StateHandle key) => _store.Read(key, reader: null);
 
     /// <inheritdoc/>
-    public bool TryRead<T>(StateKey<T> key, out T value) =>
+    public bool TryRead(StateHandle key, out EncodedValue value) =>
         _store.TryRead(key, reader: null, out value, out _);
 
     /// <inheritdoc/>
-    public bool TryRead<T>(StateKey<T> key, out T value, out Revision lastWriteRevision) =>
+    public bool TryRead(StateHandle key, out EncodedValue value, out Revision lastWriteRevision) =>
         _store.TryRead(key, reader: null, out value, out lastWriteRevision);
 
     /// <inheritdoc/>
-    public Revision GetLastWriteRevision<T>(StateKey<T> key) =>
+    public Revision GetLastWriteRevision(StateHandle key) =>
         _store.GetLastWriteRevision(key, reader: null);
+
+    /// <inheritdoc/>
+    public bool CanRead(StateHandle key) => _store.CanRead(key, reader: null);
 }

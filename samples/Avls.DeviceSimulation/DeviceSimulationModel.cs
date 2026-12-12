@@ -5,9 +5,8 @@
 //           及双外部主体权限隔离验证场景。
 // ============================================================================
 
-using System.Globalization;
-using System.Text.Json;
 using Avls.Kernel.Foundation.Primitives;
+using static Avls.DeviceSimulation.DeviceWire;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
 using Avls.Kernel.Runtime.Dispatch;
@@ -99,14 +98,14 @@ public sealed class DeviceSimulationScenario : IDisposable
     internal DeviceSimulationScenario(
         KernelRuntime runtime,
         RuntimeClient operatorClient,
-        StateKey<ThermalState> thermalKey,
-        StateKey<PowerSupplyState> powerKey,
-        StateKey<ControllerState> controllerKey,
-        StateKey<WearExtensionState>? wearKey,
-        TransactionHandle<Unit, Unit> overheatProtectionTx,
-        TransactionHandle<Unit, Unit> maintenanceTx,
-        TransactionHandle<DiagnosticCommandArgs, string> diagnosticTx,
-        TransactionHandle<double, Unit> externalLoadSurgeTx)
+        StateHandle thermalKey,
+        StateHandle powerKey,
+        StateHandle controllerKey,
+        StateHandle? wearKey,
+        TransactionHandle overheatProtectionTx,
+        TransactionHandle maintenanceTx,
+        TransactionHandle diagnosticTx,
+        TransactionHandle externalLoadSurgeTx)
     {
         Runtime = runtime;
         OperatorClient = operatorClient;
@@ -127,28 +126,28 @@ public sealed class DeviceSimulationScenario : IDisposable
     public RuntimeClient OperatorClient { get; }
 
     /// <summary>获取热力学状态键。</summary>
-    public StateKey<ThermalState> ThermalKey { get; }
+    public StateHandle ThermalKey { get; }
 
     /// <summary>获取供电状态键。</summary>
-    public StateKey<PowerSupplyState> PowerKey { get; }
+    public StateHandle PowerKey { get; }
 
     /// <summary>获取控制器状态键。</summary>
-    public StateKey<ControllerState> ControllerKey { get; }
+    public StateHandle ControllerKey { get; }
 
     /// <summary>获取可选磨损扩展状态键；未启用扩展时为 <see langword="null"/>。</summary>
-    public StateKey<WearExtensionState>? WearKey { get; }
+    public StateHandle? WearKey { get; }
 
     /// <summary>获取私有过热保护预测事务句柄（未对外导出，仅限热力学所有者自主预测）。</summary>
-    public TransactionHandle<Unit, Unit> OverheatProtectionTx { get; }
+    public TransactionHandle OverheatProtectionTx { get; }
 
     /// <summary>获取已导出的例行维护事务句柄。</summary>
-    public TransactionHandle<Unit, Unit> MaintenanceTx { get; }
+    public TransactionHandle MaintenanceTx { get; }
 
     /// <summary>获取已导出且采用可消费拒绝语义的诊断指令事务句柄。</summary>
-    public TransactionHandle<DiagnosticCommandArgs, string> DiagnosticTx { get; }
+    public TransactionHandle DiagnosticTx { get; }
 
     /// <summary>获取已导出的外部注入功率突波事务句柄。</summary>
-    public TransactionHandle<double, Unit> ExternalLoadSurgeTx { get; }
+    public TransactionHandle ExternalLoadSurgeTx { get; }
 
     /// <summary>释放底层运行实例资源。</summary>
     public void Dispose() => Runtime.Dispose();
@@ -159,56 +158,6 @@ public sealed class DeviceSimulationScenario : IDisposable
 /// </summary>
 public static class DeviceSimulationFactory
 {
-    private static readonly IStructuredCodec<double> DoubleValueCodec = new DelegateStructuredCodec<double>(
-        element =>
-        {
-            if (element.ValueKind != JsonValueKind.Object ||
-                !element.TryGetProperty("value", out var prop) ||
-                !prop.TryGetDouble(out var v) ||
-                !double.IsFinite(v))
-            {
-                return (false, 0.0, "Expected finite numeric field 'value'.");
-            }
-
-            return (true, v, string.Empty);
-        },
-        value => StructuredPayload.FromJson(
-            $"{{\"value\":{value.ToString("R", CultureInfo.InvariantCulture)}}}"));
-
-    private static readonly IStructuredCodec<string> StringResultCodec = new DelegateStructuredCodec<string>(
-        element =>
-        {
-            if (element.ValueKind != JsonValueKind.Object ||
-                !element.TryGetProperty("result", out var prop) ||
-                prop.ValueKind != JsonValueKind.String)
-            {
-                return (false, string.Empty, "Expected string field 'result'.");
-            }
-
-            return (true, prop.GetString() ?? string.Empty, string.Empty);
-        },
-        value => StructuredPayload.FromJson(
-            $"{{\"result\":{JsonSerializer.Serialize(value)}}}"));
-
-    private static readonly IStructuredCodec<DiagnosticCommandArgs> DiagnosticArgsCodec =
-        new DelegateStructuredCodec<DiagnosticCommandArgs>(
-            element =>
-            {
-                if (element.ValueKind != JsonValueKind.Object ||
-                    !element.TryGetProperty("expectedMaxTemperatureC", out var tempProp) ||
-                    !tempProp.TryGetDouble(out var temp) ||
-                    !double.IsFinite(temp) ||
-                    !element.TryGetProperty("diagnosticTag", out var tagProp) ||
-                    tagProp.ValueKind != JsonValueKind.String)
-                {
-                    return (false, default, "Expected 'expectedMaxTemperatureC' and 'diagnosticTag'.");
-                }
-
-                return (true, new DiagnosticCommandArgs(temp, tagProp.GetString() ?? string.Empty), string.Empty);
-            },
-            value => StructuredPayload.FromJson(
-                $"{{\"expectedMaxTemperatureC\":{value.ExpectedMaxTemperatureC.ToString("R", CultureInfo.InvariantCulture)},\"diagnosticTag\":{JsonSerializer.Serialize(value.DiagnosticTag)}}}"));
-
     /// <summary>
     /// 装配并构建一条完整的工业设备热控、供电约束、维护与可选磨损插件模拟运行时。
     /// </summary>
@@ -237,41 +186,42 @@ public static class DeviceSimulationFactory
         var thermalKey = builder.RegisterState(
             thermalOwner,
             new SymbolName("state"),
-            new ThermalState(
+            Encode(new ThermalState(
                 TemperatureC: 40.0,
                 HeatingRateCPerMinute: 2.0,
                 OverheatThresholdC: 80.0,
-                IsOverheated: false));
+                IsOverheated: false)), new(Valid(ReadThermalState)));
 
         var powerKey = builder.RegisterState(
             powerOwner,
             new SymbolName("state"),
-            new PowerSupplyState(
+            Encode(new PowerSupplyState(
                 NominalWatts: 1000.0,
                 AvailableWatts: 1000.0,
-                AllocatedWatts: 800.0));
+                AllocatedWatts: 800.0)), new(Valid(ReadPowerSupplyState)));
 
         var controllerKey = builder.RegisterState(
             controllerOwner,
             new SymbolName("state"),
-            new ControllerState(
+            Encode(new ControllerState(
                 Mode: DeviceOperatingMode.Processing,
                 RequestedWatts: 800.0,
                 ProcessedUnits: 0.0,
-                MaintenanceCycles: 0));
-
-        var doubleObjectSchema = StructuredSchema.Object(
-            [new StructuredPropertySchema("value", StructuredSchema.Number(description: "标量数值"), Required: true)],
-            description: "单数值标量输入");
+                MaintenanceCycles: 0)), new(Valid(ReadControllerState)));
 
         // 2. 注册并按最小权限显式导出跨所有者协作事务，保证 R3.1 显式导出与静态授权边界。
-        var rebalanceControllerTx = builder.RegisterTransaction<double>(
+        builder.GrantRead(controllerKey, powerOwner);
+        builder.GrantRead(thermalKey, controllerOwner);
+        builder.GrantRead(powerKey, controllerOwner);
+
+        var rebalanceControllerTx = builder.RegisterTransaction(
             controllerOwner,
             new NamespaceId("device.control"),
             new SymbolName("rebalance"),
-            (ctx, availableWatts) =>
+            (ctx, input) =>
             {
-                var ctrl = ctx.Read(controllerKey);
+                var availableWatts = Scalar(input);
+                var ctrl = ReadControllerState(ctx.Read(controllerKey));
                 var nextMode = ctrl.Mode;
                 if (availableWatts < ctrl.RequestedWatts && ctrl.Mode == DeviceOperatingMode.Processing)
                 {
@@ -282,164 +232,129 @@ public static class DeviceSimulationFactory
                     nextMode = DeviceOperatingMode.Processing;
                 }
 
-                ctx.Write(controllerKey, ctrl with { Mode = nextMode });
+                ctx.Write(controllerKey, Encode(ctrl with { Mode = nextMode }));
+                return Empty;
             },
-            TransactionPermissions.InternalInvokable);
+            TransactionPermissions.InternalInvokable,
+            new(RejectionPolicy.MustSucceed, Valid(Scalar), IsEmpty));
 
-        var rebalanceExport = builder.ExportTransaction(
-            rebalanceControllerTx,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.internal.rebalance_controller",
-                Description = "根据可用供电上限同步重算控制器运行模式。",
-                InputSchema = doubleObjectSchema,
-                Visibility = ExportVisibility.ExplicitGrantsOnly
-            },
-            DoubleValueCodec,
-            UnitStructuredCodec.Instance);
-        builder.GrantAccess(rebalanceExport, powerOwner, CapabilityAccessModes.Invoke);
+        builder.Export(rebalanceControllerTx, new());
+        builder.GrantAccess(rebalanceControllerTx, CallerPrincipal.FromOwner(powerOwner), CapabilityAccessModes.Invoke);
 
-        var applyPowerCapTx = builder.RegisterTransaction<double>(
+        var applyPowerCapTx = builder.RegisterTransaction(
             powerOwner,
             new NamespaceId("device.power"),
             new SymbolName("apply-cap"),
-            (ctx, newCapWatts) =>
+            (ctx, input) =>
             {
-                var power = ctx.Read(powerKey);
-                var ctrl = ctx.Read(controllerKey);
+                var newCapWatts = Scalar(input);
+                var power = ReadPowerSupplyState(ctx.Read(powerKey));
+                var ctrl = ReadControllerState(ctx.Read(controllerKey));
                 var clampedAvailable = Math.Clamp(newCapWatts, 0.0, power.NominalWatts);
                 var nextAllocated = Math.Min(ctrl.RequestedWatts, clampedAvailable);
-                ctx.Write(powerKey, power with { AvailableWatts = clampedAvailable, AllocatedWatts = nextAllocated });
-                ctx.Invoke(rebalanceControllerTx, clampedAvailable);
+                ctx.Write(powerKey, Encode(power with { AvailableWatts = clampedAvailable, AllocatedWatts = nextAllocated }));
+                Require(ctx.Invoke(rebalanceControllerTx, Encode(clampedAvailable)), ctx);
+                return Empty;
             },
-            TransactionPermissions.InternalInvokable);
+            TransactionPermissions.InternalInvokable,
+            new(RejectionPolicy.MustSucceed, Valid(Scalar), IsEmpty));
 
-        var applyPowerCapExport = builder.ExportTransaction(
-            applyPowerCapTx,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.internal.apply_power_cap",
-                Description = "调整电源可用上限并同步协调控制器模式。",
-                InputSchema = doubleObjectSchema,
-                Visibility = ExportVisibility.ExplicitGrantsOnly
-            },
-            DoubleValueCodec,
-            UnitStructuredCodec.Instance);
-        builder.GrantAccess(applyPowerCapExport, thermalOwner, CapabilityAccessModes.Invoke);
-        builder.GrantAccess(applyPowerCapExport, maintenanceOwner, CapabilityAccessModes.Invoke);
+        builder.Export(applyPowerCapTx, new());
+        builder.GrantAccess(applyPowerCapTx, CallerPrincipal.FromOwner(thermalOwner), CapabilityAccessModes.Invoke);
+        builder.GrantAccess(applyPowerCapTx, CallerPrincipal.FromOwner(maintenanceOwner), CapabilityAccessModes.Invoke);
 
         // 过热保护为热力学子系统私有预测回调，永不对外导出。
-        var overheatProtectionTx = builder.RegisterTransaction<Unit>(
+        var overheatProtectionTx = builder.RegisterTransaction(
             thermalOwner,
             new NamespaceId("device.thermal"),
             new SymbolName("overheat-trip"),
             (ctx, _) =>
             {
-                var thermal = ctx.Read(thermalKey);
+                var thermal = ReadThermalState(ctx.Read(thermalKey));
                 if (thermal.IsOverheated || thermal.TemperatureC < thermal.OverheatThresholdC - 1e-6)
                 {
-                    return;
+                    return Empty;
                 }
 
-                ctx.Write(thermalKey, thermal with
+                ctx.Write(thermalKey, Encode(thermal with
                 {
                     HeatingRateCPerMinute = -1.5,
                     IsOverheated = true
-                });
-                ctx.Invoke(applyPowerCapTx, 300.0);
+                }));
+                Require(ctx.Invoke(applyPowerCapTx, Encode(300.0)), ctx);
+                return Empty;
             },
-            TransactionPermissions.Predictable);
+            TransactionPermissions.Predictable,
+            new(RejectionPolicy.MustSucceed, IsEmpty, IsEmpty));
 
-        var resetThermalTx = builder.RegisterTransaction<double>(
+        var resetThermalTx = builder.RegisterTransaction(
             thermalOwner,
             new NamespaceId("device.thermal"),
             new SymbolName("reset-nominal"),
-            (ctx, nominalRate) =>
+            (ctx, input) =>
             {
-                var thermal = ctx.Read(thermalKey);
-                ctx.Write(thermalKey, thermal with
+                var nominalRate = Scalar(input);
+                var thermal = ReadThermalState(ctx.Read(thermalKey));
+                ctx.Write(thermalKey, Encode(thermal with
                 {
                     TemperatureC = Math.Min(thermal.TemperatureC, 45.0),
                     HeatingRateCPerMinute = nominalRate,
                     IsOverheated = false
-                });
+                }));
+                return Empty;
             },
-            TransactionPermissions.InternalInvokable);
+            TransactionPermissions.InternalInvokable,
+            new(RejectionPolicy.MustSucceed, Valid(Scalar), IsEmpty));
 
-        var resetThermalExport = builder.ExportTransaction(
-            resetThermalTx,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.internal.reset_thermal",
-                Description = "在例行维护期间复位热力学状态至常规温升速率。",
-                InputSchema = doubleObjectSchema,
-                Visibility = ExportVisibility.ExplicitGrantsOnly
-            },
-            DoubleValueCodec,
-            UnitStructuredCodec.Instance);
-        builder.GrantAccess(resetThermalExport, maintenanceOwner, CapabilityAccessModes.Invoke);
+        builder.Export(resetThermalTx, new());
+        builder.GrantAccess(resetThermalTx, CallerPrincipal.FromOwner(maintenanceOwner), CapabilityAccessModes.Invoke);
 
-        var recordMaintenanceTx = builder.RegisterTransaction<Unit>(
+        var recordMaintenanceTx = builder.RegisterTransaction(
             controllerOwner,
             new NamespaceId("device.control"),
             new SymbolName("record-maintenance"),
             (ctx, _) =>
             {
-                var ctrl = ctx.Read(controllerKey);
-                ctx.Write(controllerKey, ctrl with
+                var ctrl = ReadControllerState(ctx.Read(controllerKey));
+                ctx.Write(controllerKey, Encode(ctrl with
                 {
                     Mode = DeviceOperatingMode.Processing,
                     MaintenanceCycles = ctrl.MaintenanceCycles + 1
-                });
+                }));
+                return Empty;
             },
-            TransactionPermissions.InternalInvokable);
+            TransactionPermissions.InternalInvokable,
+            new(RejectionPolicy.MustSucceed, IsEmpty, IsEmpty));
 
-        var recordMaintenanceExport = builder.ExportTransaction(
-            recordMaintenanceTx,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.internal.record_maintenance",
-                Description = "记录维护完成并恢复控制器加工模式。",
-                InputSchema = StructuredSchema.EmptyObject(),
-                Visibility = ExportVisibility.ExplicitGrantsOnly
-            },
-            UnitStructuredCodec.Instance,
-            UnitStructuredCodec.Instance);
-        builder.GrantAccess(recordMaintenanceExport, maintenanceOwner, CapabilityAccessModes.Invoke);
+        builder.Export(recordMaintenanceTx, new());
+        builder.GrantAccess(recordMaintenanceTx, CallerPrincipal.FromOwner(maintenanceOwner), CapabilityAccessModes.Invoke);
 
-        var maintenanceTx = builder.RegisterTransaction<Unit>(
+        var maintenanceTx = builder.RegisterTransaction(
             maintenanceOwner,
             new NamespaceId("device.maintenance"),
             new SymbolName("execute"),
             (ctx, _) =>
             {
-                ctx.Invoke(resetThermalTx, 1.0);
-                ctx.Invoke(applyPowerCapTx, 1000.0);
-                ctx.Invoke(recordMaintenanceTx, Unit.Value);
+                Require(ctx.Invoke(resetThermalTx, Encode(1.0)), ctx);
+                Require(ctx.Invoke(applyPowerCapTx, Encode(1000.0)), ctx);
+                Require(ctx.Invoke(recordMaintenanceTx, Empty), ctx);
+                return Empty;
             },
-            TransactionPermissions.Schedulable | TransactionPermissions.ExternalExecutable);
+            TransactionPermissions.Schedulable | TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, IsEmpty, IsEmpty));
 
-        var maintenanceExport = builder.ExportTransaction(
-            maintenanceTx,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.maintenance.execute",
-                Description = "执行例行维护并恢复常规热力学与供电状态。",
-                InputSchema = StructuredSchema.EmptyObject(),
-                Visibility = ExportVisibility.ExplicitGrantsOnly
-            },
-            UnitStructuredCodec.Instance,
-            UnitStructuredCodec.Instance);
-        builder.GrantAccess(maintenanceExport, operatorPrincipal, CapabilityAccessModes.Execute | CapabilityAccessModes.Schedule);
+        builder.Export(maintenanceTx, new());
+        builder.GrantAccess(maintenanceTx, CallerPrincipal.FromExternal(operatorPrincipal), CapabilityAccessModes.Execute | CapabilityAccessModes.Schedule);
 
         // 3. 演示 Consumable 拒绝语义：若诊断执行时刻温度超出命令允许上限，干净拒绝并消费工作项。
-        var diagnosticTx = builder.RegisterTransaction<DiagnosticCommandArgs, string>(
+        var diagnosticTx = builder.RegisterTransaction(
             controllerOwner,
             new NamespaceId("device.control"),
             new SymbolName("diagnostic"),
-            (ctx, cmd) =>
+            (ctx, input) =>
             {
-                var thermal = ctx.Read(thermalKey);
+                var cmd = ReadDiagnosticCommandArgs(input);
+                var thermal = ReadThermalState(ctx.Read(thermalKey));
                 if (thermal.TemperatureC > cmd.ExpectedMaxTemperatureC)
                 {
                     ctx.Reject(
@@ -447,77 +362,56 @@ public static class DeviceSimulationFactory
                         $"Temperature {thermal.TemperatureC:F1}C exceeds diagnostic window {cmd.ExpectedMaxTemperatureC:F1}C.");
                 }
 
-                return $"diag-ok:{cmd.DiagnosticTag}@{thermal.TemperatureC:F1}C";
+                return Pack(w => w.Write($"diag-ok:{cmd.DiagnosticTag}@{thermal.TemperatureC:F1}C"));
             },
             TransactionPermissions.ExternalExecutable | TransactionPermissions.Schedulable,
-            RejectionPolicy.Consumable);
+            new(RejectionPolicy.Consumable, v => Valid(ReadDiagnosticCommandArgs)(v) && ReadDiagnosticCommandArgs(v).DiagnosticTag.Length is >= 1 and <= 64, Valid(Text)));
 
-        var diagnosticExport = builder.ExportTransaction(
-            diagnosticTx,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.control.diagnostic",
-                Description = "在安全温度窗口内执行控制器诊断命令。",
-                InputSchema = StructuredSchema.Object(
-                    [
-                        new StructuredPropertySchema("expectedMaxTemperatureC", StructuredSchema.Number(description: "最高允许诊断温度"), Required: true),
-                        new StructuredPropertySchema("diagnosticTag", StructuredSchema.String(minLength: 1, maxLength: 64, description: "诊断标签"), Required: true)
-                    ]),
-                Visibility = ExportVisibility.ExplicitGrantsOnly
-            },
-            DiagnosticArgsCodec,
-            StringResultCodec);
-        builder.GrantAccess(diagnosticExport, operatorPrincipal, CapabilityAccessModes.Execute | CapabilityAccessModes.Schedule);
+        builder.Export(diagnosticTx, new());
+        builder.GrantAccess(diagnosticTx, CallerPrincipal.FromExternal(operatorPrincipal), CapabilityAccessModes.Execute | CapabilityAccessModes.Schedule);
 
         // 4. 演示外部突波事件（Execute）：强制收紧供电上限，直接触发同草稿联合降级。
-        var externalLoadSurgeTx = builder.RegisterTransaction<double>(
+        var externalLoadSurgeTx = builder.RegisterTransaction(
             powerOwner,
             new NamespaceId("device.power"),
             new SymbolName("external-cap-drop"),
-            (ctx, capWatts) =>
+            (ctx, input) =>
             {
-                ctx.Invoke(applyPowerCapTx, capWatts);
+                var capWatts = Scalar(input);
+                Require(ctx.Invoke(applyPowerCapTx, Encode(capWatts)), ctx);
+                return Empty;
             },
-            TransactionPermissions.ExternalExecutable);
+            TransactionPermissions.ExternalExecutable,
+            new(RejectionPolicy.MustSucceed, Valid(Scalar), IsEmpty));
 
-        var externalLoadSurgeExport = builder.ExportTransaction(
-            externalLoadSurgeTx,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.power.external_cap_drop",
-                Description = "向电源注入外部供电上限收紧事件并触发联合降级。",
-                InputSchema = doubleObjectSchema,
-                Visibility = ExportVisibility.ExplicitGrantsOnly
-            },
-            DoubleValueCodec,
-            UnitStructuredCodec.Instance);
-        builder.GrantAccess(externalLoadSurgeExport, operatorPrincipal, CapabilityAccessModes.Execute);
+        builder.Export(externalLoadSurgeTx, new());
+        builder.GrantAccess(externalLoadSurgeTx, CallerPrincipal.FromExternal(operatorPrincipal), CapabilityAccessModes.Execute);
 
         // 5. 注册正时间区间演化：严格基于 Before 状态积分，避免边界末端事件倒算过去区间。
         builder.RegisterEvolution(thermalOwner, (ctx, interval) =>
         {
-            var before = ctx.ReadBefore(thermalKey);
+            var before = ReadThermalState(ctx.ReadBefore(thermalKey));
             var minutes = interval.Duration.TotalMinutes;
             var nextTemp = Math.Max(20.0, before.TemperatureC + before.HeatingRateCPerMinute * minutes);
-            ctx.Write(thermalKey, before with { TemperatureC = nextTemp });
+            ctx.Write(thermalKey, Encode(before with { TemperatureC = nextTemp }));
         });
 
         builder.RegisterEvolution(controllerOwner, (ctx, interval) =>
         {
-            var beforeCtrl = ctx.ReadBefore(controllerKey);
-            var beforePower = ctx.ReadBefore(powerKey);
+            var beforeCtrl = ReadControllerState(ctx.ReadBefore(controllerKey));
+            var beforePower = ReadPowerSupplyState(ctx.ReadBefore(powerKey));
             var minutes = interval.Duration.TotalMinutes;
             var throughputFactor = beforePower.AllocatedWatts / 1000.0;
-            ctx.Write(controllerKey, beforeCtrl with
+            ctx.Write(controllerKey, Encode(beforeCtrl with
             {
                 ProcessedUnits = beforeCtrl.ProcessedUnits + throughputFactor * 10.0 * minutes
-            });
+            }));
         });
 
         // 6. 注册纯边界预测器：仅基于当前已提交根计算距离过热临界点的精确到达时刻。
         builder.RegisterPrediction(thermalOwner, (state, now, horizon) =>
         {
-            var thermal = state.Read(thermalKey);
+            var thermal = ReadThermalState(state.Read(thermalKey));
             if (thermal.IsOverheated || thermal.HeatingRateCPerMinute <= 0.0)
             {
                 return [];
@@ -528,7 +422,7 @@ public static class DeviceSimulationFactory
             {
                 var immediateNext = now + TimeSpan.FromTicks(1);
                 return immediateNext <= horizon
-                    ? [PredictionCandidate.Create(immediateNext, overheatProtectionTx, Unit.Value)]
+                    ? [PredictionCandidate.Create(immediateNext, overheatProtectionTx, Empty)]
                     : [];
             }
 
@@ -536,51 +430,54 @@ public static class DeviceSimulationFactory
             var ticks = Math.Max(1L, (long)Math.Ceiling(minutesToThreshold * TimeSpan.TicksPerMinute));
             var eta = now + TimeSpan.FromTicks(ticks);
             return eta > now && eta <= horizon
-                ? [PredictionCandidate.Create(eta, overheatProtectionTx, Unit.Value)]
+                ? [PredictionCandidate.Create(eta, overheatProtectionTx, Empty)]
                 : [];
         });
 
         // 7. 可选独立磨损扩展插件：不改写任何既有子系统分支，即可独立演化、预测并参与供电降额。
-        StateKey<WearExtensionState>? wearKey = null;
+        StateHandle? wearKey = null;
         if (enableWearExtension)
         {
             var wearOwner = builder.RegisterOwner(new NamespaceId("device.wear"), new SymbolName("monitor"));
-            builder.GrantAccess(applyPowerCapExport, wearOwner, CapabilityAccessModes.Invoke);
+            builder.GrantAccess(applyPowerCapTx, CallerPrincipal.FromOwner(wearOwner), CapabilityAccessModes.Invoke);
 
+            builder.GrantRead(powerKey, wearOwner);
             wearKey = builder.RegisterState(
                 wearOwner,
                 new SymbolName("state"),
-                new WearExtensionState(WearUnits: 0.0, WearThreshold: 50.0, AlertsTriggered: 0));
+                Encode(new WearExtensionState(WearUnits: 0.0, WearThreshold: 50.0, AlertsTriggered: 0)), new(Valid(ReadWearExtensionState)));
 
-            var wearAlertTx = builder.RegisterTransaction<Unit>(
+            var wearAlertTx = builder.RegisterTransaction(
                 wearOwner,
                 new NamespaceId("device.wear"),
                 new SymbolName("wear-limit"),
                 (ctx, _) =>
                 {
-                    var wear = ctx.Read(wearKey.Value);
+                    var wear = ReadWearExtensionState(ctx.Read(wearKey.Value));
                     if (wear.AlertsTriggered > 0)
                     {
-                        return;
+                        return Empty;
                     }
 
-                    ctx.Write(wearKey.Value, wear with { AlertsTriggered = wear.AlertsTriggered + 1 });
-                    ctx.Invoke(applyPowerCapTx, 500.0);
+                    ctx.Write(wearKey.Value, Encode(wear with { AlertsTriggered = wear.AlertsTriggered + 1 }));
+                    Require(ctx.Invoke(applyPowerCapTx, Encode(500.0)), ctx);
+                    return Empty;
                 },
-                TransactionPermissions.Predictable);
+                TransactionPermissions.Predictable,
+                new(RejectionPolicy.MustSucceed, IsEmpty, IsEmpty));
 
             builder.RegisterEvolution(wearOwner, (ctx, interval) =>
             {
-                var beforeWear = ctx.ReadBefore(wearKey.Value);
-                var beforePower = ctx.ReadBefore(powerKey);
+                var beforeWear = ReadWearExtensionState(ctx.ReadBefore(wearKey.Value));
+                var beforePower = ReadPowerSupplyState(ctx.ReadBefore(powerKey));
                 var delta = (beforePower.AllocatedWatts / 100.0) * interval.Duration.TotalMinutes;
-                ctx.Write(wearKey.Value, beforeWear with { WearUnits = beforeWear.WearUnits + delta });
+                ctx.Write(wearKey.Value, Encode(beforeWear with { WearUnits = beforeWear.WearUnits + delta }));
             });
 
             builder.RegisterPrediction(wearOwner, (state, now, horizon) =>
             {
-                var wear = state.Read(wearKey.Value);
-                var power = state.Read(powerKey);
+                var wear = ReadWearExtensionState(state.Read(wearKey.Value));
+                var power = ReadPowerSupplyState(state.Read(powerKey));
                 var ratePerMinute = power.AllocatedWatts / 100.0;
                 if (wear.AlertsTriggered > 0 || ratePerMinute <= 0.0 || wear.WearUnits >= wear.WearThreshold)
                 {
@@ -591,7 +488,7 @@ public static class DeviceSimulationFactory
                 var ticks = Math.Max(1L, (long)Math.Ceiling(minutes * TimeSpan.TicksPerMinute));
                 var eta = now + TimeSpan.FromTicks(ticks);
                 return eta > now && eta <= horizon
-                    ? [PredictionCandidate.Create(eta, wearAlertTx, Unit.Value)]
+                    ? [PredictionCandidate.Create(eta, wearAlertTx, Empty)]
                     : [];
             });
         }
@@ -599,8 +496,8 @@ public static class DeviceSimulationFactory
         // 8. 注册纯最终约束：无论经历多少次联合修改，实际分配功率绝不能超越可用上限。
         builder.RegisterConstraint("power-allocation-within-available", view =>
         {
-            var power = view.Current.Read(powerKey);
-            var thermal = view.Current.Read(thermalKey);
+            var power = ReadPowerSupplyState(view.Current.Read(powerKey));
+            var thermal = ReadThermalState(view.Current.Read(thermalKey));
             if (power.AllocatedWatts < 0.0 || power.AllocatedWatts > power.AvailableWatts + 1e-9)
             {
                 throw new InvalidOperationException(
@@ -701,7 +598,7 @@ public readonly record struct DeviceTemperatureReading(
     int MaintenanceCompletedCount);
 
 /// <summary>
-/// 表示公共命令 <c>device.adjust_power</c> 的结构化输入参数。
+/// 表示公共命令 <c>device.adjust_power</c> 的二进制输入参数。
 /// </summary>
 /// <param name="TargetPowerPercent">期望调整到的目标运行功率百分比（范围 0–100）。</param>
 public readonly record struct AdjustPowerArgs(double TargetPowerPercent);
@@ -715,13 +612,13 @@ public sealed class DeviceControlR31Scenario : IDisposable
         KernelRuntime runtime,
         RuntimeClient operatorClient,
         RuntimeClient observerClient,
-        StateKey<DeviceControlState> deviceKey,
-        TransactionHandle<Unit, Unit> onOverheatPrivateTx,
-        TransactionHandle<Unit, Unit> onMaintenanceCompletedPrivateTx,
-        ExportId startDeviceExportId,
-        ExportId stopDeviceExportId,
-        ExportId adjustPowerExportId,
-        ExportId getTemperatureExportId)
+        StateHandle deviceKey,
+        TransactionHandle onOverheatPrivateTx,
+        TransactionHandle onMaintenanceCompletedPrivateTx,
+        TransactionHandle startDeviceHandle,
+        TransactionHandle stopDeviceHandle,
+        TransactionHandle adjustPowerHandle,
+        QueryHandle getTemperatureHandle)
     {
         Runtime = runtime;
         OperatorClient = operatorClient;
@@ -729,10 +626,10 @@ public sealed class DeviceControlR31Scenario : IDisposable
         DeviceKey = deviceKey;
         OnOverheatPrivateTx = onOverheatPrivateTx;
         OnMaintenanceCompletedPrivateTx = onMaintenanceCompletedPrivateTx;
-        StartDeviceExportId = startDeviceExportId;
-        StopDeviceExportId = stopDeviceExportId;
-        AdjustPowerExportId = adjustPowerExportId;
-        GetTemperatureExportId = getTemperatureExportId;
+        StartDeviceHandle = startDeviceHandle;
+        StopDeviceHandle = stopDeviceHandle;
+        AdjustPowerHandle = adjustPowerHandle;
+        GetTemperatureHandle = getTemperatureHandle;
     }
 
     /// <summary>获取受测内核运行实例。</summary>
@@ -745,25 +642,25 @@ public sealed class DeviceControlR31Scenario : IDisposable
     public RuntimeClient ObserverClient { get; }
 
     /// <summary>获取设备权威状态键。</summary>
-    public StateKey<DeviceControlState> DeviceKey { get; }
+    public StateHandle DeviceKey { get; }
 
     /// <summary>获取私有过热预测回调句柄（永不导出，供外部越权防御反例验证）。</summary>
-    public TransactionHandle<Unit, Unit> OnOverheatPrivateTx { get; }
+    public TransactionHandle OnOverheatPrivateTx { get; }
 
     /// <summary>获取私有维护完成调度回调句柄（永不导出，供外部越权防御反例验证）。</summary>
-    public TransactionHandle<Unit, Unit> OnMaintenanceCompletedPrivateTx { get; }
+    public TransactionHandle OnMaintenanceCompletedPrivateTx { get; }
 
-    /// <summary>获取公共命令 <c>device.start</c> 的稳定导出标识。</summary>
-    public ExportId StartDeviceExportId { get; }
+    /// <summary>获取公共命令 <c>device.start</c> 的稳定能力句柄。</summary>
+    public TransactionHandle StartDeviceHandle { get; }
 
-    /// <summary>获取公共命令 <c>device.stop</c> 的稳定导出标识。</summary>
-    public ExportId StopDeviceExportId { get; }
+    /// <summary>获取公共命令 <c>device.stop</c> 的稳定能力句柄。</summary>
+    public TransactionHandle StopDeviceHandle { get; }
 
-    /// <summary>获取公共命令 <c>device.adjust_power</c> 的稳定导出标识。</summary>
-    public ExportId AdjustPowerExportId { get; }
+    /// <summary>获取公共命令 <c>device.adjust_power</c> 的稳定能力句柄。</summary>
+    public TransactionHandle AdjustPowerHandle { get; }
 
-    /// <summary>获取公共只读查询 <c>device.get_temperature</c> 的稳定导出标识。</summary>
-    public ExportId GetTemperatureExportId { get; }
+    /// <summary>获取公共只读查询 <c>device.get_temperature</c> 的稳定能力句柄。</summary>
+    public QueryHandle GetTemperatureHandle { get; }
 
     /// <summary>释放底层运行实例资源。</summary>
     public void Dispose() => Runtime.Dispose();
@@ -774,74 +671,6 @@ public sealed class DeviceControlR31Scenario : IDisposable
 /// </summary>
 public static class DeviceControlR31Factory
 {
-    private static readonly IStructuredCodec<AdjustPowerArgs> AdjustPowerArgsCodec =
-        new DelegateStructuredCodec<AdjustPowerArgs>(
-            element =>
-            {
-                if (element.ValueKind != JsonValueKind.Object ||
-                    !element.TryGetProperty("targetPowerPercent", out var prop) ||
-                    !prop.TryGetDouble(out var pct) ||
-                    !double.IsFinite(pct) ||
-                    pct < 0.0 ||
-                    pct > 100.0)
-                {
-                    return (false, default, "Expected numeric field 'targetPowerPercent' in [0, 100].");
-                }
-
-                return (true, new AdjustPowerArgs(pct), string.Empty);
-            },
-            value => StructuredPayload.FromJson(
-                $"{{\"targetPowerPercent\":{value.TargetPowerPercent.ToString("R", CultureInfo.InvariantCulture)}}}"));
-
-    private static readonly IStructuredCodec<double> PowerResultCodec =
-        new DelegateStructuredCodec<double>(
-            element =>
-            {
-                if (element.ValueKind != JsonValueKind.Object ||
-                    !element.TryGetProperty("powerPercent", out var prop) ||
-                    !prop.TryGetDouble(out var pct))
-                {
-                    return (false, 0.0, "Expected numeric field 'powerPercent'.");
-                }
-
-                return (true, pct, string.Empty);
-            },
-            value => StructuredPayload.FromJson(
-                $"{{\"powerPercent\":{value.ToString("R", CultureInfo.InvariantCulture)}}}"));
-
-    private static readonly IStructuredCodec<DeviceTemperatureReading> TemperatureReadingCodec =
-        new DelegateStructuredCodec<DeviceTemperatureReading>(
-            element =>
-            {
-                if (element.ValueKind != JsonValueKind.Object ||
-                    !element.TryGetProperty("temperatureC", out var tProp) ||
-                    !tProp.TryGetDouble(out var temp) ||
-                    !element.TryGetProperty("runMode", out var modeProp) ||
-                    modeProp.ValueKind != JsonValueKind.String ||
-                    !Enum.TryParse<DeviceRunMode>(modeProp.GetString(), ignoreCase: false, out var runMode) ||
-                    !element.TryGetProperty("powerPercent", out var pProp) ||
-                    !pProp.TryGetDouble(out var power) ||
-                    !element.TryGetProperty("maintenanceState", out var mProp) ||
-                    mProp.ValueKind != JsonValueKind.String ||
-                    !Enum.TryParse<DeviceMaintenanceState>(mProp.GetString(), ignoreCase: false, out var maint) ||
-                    !element.TryGetProperty("overheatCount", out var oProp) ||
-                    !oProp.TryGetInt32(out var overheatCount) ||
-                    !element.TryGetProperty("maintenanceCompletedCount", out var mcProp) ||
-                    !mcProp.TryGetInt32(out var maintCount))
-                {
-                    return (false, default, "Invalid DeviceTemperatureReading JSON payload.");
-                }
-
-                return (true, new DeviceTemperatureReading(temp, runMode, power, maint, overheatCount, maintCount), string.Empty);
-            },
-            value => StructuredPayload.FromJson(
-                $"{{\"temperatureC\":{value.TemperatureC.ToString("R", CultureInfo.InvariantCulture)}," +
-                $"\"runMode\":{JsonSerializer.Serialize(value.RunMode.ToString())}," +
-                $"\"powerPercent\":{value.PowerPercent.ToString("R", CultureInfo.InvariantCulture)}," +
-                $"\"maintenanceState\":{JsonSerializer.Serialize(value.MaintenanceState.ToString())}," +
-                $"\"overheatCount\":{value.OverheatCount}," +
-                $"\"maintenanceCompletedCount\":{value.MaintenanceCompletedCount}}}"));
-
     /// <summary>
     /// 装配并构建 R31-L05（Case D）工业设备动态控制场景，严格隔离私有回调与双外部主体权限。
     /// </summary>
@@ -866,7 +695,7 @@ public static class DeviceControlR31Factory
         var deviceKey = builder.RegisterState(
             deviceOwner,
             new SymbolName("state"),
-            new DeviceControlState(
+            Encode(new DeviceControlState(
                 TemperatureC: 40.0,
                 HeatingRateCPerMinute: startRunning ? 4.0 : 0.0,
                 OverheatThresholdC: 80.0,
@@ -875,17 +704,17 @@ public static class DeviceControlR31Factory
                 MaintenanceState: DeviceMaintenanceState.None,
                 OverheatCount: 0,
                 MaintenanceCompletedCount: 0,
-                AdjustPowerExecutions: 0));
+                AdjustPowerExecutions: 0)), new(Valid(ReadDeviceControlState)));
 
         // 2. 注册两条私有内部回调（OnMaintenanceCompleted 与 OnOverheat），绝不调用 ExportTransaction！
-        var onMaintenanceCompletedTx = builder.RegisterTransaction<Unit>(
+        var onMaintenanceCompletedTx = builder.RegisterTransaction(
             deviceOwner,
             new NamespaceId("device.r31.private"),
             new SymbolName("on-maintenance-completed"),
             (ctx, _) =>
             {
-                var current = ctx.Read(deviceKey);
-                ctx.Write(deviceKey, current with
+                var current = ReadDeviceControlState(ctx.Read(deviceKey));
+                ctx.Write(deviceKey, Encode(current with
                 {
                     TemperatureC = 40.0,
                     HeatingRateCPerMinute = 4.0,
@@ -893,201 +722,156 @@ public static class DeviceControlR31Factory
                     RunMode = DeviceRunMode.Running,
                     MaintenanceState = DeviceMaintenanceState.Completed,
                     MaintenanceCompletedCount = current.MaintenanceCompletedCount + 1
-                });
+                }));
+                return Empty;
             },
-            TransactionPermissions.Schedulable);
+            TransactionPermissions.Schedulable,
+            new(RejectionPolicy.MustSucceed, IsEmpty, IsEmpty));
 
-        var onOverheatTx = builder.RegisterTransaction<Unit>(
+        var onOverheatTx = builder.RegisterTransaction(
             deviceOwner,
             new NamespaceId("device.r31.private"),
             new SymbolName("on-overheat"),
             (ctx, _) =>
             {
-                var current = ctx.Read(deviceKey);
+                var current = ReadDeviceControlState(ctx.Read(deviceKey));
                 if (current.RunMode != DeviceRunMode.Running || current.TemperatureC < current.OverheatThresholdC - 1e-6)
                 {
-                    return;
+                    return Empty;
                 }
 
                 // 过热触发后立即停功率进入维护冷却，并由设备自身安排 10 分钟后的私有维护恢复回调。
-                ctx.Write(deviceKey, current with
+                ctx.Write(deviceKey, Encode(current with
                 {
                     HeatingRateCPerMinute = -2.0,
                     PowerPercent = 0.0,
                     RunMode = DeviceRunMode.Overheated,
                     MaintenanceState = DeviceMaintenanceState.InProgress,
                     OverheatCount = current.OverheatCount + 1
-                });
+                }));
 
-                ctx.Schedule(onMaintenanceCompletedTx, Unit.Value, ctx.Now + TimeSpan.FromMinutes(10));
+                ctx.Schedule(onMaintenanceCompletedTx, Empty, ctx.Now + TimeSpan.FromMinutes(10));
+                return Empty;
             },
-            TransactionPermissions.Predictable);
+            TransactionPermissions.Predictable,
+            new(RejectionPolicy.MustSucceed, IsEmpty, IsEmpty));
 
         // 3. 注册并显式导出公共命令：device.start、device.stop、device.adjust_power。
-        var (_, startExportId) = builder.RegisterTool<Unit, Unit>(
+        var startHandle = builder.RegisterTransaction(
             deviceOwner,
             new NamespaceId("device.r31.public"),
-            new SymbolName("start-device"),
+            new SymbolName("start"),
             (ctx, _) =>
             {
-                var current = ctx.Read(deviceKey);
+                var current = ReadDeviceControlState(ctx.Read(deviceKey));
                 if (current.RunMode != DeviceRunMode.Stopped)
                 {
                     ctx.Reject("DEVICE_NOT_STOPPED", $"Cannot start device in mode {current.RunMode}.");
                 }
 
-                ctx.Write(deviceKey, current with
+                ctx.Write(deviceKey, Encode(current with
                 {
                     RunMode = DeviceRunMode.Running,
                     HeatingRateCPerMinute = 4.0,
                     PowerPercent = 60.0
-                });
-                return Unit.Value;
+                }));
+                return Empty;
             },
             TransactionPermissions.ExternalExecutable | TransactionPermissions.InternalInvokable,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.start",
-                Description = "启动处于停机状态的工业设备进入正常运行模式。",
-                InputSchema = StructuredSchema.EmptyObject("无额外参数"),
-                Visibility = ExportVisibility.ExplicitGrantsOnly,
-                Availability = (state, _) => state.Read(deviceKey).RunMode == DeviceRunMode.Stopped
-            },
-            UnitStructuredCodec.Instance,
-            UnitStructuredCodec.Instance,
-            RejectionPolicy.Consumable);
+            new(RejectionPolicy.Consumable, IsEmpty, IsEmpty));
+        builder.Export(startHandle, new(Availability: (state, _) => ReadDeviceControlState(state.Read(deviceKey)).RunMode == DeviceRunMode.Stopped));
 
-        var (_, stopExportId) = builder.RegisterTool<Unit, Unit>(
+        var stopHandle = builder.RegisterTransaction(
             deviceOwner,
             new NamespaceId("device.r31.public"),
-            new SymbolName("stop-device"),
+            new SymbolName("stop"),
             (ctx, _) =>
             {
-                var current = ctx.Read(deviceKey);
+                var current = ReadDeviceControlState(ctx.Read(deviceKey));
                 if (current.RunMode != DeviceRunMode.Running)
                 {
                     ctx.Reject("DEVICE_NOT_RUNNING", $"Cannot stop device in mode {current.RunMode}.");
                 }
 
-                ctx.Write(deviceKey, current with
+                ctx.Write(deviceKey, Encode(current with
                 {
                     RunMode = DeviceRunMode.Stopped,
                     HeatingRateCPerMinute = 0.0,
                     PowerPercent = 0.0
-                });
-                return Unit.Value;
+                }));
+                return Empty;
             },
             TransactionPermissions.ExternalExecutable | TransactionPermissions.InternalInvokable,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.stop",
-                Description = "停止正在运行的工业设备进入停机状态。",
-                InputSchema = StructuredSchema.EmptyObject("无额外参数"),
-                Visibility = ExportVisibility.ExplicitGrantsOnly,
-                Availability = (state, _) => state.Read(deviceKey).RunMode == DeviceRunMode.Running
-            },
-            UnitStructuredCodec.Instance,
-            UnitStructuredCodec.Instance,
-            RejectionPolicy.Consumable);
+            new(RejectionPolicy.Consumable, IsEmpty, IsEmpty));
+        builder.Export(stopHandle, new(Availability: (state, _) => ReadDeviceControlState(state.Read(deviceKey)).RunMode == DeviceRunMode.Running));
 
-        var (_, adjustPowerExportId) = builder.RegisterTool<AdjustPowerArgs, double>(
+        var adjustPowerHandle = builder.RegisterTransaction(
             deviceOwner,
             new NamespaceId("device.r31.public"),
-            new SymbolName("adjust-power"),
-            (ctx, args) =>
+            new SymbolName("adjust_power"),
+            (ctx, input) =>
             {
-                var current = ctx.Read(deviceKey);
+                var args = ReadAdjustPowerArgs(input);
+                var current = ReadDeviceControlState(ctx.Read(deviceKey));
                 if (current.RunMode != DeviceRunMode.Running)
                 {
                     ctx.Reject("DEVICE_NOT_ADJUSTABLE", $"Cannot adjust power when device mode is {current.RunMode}.");
                 }
 
-                ctx.Write(deviceKey, current with
+                ctx.Write(deviceKey, Encode(current with
                 {
                     PowerPercent = args.TargetPowerPercent,
                     AdjustPowerExecutions = current.AdjustPowerExecutions + 1
-                });
-                return args.TargetPowerPercent;
+                }));
+                return Encode(args.TargetPowerPercent);
             },
             TransactionPermissions.ExternalExecutable | TransactionPermissions.InternalInvokable | TransactionPermissions.Schedulable,
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.adjust_power",
-                Description = "在设备正常运行且未过热时动态调节设备功率百分比。",
-                InputSchema = StructuredSchema.Object(
-                    [
-                        new StructuredPropertySchema(
-                            "targetPowerPercent",
-                            StructuredSchema.Number(minimum: 0.0, maximum: 100.0, description: "目标功率百分比（0–100）"),
-                            Required: true)
-                    ],
-                    description: "功率调节参数"),
-                OutputSchema = StructuredSchema.Object(
-                    [
-                        new StructuredPropertySchema(
-                            "powerPercent",
-                            StructuredSchema.Number(minimum: 0.0, maximum: 100.0, description: "调节后的功率百分比"),
-                            Required: true)
-                    ],
-                    description: "功率调节结果"),
-                Visibility = ExportVisibility.ExplicitGrantsOnly,
-                // 仅当设备处于 Running 且未过热时对外可用，过热或停机后目录与执行路径自动隐藏并拒绝。
-                Availability = (state, _) => state.Read(deviceKey).RunMode == DeviceRunMode.Running
-            },
-            AdjustPowerArgsCodec,
-            PowerResultCodec,
-            RejectionPolicy.Consumable);
+            new(RejectionPolicy.Consumable, v => Valid(ReadAdjustPowerArgs)(v) && ReadAdjustPowerArgs(v).TargetPowerPercent is >= 0 and <= 100, Valid(Scalar)));
+        builder.Export(adjustPowerHandle, new(Availability: (state, _) => ReadDeviceControlState(state.Read(deviceKey)).RunMode == DeviceRunMode.Running));
 
         // 4. 注册并导出只读查询 device.get_temperature。
-        var (_, getTemperatureExportId) = builder.RegisterQueryTool<Unit, DeviceTemperatureReading>(
+        var getTemperatureHandle = builder.RegisterQuery(
             deviceOwner,
             new NamespaceId("device.r31.public"),
-            new SymbolName("get-temperature"),
+            new SymbolName("get_temperature"),
             (ctx, _) =>
             {
-                var d = ctx.Read(deviceKey);
-                return new DeviceTemperatureReading(
+                var d = ReadDeviceControlState(ctx.Read(deviceKey));
+                return Encode(new DeviceTemperatureReading(
                     d.TemperatureC,
                     d.RunMode,
                     d.PowerPercent,
                     d.MaintenanceState,
                     d.OverheatCount,
-                    d.MaintenanceCompletedCount);
+                    d.MaintenanceCompletedCount));
             },
-            new ExportRegistrationOptions
-            {
-                PublicName = "device.get_temperature",
-                Description = "只读查询设备当前温度、运行模式与维护统计，不推进时间也不递增版本号。",
-                InputSchema = StructuredSchema.EmptyObject("无额外参数"),
-                Visibility = ExportVisibility.ExplicitGrantsOnly
-            },
-            UnitStructuredCodec.Instance,
-            TemperatureReadingCodec);
+            new QueryRegistrationOptions(IsEmpty, Valid(ReadDeviceTemperatureReading)));
+        builder.Export(getTemperatureHandle, new());
 
         // 5. 装配期精确授予双外部主体权限：Operator 获授命令执行/调度与查询；Observer 仅获授只读查询。
-        builder.GrantAccess(startExportId, operatorPrincipal, CapabilityAccessModes.Execute);
-        builder.GrantAccess(stopExportId, operatorPrincipal, CapabilityAccessModes.Execute);
-        builder.GrantAccess(adjustPowerExportId, operatorPrincipal, CapabilityAccessModes.Execute | CapabilityAccessModes.Schedule);
-        builder.GrantAccess(getTemperatureExportId, operatorPrincipal, CapabilityAccessModes.Query);
+        builder.GrantAccess(startHandle, CallerPrincipal.FromExternal(operatorPrincipal), CapabilityAccessModes.Execute);
+        builder.GrantAccess(stopHandle, CallerPrincipal.FromExternal(operatorPrincipal), CapabilityAccessModes.Execute);
+        builder.GrantAccess(adjustPowerHandle, CallerPrincipal.FromExternal(operatorPrincipal), CapabilityAccessModes.Execute | CapabilityAccessModes.Schedule);
+        builder.GrantAccess(getTemperatureHandle, CallerPrincipal.FromExternal(operatorPrincipal), CapabilityAccessModes.Query);
 
-        builder.GrantAccess(getTemperatureExportId, observerPrincipal, CapabilityAccessModes.Query);
+        builder.GrantAccess(getTemperatureHandle, CallerPrincipal.FromExternal(observerPrincipal), CapabilityAccessModes.Query);
 
         // 6. 注册基于 Before 的温度正区间演化与私有过热阈值预测器。
         builder.RegisterEvolution(deviceOwner, (ctx, interval) =>
         {
-            var before = ctx.ReadBefore(deviceKey);
+            var before = ReadDeviceControlState(ctx.ReadBefore(deviceKey));
             if (Math.Abs(before.HeatingRateCPerMinute) < 1e-12)
             {
                 return;
             }
 
             var nextTemp = Math.Max(20.0, before.TemperatureC + before.HeatingRateCPerMinute * interval.Duration.TotalMinutes);
-            ctx.Write(deviceKey, before with { TemperatureC = nextTemp });
+            ctx.Write(deviceKey, Encode(before with { TemperatureC = nextTemp }));
         });
 
         builder.RegisterPrediction(deviceOwner, (state, now, horizon) =>
         {
-            var current = state.Read(deviceKey);
+            var current = ReadDeviceControlState(state.Read(deviceKey));
             if (current.RunMode != DeviceRunMode.Running || current.HeatingRateCPerMinute <= 0.0)
             {
                 return [];
@@ -1098,7 +882,7 @@ public static class DeviceControlR31Factory
             {
                 var immediate = now + TimeSpan.FromTicks(1);
                 return immediate <= horizon
-                    ? [PredictionCandidate.Create(immediate, onOverheatTx, Unit.Value)]
+                    ? [PredictionCandidate.Create(immediate, onOverheatTx, Empty)]
                     : [];
             }
 
@@ -1106,14 +890,14 @@ public static class DeviceControlR31Factory
             var ticks = Math.Max(1L, (long)Math.Ceiling(minutes * TimeSpan.TicksPerMinute));
             var eta = now + TimeSpan.FromTicks(ticks);
             return eta > now && eta <= horizon
-                ? [PredictionCandidate.Create(eta, onOverheatTx, Unit.Value)]
+                ? [PredictionCandidate.Create(eta, onOverheatTx, Empty)]
                 : [];
         });
 
         // 7. 注册纯最终约束：温度物理下界与过热态零功率硬不变式。
         builder.RegisterConstraint("device-r31-safety-invariants", view =>
         {
-            var d = view.Current.Read(deviceKey);
+            var d = ReadDeviceControlState(view.Current.Read(deviceKey));
             if (d.TemperatureC < -273.15)
             {
                 throw new InvalidOperationException("Device temperature fell below absolute zero.");
@@ -1138,9 +922,9 @@ public static class DeviceControlR31Factory
             deviceKey,
             onOverheatTx,
             onMaintenanceCompletedTx,
-            startExportId,
-            stopExportId,
-            adjustPowerExportId,
-            getTemperatureExportId);
+            startHandle,
+            stopHandle,
+            adjustPowerHandle,
+            getTemperatureHandle);
     }
 }

@@ -32,7 +32,7 @@ internal sealed class TransactionDraft
         CurrentPendingWork = initialPendingWork;
         Now = proposedNow;
         LastOrderSequence = beforeRoot.OrderSequence;
-        WrittenKeys = ImmutableSortedSet.CreateBuilder<StateKeyId>();
+        WrittenKeys = ImmutableSortedSet.CreateBuilder<StateHandle>();
     }
 
     /// <summary>基线提交根的不可变状态视图（整个草稿生命周期内保持不变）。</summary>
@@ -51,5 +51,5 @@ internal sealed class TransactionDraft
     internal long LastOrderSequence { get; set; }
 
     /// <summary>记录本次草稿内发生过写入的全部状态键标识，供纯最终约束查验。</summary>
-    internal ImmutableSortedSet<StateKeyId>.Builder WrittenKeys { get; }
+    internal ImmutableSortedSet<StateHandle>.Builder WrittenKeys { get; }
 }

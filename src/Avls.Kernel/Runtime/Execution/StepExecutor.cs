@@ -18,7 +18,7 @@ internal readonly record struct StepExecutionOutcome(
     CommitRoot NextRoot,
     bool RootChanged,
     bool EnteredFault,
-    StepExecutionDetail Detail);
+    DriverStepResult Detail);
 
 /// <summary>
 /// 严格按照 R3/R3.1 六阶段模型执行单步状态推进与事务提交的内部引擎。
@@ -83,7 +83,7 @@ internal sealed class StepExecutor
                 currentRoot,
                 RootChanged: false,
                 EnteredFault: false,
-                new StepExecutionDetail(completedReceipt, null, null, null, false, null, null));
+                new DriverStepResult(completedReceipt, null, null, null, false, null));
         }
 
         // 阶段 4–6：无到期工作且 Now < target，必须通过全量预测选定下一个正时间边界并执行统一边界提交。
@@ -110,7 +110,7 @@ internal sealed class StepExecutor
                 currentRoot,
                 RootChanged: false,
                 EnteredFault: false,
-                new StepExecutionDetail(budgetReceipt, null, null, null, false, null, null));
+                new DriverStepResult(budgetReceipt, null, null, null, false, null));
         }
 
         // 2. 在草稿初始工作表中先行物理摘除本工作项；若事务失败（MustSucceed/投毒），
@@ -129,30 +129,7 @@ internal sealed class StepExecutor
                 currentRoot,
                 RootChanged: false,
                 EnteredFault: true,
-                new StepExecutionDetail(faultReceipt, dueWork.Id, TransactionOutcome.Faulted, null, false, null, null));
-        }
-
-        if (!_transactionRegistry.TryResolve(
-                dueWork.Transaction,
-                TransactionPermissions.None,
-                expectedArgsType: null,
-                expectedResultType: null,
-                out var definition,
-                out var resolveError,
-                out _))
-        {
-            var resolveFault = new StepReceipt(
-                ExecutionStopReason.Faulted,
-                currentRoot.Now,
-                currentRoot.Revision,
-                Commit: null,
-                Diagnostic: resolveError);
-
-            return new StepExecutionOutcome(
-                currentRoot,
-                RootChanged: false,
-                EnteredFault: true,
-                new StepExecutionDetail(resolveFault, dueWork.Id, TransactionOutcome.Faulted, null, false, null, null));
+                new DriverStepResult(faultReceipt, dueWork.Id, TransactionOutcome.Faulted, null, false, null));
         }
 
         var requiredMode = dueWork.IsImmediateExecute ? CapabilityAccessModes.Execute : CapabilityAccessModes.Schedule;
@@ -171,72 +148,25 @@ internal sealed class StepExecutor
             origin,
             _callbackScopeTracker);
 
-        object? isolatedResult = null;
-        StructuredPayload? structuredResult = null;
-        var hasResult = false;
-
+        EncodedValue? result = null;
         try
         {
-            // 3. 在实际进入目标处理函数前，按原签发调用主体与原路径复核静态授权与当前状态动态可用性（消除 TOCTOU）。
-            var auth = _transactionRegistry.Catalog.AuthorizeCommandStatic(
-                dueWork.Issuer.Principal,
-                definition!,
-                requiredMode,
-                dueWork.Issuer.IsPublicPath,
-                out var shouldEvaluateAvailability,
-                out var exportEntry,
-                out var authError);
-
-            if (auth != AuthorizationStatus.Allowed)
+            // 3. 工作可能已在队列驻留很久。用实际发行者重新鉴权，禁止借用目标所有者的权限。
+            var caller = dueWork.Issuer.Principal;
+            if (!_transactionRegistry.TryAuthorize(caller, dueWork.Transaction, requiredMode, out var error))
             {
-                session.Poison(new UnauthorizedAccessException(authError));
+                session.Poison(new UnauthorizedAccessException(error));
+            }
+            else if (!_transactionRegistry.IsAvailable(caller, dueWork.Transaction, requiredMode,
+                session.Draft.CurrentState, session.Draft.Now, session.PendingRevision, _callbackScopeTracker))
+            {
+                session.MarkRejected(new RejectionReason("CAPABILITY_UNAVAILABLE",
+                    "Capability is no longer available.", dueWork.Transaction.Owner));
             }
             else
             {
-                var available = true;
-                if ((dueWork.Issuer.IsPublicPath || shouldEvaluateAvailability) && exportEntry is not null)
-                {
-                    var eval = _transactionRegistry.Catalog.EvaluateAvailability(
-                        exportEntry,
-                        dueWork.Issuer.Principal,
-                        requiredMode,
-                        session.Draft.CurrentState,
-                        session.Draft.Now,
-                        session.PendingRevision,
-                        _callbackScopeTracker);
-
-                    if (eval.IsProtocolViolation)
-                    {
-                        session.Poison(new InvalidOperationException(
-                            eval.Diagnostic ?? $"Availability predicate protocol violation on '{exportEntry.Name}'."));
-                        available = false;
-                    }
-                    else if (!eval.IsAvailable)
-                    {
-                        // 公共能力在执行时刻已不可用：绝不进入目标 handler，按普通业务拒绝结算消费（R31-A06/A08）。
-                        session.MarkRejected(new RejectionReason(
-                            "CAPABILITY_UNAVAILABLE",
-                            $"Export '{exportEntry.Name}' is no longer available under current authoritative state.",
-                            exportEntry.Owner));
-                        available = false;
-                    }
-                }
-
-                if (available && !session.IsPoisoned && !session.IsRejected)
-                {
-                    isolatedResult = definition!.ExecuteFrozenInSession(
-                        session,
-                        dueWork.Issuer.Principal,
-                        dueWork.FrozenArgs);
-                    hasResult = true;
-
-                    // 4. 若该工作经公共结构化导出触发，必须在根提交前完成返回值结构化编码；
-                    //    若已修改状态后编码抛出异常，立即投毒会话并回滚整根（R31-E02）。
-                    if (dueWork.EncodeStructuredResult && !session.IsPoisoned && !session.IsRejected)
-                    {
-                        structuredResult = definition.EncodeStructuredResult(isolatedResult);
-                    }
-                }
+                // 4. 接纳时已经验证不可变入参，返回值在帧内验证，只有整根提交才能对外可见。
+                result = _transactionRegistry.ExecuteInSession(session, caller, dueWork.Transaction, dueWork.Args);
             }
         }
         catch (TransactionRejectedException)
@@ -269,13 +199,12 @@ internal sealed class StepExecutor
                 currentRoot,
                 RootChanged: false,
                 EnteredFault: true,
-                new StepExecutionDetail(
+                new DriverStepResult(
                     faultReceipt,
                     dueWork.Id,
                     TransactionOutcome.Faulted,
-                    IsolatedResult: null,
-                    HasIsolatedResult: false,
-                    StructuredResult: null,
+                    Result: null,
+                    HasResult: false,
                     finalized.Rejection));
         }
 
@@ -288,13 +217,12 @@ internal sealed class StepExecutor
             nextRoot.LastCommitRecord,
             Diagnostic: null);
 
-        var detail = new StepExecutionDetail(
+        var detail = new DriverStepResult(
             stepReceipt,
             dueWork.Id,
             committedOutcome,
-            committedOutcome == TransactionOutcome.Committed ? isolatedResult : null,
-            committedOutcome == TransactionOutcome.Committed && hasResult,
-            committedOutcome == TransactionOutcome.Committed ? structuredResult : null,
+            committedOutcome == TransactionOutcome.Committed ? result : null,
+            committedOutcome == TransactionOutcome.Committed && result is not null,
             finalized.Rejection);
 
         return new StepExecutionOutcome(
@@ -321,7 +249,7 @@ internal sealed class StepExecutor
                 currentRoot,
                 RootChanged: false,
                 EnteredFault: true,
-                new StepExecutionDetail(faultReceipt, null, null, null, false, null, null));
+                new DriverStepResult(faultReceipt, null, null, null, false, null));
         }
 
         var nextInstant = selection.TargetInstant;
@@ -339,7 +267,7 @@ internal sealed class StepExecutor
                 currentRoot,
                 RootChanged: false,
                 EnteredFault: true,
-                new StepExecutionDetail(faultReceipt, null, null, null, false, null, null));
+                new DriverStepResult(faultReceipt, null, null, null, false, null));
         }
 
         LogicalInterval interval;
@@ -360,7 +288,7 @@ internal sealed class StepExecutor
                 currentRoot,
                 RootChanged: false,
                 EnteredFault: true,
-                new StepExecutionDetail(faultReceipt, null, null, null, false, null, null));
+                new DriverStepResult(faultReceipt, null, null, null, false, null));
         }
 
         // 2. 在统一边界草稿（拟提交时刻 Now = To）上按固定阶段顺序执行：
@@ -393,47 +321,27 @@ internal sealed class StepExecutor
             for (var i = 0; i < selection.Predictions.Count; i++)
             {
                 var prediction = selection.Predictions[i];
-                if (!_transactionRegistry.TryResolve(
-                        prediction.Token,
-                        TransactionPermissions.Predictable,
-                        expectedArgsType: null,
-                        expectedResultType: null,
-                        out var predDef,
-                        out var predErr,
-                        out _))
+                var caller = CallerPrincipal.FromOwner(prediction.PredictorOwner);
+                var handle = prediction.Handle;
+                // 演化已改变草稿。每项预测都读取上一个动作之后的实际视图，包括同一所有者的公开动作。
+                if (!_transactionRegistry.TryAuthorize(caller, handle, CapabilityAccessModes.Predict, out var error))
                 {
-                    throw new InvalidOperationException(predErr);
+                    throw new UnauthorizedAccessException(error);
                 }
 
-                var predictorCaller = CallerPrincipal.FromOwner(prediction.PredictorOwner);
-                if (prediction.IsPublicCrossOwner && prediction.ExportEntry is not null)
+                if (!_transactionRegistry.IsAvailable(caller, handle, CapabilityAccessModes.Predict,
+                    session.Draft.CurrentState, session.Draft.Now, session.PendingRevision, _callbackScopeTracker))
                 {
-                    var eval = _transactionRegistry.Catalog.EvaluateAvailability(
-                        prediction.ExportEntry,
-                        predictorCaller,
-                        CapabilityAccessModes.Predict,
-                        session.Draft.CurrentState,
-                        session.Draft.Now,
-                        session.PendingRevision,
-                        _callbackScopeTracker);
-
-                    if (eval.IsProtocolViolation)
+                    if (prediction.EffectiveRejectionPolicy == RejectionPolicy.MustSucceed)
                     {
-                        throw new InvalidOperationException(
-                            eval.Diagnostic ?? $"Availability predicate protocol violation on '{prediction.ExportEntry.Name}'.");
+                        throw new InvalidOperationException("Required prediction is unavailable.");
                     }
 
-                    if (!eval.IsAvailable)
-                    {
-                        // 依 R31-D08：跨所有者公开预测在边界演化后不再可用时安全跳过，不将正常不可用升格为边界故障。
-                        boundaryDiagnostic = boundaryDiagnostic is null
-                            ? $"Skipped unavailable cross-owner public prediction '{prediction.ExportEntry.Name}'."
-                            : $"{boundaryDiagnostic} Skipped '{prediction.ExportEntry.Name}'.";
-                        continue;
-                    }
+                    boundaryDiagnostic = "Skipped unavailable prediction.";
+                    continue;
                 }
 
-                predDef!.ExecuteFrozenInSession(session, predictorCaller, prediction.FrozenArgs);
+                _transactionRegistry.ExecuteInSession(session, caller, handle, prediction.Args);
             }
 
             for (var i = 0; i < _boundaryCoordinators.Count; i++)
@@ -476,7 +384,7 @@ internal sealed class StepExecutor
                 currentRoot,
                 RootChanged: false,
                 EnteredFault: true,
-                new StepExecutionDetail(faultReceipt, null, null, null, false, null, finalized.Rejection));
+                new DriverStepResult(faultReceipt, null, null, null, false, finalized.Rejection));
         }
 
         var committedRoot = finalized.NewRoot;
@@ -491,6 +399,6 @@ internal sealed class StepExecutor
             committedRoot,
             RootChanged: true,
             EnteredFault: false,
-            new StepExecutionDetail(receipt, null, null, null, false, null, null));
+            new DriverStepResult(receipt, null, null, null, false, null));
     }
 }

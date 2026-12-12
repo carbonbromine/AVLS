@@ -4,8 +4,6 @@
 //           本文件不触发演化回调，也不管理边界预测。
 // ============================================================================
 
-using System.Text.Json.Serialization;
-
 namespace Avls.Kernel.Foundation.Primitives;
 
 /// <summary>
@@ -26,7 +24,6 @@ public readonly record struct LogicalInterval
     /// <param name="end">区间结束时刻（不包含），必须严格晚于 <paramref name="start"/>。</param>
     /// <exception cref="ArgumentOutOfRangeException">当 <paramref name="end"/> 小于或等于 <paramref name="start"/> 时抛出。</exception>
     /// <exception cref="OverflowException">当起止刻度差超出 <see cref="TimeSpan"/> 可表示范围时抛出。</exception>
-    [JsonConstructor]
     public LogicalInterval(LogicalInstant start, LogicalInstant end)
     {
         if (end <= start)

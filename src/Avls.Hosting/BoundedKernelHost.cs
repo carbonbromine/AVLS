@@ -99,29 +99,28 @@ public sealed class BoundedKernelHost : IDisposable
             List<Action> postSliceCompletions);
     }
 
-    private sealed class TypedExecuteIngressRequest<TResult> : PendingIngressRequest
+    private sealed class ExecuteIngressRequest : PendingIngressRequest
     {
         private PreparedWorkRequest? _prepared;
-        private readonly TaskCompletionSource<ExecuteReceipt<TResult>> _tcs =
+        private readonly TaskCompletionSource<ExecuteReceipt> _tcs =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        internal TypedExecuteIngressRequest(BoundedKernelHost host, PreparedWorkRequest prepared)
+        internal ExecuteIngressRequest(BoundedKernelHost host, PreparedWorkRequest prepared)
             : base(host)
         {
             _prepared = prepared;
         }
 
-        internal Task<ExecuteReceipt<TResult>> Task => _tcs.Task;
+        internal Task<ExecuteReceipt> Task => _tcs.Task;
 
         internal override void ClearPayload()
         {
-            _prepared?.ClearPayload();
             _prepared = null;
         }
 
         internal override void CompleteCancelled()
         {
-            _tcs.TrySetResult(new ExecuteReceipt<TResult>(
+            _tcs.TrySetResult(new ExecuteReceipt(
                 ExecuteStatus.Cancelled,
                 WorkId: null,
                 LogicalInstant.Zero,
@@ -135,7 +134,7 @@ public sealed class BoundedKernelHost : IDisposable
 
         internal override void CompleteClosed(LogicalInstant now, Revision revision)
         {
-            _tcs.TrySetResult(new ExecuteReceipt<TResult>(
+            _tcs.TrySetResult(new ExecuteReceipt(
                 ExecuteStatus.Closed,
                 WorkId: null,
                 now,
@@ -161,7 +160,7 @@ public sealed class BoundedKernelHost : IDisposable
 
             if (admission.Status == AdmissionStatus.Accepted && admission.WorkId is WorkId workId)
             {
-                var waiter = new TypedExecuteWaiter<TResult>(workId, admission.Revision, _tcs);
+                var waiter = new ExecuteWaiter(workId, admission.Revision, _tcs);
                 lock (host._queueSync)
                 {
                     host._inFlightExecuteWaiters.Add(workId, waiter);
@@ -176,7 +175,7 @@ public sealed class BoundedKernelHost : IDisposable
         private void CompleteAdmissionFailure(AdmissionReceipt admission)
         {
             var status = MapAdmissionFailure(admission.Status);
-            _tcs.TrySetResult(new ExecuteReceipt<TResult>(
+            _tcs.TrySetResult(new ExecuteReceipt(
                 status,
                 WorkId: null,
                 admission.Now,
@@ -186,96 +185,6 @@ public sealed class BoundedKernelHost : IDisposable
                 Result: default,
                 Rejection: null,
                 Diagnostic: admission.Diagnostic));
-        }
-    }
-
-    private sealed class StructuredExecuteIngressRequest : PendingIngressRequest
-    {
-        private readonly ExportId? _exportId;
-        private PreparedWorkRequest? _prepared;
-        private readonly TaskCompletionSource<StructuredExecuteReceipt> _tcs =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        internal StructuredExecuteIngressRequest(
-            BoundedKernelHost host,
-            ExportId? exportId,
-            PreparedWorkRequest prepared)
-            : base(host)
-        {
-            _exportId = exportId;
-            _prepared = prepared;
-        }
-
-        internal Task<StructuredExecuteReceipt> Task => _tcs.Task;
-
-        internal override void ClearPayload()
-        {
-            _prepared?.ClearPayload();
-            _prepared = null;
-        }
-
-        internal override void CompleteCancelled()
-        {
-            _tcs.TrySetResult(new StructuredExecuteReceipt(
-                ExecuteStatus.Cancelled,
-                _exportId,
-                WorkId: null,
-                LogicalInstant.Zero,
-                Revision.Zero,
-                Revision.Zero,
-                Result: null,
-                Rejection: null,
-                Diagnostic: "Queued ExecuteExport request was cancelled via CancellationToken before admission."));
-        }
-
-        internal override void CompleteClosed(LogicalInstant now, Revision revision)
-        {
-            _tcs.TrySetResult(new StructuredExecuteReceipt(
-                ExecuteStatus.Closed,
-                _exportId,
-                WorkId: null,
-                now,
-                revision,
-                revision,
-                Result: null,
-                Rejection: null,
-                Diagnostic: "Host closed before queued ExecuteExport request was admitted."));
-        }
-
-        internal override void ProcessAdmissionInSlice(
-            BoundedKernelHost host,
-            ref ActiveAdvanceRequest? activeAdvance,
-            List<Action> postSliceCompletions)
-        {
-            host.CompleteActiveAdvanceIfCommitBudgetExhausted(ref activeAdvance, postSliceCompletions);
-
-            var prepared = _prepared!;
-            var admission = host._lease.AdmitPrepared(prepared);
-            ClearPayload();
-            host.RecordCommitOnActiveAdvance(activeAdvance, admission.Commit);
-
-            if (admission.Status == AdmissionStatus.Accepted && admission.WorkId is WorkId workId)
-            {
-                var waiter = new StructuredExecuteWaiter(_exportId, workId, admission.Revision, _tcs);
-                lock (host._queueSync)
-                {
-                    host._inFlightExecuteWaiters.Add(workId, waiter);
-                }
-
-                return;
-            }
-
-            postSliceCompletions.Add(() =>
-                _tcs.TrySetResult(new StructuredExecuteReceipt(
-                    MapAdmissionFailure(admission.Status),
-                    _exportId,
-                    WorkId: null,
-                    admission.Now,
-                    admission.Revision,
-                    admission.Revision,
-                    Result: null,
-                    Rejection: null,
-                    Diagnostic: admission.Diagnostic)));
         }
     }
 
@@ -295,7 +204,6 @@ public sealed class BoundedKernelHost : IDisposable
 
         internal override void ClearPayload()
         {
-            _prepared?.ClearPayload();
             _prepared = null;
         }
 
@@ -388,7 +296,7 @@ public sealed class BoundedKernelHost : IDisposable
 
             if (cancelReceipt.Status == CancelStatus.Cancelled)
             {
-                InFlightExecuteWaiter? cancelledWaiter;
+                ExecuteWaiter? cancelledWaiter;
                 lock (host._queueSync)
                 {
                     host._inFlightExecuteWaiters.Remove(_workId, out cancelledWaiter);
@@ -409,177 +317,28 @@ public sealed class BoundedKernelHost : IDisposable
         }
     }
 
-    private abstract class InFlightExecuteWaiter
+    // 只有一种执行结果。接纳后保留关联身份和版本，不再持有入参或任何业务类型信息。
+    private sealed class ExecuteWaiter(WorkId workId, Revision admissionRevision, TaskCompletionSource<ExecuteReceipt> completion)
     {
-        protected InFlightExecuteWaiter(WorkId workId, Revision admissionRevision)
-        {
-            WorkId = workId;
-            AdmissionRevision = admissionRevision;
-        }
+        internal WorkId WorkId { get; } = workId;
 
-        internal WorkId WorkId { get; }
+        internal void CompleteSettled(DriverStepResult stepResult) =>
+            completion.TrySetResult(stepResult.ToExecuteReceipt(admissionRevision));
 
-        internal Revision AdmissionRevision { get; }
-
-        internal abstract void CompleteSettled(DriverStepResult stepResult);
-
-        internal abstract void CompleteNonSettled(
-            ExecuteStatus status,
-            LogicalInstant now,
-            Revision settlementRevision,
-            string? diagnostic);
-    }
-
-    private sealed class TypedExecuteWaiter<TResult> : InFlightExecuteWaiter
-    {
-        private readonly TaskCompletionSource<ExecuteReceipt<TResult>> _tcs;
-
-        internal TypedExecuteWaiter(
-            WorkId workId,
-            Revision admissionRevision,
-            TaskCompletionSource<ExecuteReceipt<TResult>> tcs)
-            : base(workId, admissionRevision)
-        {
-            _tcs = tcs;
-        }
-
-        internal override void CompleteSettled(DriverStepResult stepResult)
-        {
-            if (stepResult.WorkOutcome == TransactionOutcome.Committed)
-            {
-                _tcs.TrySetResult(new ExecuteReceipt<TResult>(
-                    ExecuteStatus.Committed,
-                    WorkId,
-                    stepResult.Receipt.Now,
-                    AdmissionRevision,
-                    stepResult.Receipt.Revision,
-                    HasResult: stepResult.HasIsolatedResult,
-                    Result: stepResult.HasIsolatedResult ? (TResult?)stepResult.IsolatedResult : default,
-                    Rejection: null,
-                    Diagnostic: null));
-                return;
-            }
-
-            if (stepResult.WorkOutcome == TransactionOutcome.Rejected)
-            {
-                _tcs.TrySetResult(new ExecuteReceipt<TResult>(
-                    ExecuteStatus.Rejected,
-                    WorkId,
-                    stepResult.Receipt.Now,
-                    AdmissionRevision,
-                    stepResult.Receipt.Revision,
-                    HasResult: false,
-                    Result: default,
-                    Rejection: stepResult.Rejection,
-                    Diagnostic: stepResult.Receipt.Diagnostic));
-                return;
-            }
-
-            _tcs.TrySetResult(new ExecuteReceipt<TResult>(
-                ExecuteStatus.Faulted,
-                WorkId,
-                stepResult.Receipt.Now,
-                AdmissionRevision,
-                stepResult.Receipt.Revision,
-                HasResult: false,
-                Result: default,
-                Rejection: stepResult.Rejection,
-                Diagnostic: stepResult.Receipt.Diagnostic));
-        }
-
-        internal override void CompleteNonSettled(
+        internal void CompleteNonSettled(
             ExecuteStatus status,
             LogicalInstant now,
             Revision settlementRevision,
             string? diagnostic)
         {
-            _tcs.TrySetResult(new ExecuteReceipt<TResult>(
+            completion.TrySetResult(new ExecuteReceipt(
                 status,
                 WorkId,
                 now,
-                AdmissionRevision,
+                admissionRevision,
                 settlementRevision,
                 HasResult: false,
                 Result: default,
-                Rejection: null,
-                Diagnostic: diagnostic));
-        }
-    }
-
-    private sealed class StructuredExecuteWaiter : InFlightExecuteWaiter
-    {
-        private readonly ExportId? _exportId;
-        private readonly TaskCompletionSource<StructuredExecuteReceipt> _tcs;
-
-        internal StructuredExecuteWaiter(
-            ExportId? exportId,
-            WorkId workId,
-            Revision admissionRevision,
-            TaskCompletionSource<StructuredExecuteReceipt> tcs)
-            : base(workId, admissionRevision)
-        {
-            _exportId = exportId;
-            _tcs = tcs;
-        }
-
-        internal override void CompleteSettled(DriverStepResult stepResult)
-        {
-            if (stepResult.WorkOutcome == TransactionOutcome.Committed)
-            {
-                _tcs.TrySetResult(new StructuredExecuteReceipt(
-                    ExecuteStatus.Committed,
-                    _exportId,
-                    WorkId,
-                    stepResult.Receipt.Now,
-                    AdmissionRevision,
-                    stepResult.Receipt.Revision,
-                    stepResult.StructuredResult,
-                    Rejection: null,
-                    Diagnostic: null));
-                return;
-            }
-
-            if (stepResult.WorkOutcome == TransactionOutcome.Rejected)
-            {
-                _tcs.TrySetResult(new StructuredExecuteReceipt(
-                    ExecuteStatus.Rejected,
-                    _exportId,
-                    WorkId,
-                    stepResult.Receipt.Now,
-                    AdmissionRevision,
-                    stepResult.Receipt.Revision,
-                    Result: null,
-                    Rejection: stepResult.Rejection,
-                    Diagnostic: stepResult.Receipt.Diagnostic));
-                return;
-            }
-
-            _tcs.TrySetResult(new StructuredExecuteReceipt(
-                ExecuteStatus.Faulted,
-                _exportId,
-                WorkId,
-                stepResult.Receipt.Now,
-                AdmissionRevision,
-                stepResult.Receipt.Revision,
-                Result: null,
-                Rejection: stepResult.Rejection,
-                Diagnostic: stepResult.Receipt.Diagnostic));
-        }
-
-        internal override void CompleteNonSettled(
-            ExecuteStatus status,
-            LogicalInstant now,
-            Revision settlementRevision,
-            string? diagnostic)
-        {
-            _tcs.TrySetResult(new StructuredExecuteReceipt(
-                status,
-                _exportId,
-                WorkId,
-                now,
-                AdmissionRevision,
-                settlementRevision,
-                Result: null,
                 Rejection: null,
                 Diagnostic: diagnostic));
         }
@@ -715,7 +474,7 @@ public sealed class BoundedKernelHost : IDisposable
     private readonly bool _autoDrive;
     private readonly object _queueSync = new();
     private readonly LinkedList<PendingIngressRequest> _ingressQueue = new();
-    private readonly Dictionary<WorkId, InFlightExecuteWaiter> _inFlightExecuteWaiters = [];
+    private readonly Dictionary<WorkId, ExecuteWaiter> _inFlightExecuteWaiters = [];
     private readonly SemaphoreSlim _sliceGate = new(1, 1);
     private readonly SemaphoreSlim _driverSignal = new(0);
     private readonly Task? _driverTask;
@@ -766,13 +525,15 @@ public sealed class BoundedKernelHost : IDisposable
         KernelRuntime runtime,
         BoundedKernelHostOptions? options = null,
         bool autoDrive = true)
-        : this(AcquireOrThrow(runtime), options, autoDrive)
+        : this(AcquireOrThrow(runtime, options), options, autoDrive)
     {
     }
 
-    private static KernelDriverLease AcquireOrThrow(KernelRuntime runtime)
+    private static KernelDriverLease AcquireOrThrow(KernelRuntime runtime, BoundedKernelHostOptions? options)
     {
         ArgumentNullException.ThrowIfNull(runtime);
+        // 先检查配置。构造失败时不能遗留无人持有的活跃租约。
+        options?.Validate();
         return runtime.AcquireDriverLease();
     }
 
@@ -812,55 +573,53 @@ public sealed class BoundedKernelHost : IDisposable
         _lease.ReadCommitHistory(fromRevisionInclusive);
 
     /// <summary>
-    /// 以绑定客户端身份异步提交一项强类型立即执行事务请求至宿主有界接纳队列，并在下一安全点接纳后追踪至结算完成。
+    /// 以绑定客户端身份异步提交一项编码立即执行事务请求至宿主有界接纳队列，并在下一安全点接纳后追踪至结算完成。
     /// </summary>
-    /// <typeparam name="TArgs">事务输入参数类型。</typeparam>
-    /// <typeparam name="TResult">事务返回值类型。</typeparam>
     /// <param name="client">发起请求的绑定能力客户端。</param>
     /// <param name="handle">目标事务句柄，必须对本主体开放 <see cref="TransactionPermissions.ExternalExecutable"/>。</param>
-    /// <param name="args">事务入参，将在入队前验证权限并冻结隔离。</param>
+    /// <param name="args">事务入参，入队前预检权限与长度，安全点完整验证。</param>
     /// <param name="ct">可选取消令牌；未接纳前取消将 O(1) 物理移除队列节点并释放载荷。</param>
-    /// <returns>强类型执行回执任务。</returns>
-    public Task<ExecuteReceipt<TResult>> SubmitExecuteAsync<TArgs, TResult>(
+    /// <returns>编码执行回执任务。</returns>
+    public Task<ExecuteReceipt> SubmitExecuteAsync(
         RuntimeClient client,
-        TransactionHandle<TArgs, TResult> handle,
-        TArgs args,
+        TransactionHandle handle,
+        EncodedValue args,
         CancellationToken ct = default)
     {
         if (IsHostOrRuntimeClosed())
         {
             var snap = _lease.GetSnapshot();
-            return Task.FromResult(new ExecuteReceipt<TResult>(
+            return Task.FromResult(new ExecuteReceipt(
                 ExecuteStatus.Closed, null, snap.Now, snap.Revision, snap.Revision, false, default, null, "Host or runtime is closed."));
         }
 
         if (ct.IsCancellationRequested)
         {
-            return Task.FromResult(new ExecuteReceipt<TResult>(
+            return Task.FromResult(new ExecuteReceipt(
                 ExecuteStatus.Cancelled, null, LogicalInstant.Zero, Revision.Zero, Revision.Zero, false, default, null, "Execute request was cancelled before queueing."));
         }
 
         if (!_lease.TryPrepareExecute(client, handle, args, out var prepared, out var validationError))
         {
             var snap = _lease.GetSnapshot();
-            return Task.FromResult(new ExecuteReceipt<TResult>(
+            return Task.FromResult(new ExecuteReceipt(
                 ExecuteStatus.Rejected, null, snap.Now, snap.Revision, snap.Revision, false, default, null, validationError));
         }
 
-        var request = new TypedExecuteIngressRequest<TResult>(this, prepared!);
+        var request = new ExecuteIngressRequest(this, prepared!);
         if (!TryEnqueueRequest(request, out var rejectedForClosing, out var rejectedForCapacity))
         {
             request.ClearPayload();
             var snap = _lease.GetSnapshot();
             if (rejectedForClosing)
             {
-                return Task.FromResult(new ExecuteReceipt<TResult>(
+                return Task.FromResult(new ExecuteReceipt(
                     ExecuteStatus.Closed, null, snap.Now, snap.Revision, snap.Revision, false, default, null, "Host or runtime is closed."));
             }
 
             if (rejectedForCapacity)
             {
-                return Task.FromResult(new ExecuteReceipt<TResult>(
+                return Task.FromResult(new ExecuteReceipt(
                     ExecuteStatus.BudgetExhausted, null, snap.Now, snap.Revision, snap.Revision, false, default, null,
                     $"Host ingress queue reached MaxIngressQueueCapacity ({_options.MaxIngressQueueCapacity})."));
             }
@@ -872,40 +631,8 @@ public sealed class BoundedKernelHost : IDisposable
     }
 
     /// <summary>
-    /// 以绑定客户端身份通过稳定 <see cref="ExportId"/> 异步提交结构化公共导出立即执行请求。
+    /// 以绑定客户端身份异步提交一项编码定时调度工作请求至宿主有界接纳队列。
     /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="exportId">目标公共命令导出标识。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <param name="ct">可选取消令牌。</param>
-    /// <returns>结构化执行回执任务。</returns>
-    public Task<StructuredExecuteReceipt> SubmitExecuteExportAsync(
-        RuntimeClient client,
-        ExportId exportId,
-        StructuredPayload input,
-        CancellationToken ct = default) =>
-        SubmitExecuteExportCoreAsync(client, exportId, publicName: null, input, ct);
-
-    /// <summary>
-    /// 以绑定客户端身份通过唯一公共名称异步提交结构化公共导出立即执行请求。
-    /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="publicName">公共导出名称（精确匹配）。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <param name="ct">可选取消令牌。</param>
-    /// <returns>结构化执行回执任务。</returns>
-    public Task<StructuredExecuteReceipt> SubmitExecuteExportAsync(
-        RuntimeClient client,
-        string publicName,
-        StructuredPayload input,
-        CancellationToken ct = default) =>
-        SubmitExecuteExportCoreAsync(client, exportId: null, publicName, input, ct);
-
-    /// <summary>
-    /// 以绑定客户端身份异步提交一项强类型定时调度工作请求至宿主有界接纳队列。
-    /// </summary>
-    /// <typeparam name="TArgs">事务输入参数类型。</typeparam>
-    /// <typeparam name="TResult">事务返回值类型。</typeparam>
     /// <param name="client">发起请求的绑定能力客户端。</param>
     /// <param name="handle">目标事务句柄。</param>
     /// <param name="args">事务入参。</param>
@@ -913,10 +640,10 @@ public sealed class BoundedKernelHost : IDisposable
     /// <param name="rejectionPolicyOverride">可选拒绝策略覆盖（仅限目标所有者调度自身定义）。</param>
     /// <param name="ct">可选取消令牌。</param>
     /// <returns>接纳提交回执任务。</returns>
-    public Task<AdmissionReceipt> SubmitScheduleAsync<TArgs, TResult>(
+    public Task<AdmissionReceipt> SubmitScheduleAsync(
         RuntimeClient client,
-        TransactionHandle<TArgs, TResult> handle,
-        TArgs args,
+        TransactionHandle handle,
+        EncodedValue args,
         LogicalInstant dueAt,
         RejectionPolicy? rejectionPolicyOverride = null,
         CancellationToken ct = default)
@@ -935,45 +662,6 @@ public sealed class BoundedKernelHost : IDisposable
         }
 
         if (!_lease.TryPrepareSchedule(client, handle, args, dueAt, rejectionPolicyOverride, out var prepared, out var validationError))
-        {
-            var snap = _lease.GetSnapshot();
-            return Task.FromResult(new AdmissionReceipt(
-                AdmissionStatus.Rejected, null, snap.Now, snap.Revision, null, validationError));
-        }
-
-        return EnqueueSchedulePrepared(prepared!, ct);
-    }
-
-    /// <summary>
-    /// 以绑定客户端身份通过稳定 <see cref="ExportId"/> 异步提交一项公共导出定时调度请求。
-    /// </summary>
-    /// <param name="client">发起请求的绑定能力客户端。</param>
-    /// <param name="exportId">目标公共命令导出标识。</param>
-    /// <param name="input">有界结构化输入载荷。</param>
-    /// <param name="dueAt">预定执行逻辑时刻。</param>
-    /// <param name="ct">可选取消令牌。</param>
-    /// <returns>接纳提交回执任务。</returns>
-    public Task<AdmissionReceipt> SubmitScheduleExportAsync(
-        RuntimeClient client,
-        ExportId exportId,
-        StructuredPayload input,
-        LogicalInstant dueAt,
-        CancellationToken ct = default)
-    {
-        if (IsHostOrRuntimeClosed())
-        {
-            var snap = _lease.GetSnapshot();
-            return Task.FromResult(new AdmissionReceipt(
-                AdmissionStatus.Closed, null, snap.Now, snap.Revision, null, "Host or runtime is closed."));
-        }
-
-        if (ct.IsCancellationRequested)
-        {
-            return Task.FromResult(new AdmissionReceipt(
-                AdmissionStatus.Cancelled, null, LogicalInstant.Zero, Revision.Zero, null, "ScheduleExport request was cancelled before queueing."));
-        }
-
-        if (!_lease.TryPrepareScheduleExport(client, exportId, input, dueAt, out var prepared, out var validationError))
         {
             var snap = _lease.GetSnapshot();
             return Task.FromResult(new AdmissionReceipt(
@@ -1021,6 +709,7 @@ public sealed class BoundedKernelHost : IDisposable
         int? maxCommits = null,
         CancellationToken ct = default)
     {
+        _lease.EnsureOutsideCallback();
         if (maxSteps.HasValue)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSteps.Value);
@@ -1134,6 +823,8 @@ public sealed class BoundedKernelHost : IDisposable
     /// <returns>若本切片实际处理了任何外部接纳、步进或结算则返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
     public bool PumpOnce()
     {
+        // 切片可同步执行用户代码，若先等待同一个门再让内核检查重入，会形成自等待。
+        _lease.EnsureOutsideCallback();
         _sliceGate.Wait();
         try
         {
@@ -1152,6 +843,7 @@ public sealed class BoundedKernelHost : IDisposable
     /// <returns>若成功清除故障状态则返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
     public bool TryClearFault(out string? diagnostic)
     {
+        _lease.EnsureOutsideCallback();
         if (IsHostOrRuntimeClosed())
         {
             diagnostic = null;
@@ -1181,6 +873,7 @@ public sealed class BoundedKernelHost : IDisposable
     /// <param name="additionalAllowance">要追加的同刻工作额度（必须严格大于 0）。</param>
     public void GrantExtraSameInstantWork(int additionalAllowance)
     {
+        _lease.EnsureOutsideCallback();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(additionalAllowance);
 
         _sliceGate.Wait();
@@ -1205,6 +898,7 @@ public sealed class BoundedKernelHost : IDisposable
     /// <returns>表示异步关闭流程完成且所有在途任务均已明确结算的任务。</returns>
     public Task CloseAsync()
     {
+        _lease.EnsureOutsideCallback();
         TaskCompletionSource? closeTcsToRun = null;
         Task closeTask;
         lock (_queueSync)
@@ -1227,64 +921,6 @@ public sealed class BoundedKernelHost : IDisposable
     public void Dispose()
     {
         CloseAsync().GetAwaiter().GetResult();
-    }
-
-    private Task<StructuredExecuteReceipt> SubmitExecuteExportCoreAsync(
-        RuntimeClient client,
-        ExportId? exportId,
-        string? publicName,
-        StructuredPayload input,
-        CancellationToken ct)
-    {
-        if (IsHostOrRuntimeClosed())
-        {
-            var snap = _lease.GetSnapshot();
-            return Task.FromResult(new StructuredExecuteReceipt(
-                ExecuteStatus.Closed, exportId, null, snap.Now, snap.Revision, snap.Revision, null, null, "Host or runtime is closed."));
-        }
-
-        if (ct.IsCancellationRequested)
-        {
-            return Task.FromResult(new StructuredExecuteReceipt(
-                ExecuteStatus.Cancelled, exportId, null, LogicalInstant.Zero, Revision.Zero, Revision.Zero, null, null, "ExecuteExport request was cancelled before queueing."));
-        }
-
-        PreparedWorkRequest? prepared;
-        ExportId? resolvedExportId = exportId;
-        string validationError;
-        var ok = exportId.HasValue
-            ? _lease.TryPrepareExecuteExport(client, exportId.Value, input, out prepared, out validationError)
-            : _lease.TryPrepareExecuteExport(client, publicName!, input, out prepared, out resolvedExportId, out validationError);
-
-        if (!ok)
-        {
-            var snap = _lease.GetSnapshot();
-            return Task.FromResult(new StructuredExecuteReceipt(
-                ExecuteStatus.Rejected, resolvedExportId, null, snap.Now, snap.Revision, snap.Revision, null, null, validationError));
-        }
-
-        var request = new StructuredExecuteIngressRequest(this, resolvedExportId, prepared!);
-        if (!TryEnqueueRequest(request, out var rejectedForClosing, out var rejectedForCapacity))
-        {
-            request.ClearPayload();
-            var snap = _lease.GetSnapshot();
-            if (rejectedForClosing)
-            {
-                return Task.FromResult(new StructuredExecuteReceipt(
-                    ExecuteStatus.Closed, resolvedExportId, null, snap.Now, snap.Revision, snap.Revision, null, null, "Host or runtime is closed."));
-            }
-
-            if (rejectedForCapacity)
-            {
-                return Task.FromResult(new StructuredExecuteReceipt(
-                    ExecuteStatus.BudgetExhausted, resolvedExportId, null, snap.Now, snap.Revision, snap.Revision, null, null,
-                    $"Host ingress queue reached MaxIngressQueueCapacity ({_options.MaxIngressQueueCapacity})."));
-            }
-        }
-
-        AttachCancellationIfNeeded(request, ct);
-        SignalDriver();
-        return request.Task;
     }
 
     private Task<AdmissionReceipt> EnqueueSchedulePrepared(PreparedWorkRequest prepared, CancellationToken ct)
@@ -1319,6 +955,7 @@ public sealed class BoundedKernelHost : IDisposable
         bool isAdmin,
         CancellationToken ct)
     {
+        _lease.EnsureOutsideCallback();
         if (IsHostOrRuntimeClosed())
         {
             var snap = _lease.GetSnapshot();
@@ -1424,7 +1061,7 @@ public sealed class BoundedKernelHost : IDisposable
             _sliceGate.Release();
         }
 
-        List<InFlightExecuteWaiter> remainingWaiters;
+        List<ExecuteWaiter> remainingWaiters;
         ActiveAdvanceRequest? activeAdvance;
         CancellationTokenRegistration advanceReg = default;
 
@@ -1603,7 +1240,7 @@ public sealed class BoundedKernelHost : IDisposable
 
                     if (stepResult.SettledWorkId is WorkId settledId)
                     {
-                        InFlightExecuteWaiter? settledWaiter;
+                        ExecuteWaiter? settledWaiter;
                         lock (_queueSync)
                         {
                             _inFlightExecuteWaiters.Remove(settledId, out settledWaiter);
@@ -1656,7 +1293,7 @@ public sealed class BoundedKernelHost : IDisposable
                         _ => ExecuteStatus.BudgetExhausted
                     };
 
-                    List<InFlightExecuteWaiter> stalledWaiters;
+                    List<ExecuteWaiter> stalledWaiters;
                     lock (_queueSync)
                     {
                         stalledWaiters = [.. _inFlightExecuteWaiters.Values];
@@ -1666,6 +1303,12 @@ public sealed class BoundedKernelHost : IDisposable
                     for (var w = 0; w < stalledWaiters.Count; w++)
                     {
                         var waiter = stalledWaiters[w];
+                        // 只有真正发生故障的工作保留自身拒绝原因，后方等待者不得冒领其结果。
+                        if (stepResult.SettledWorkId == waiter.WorkId && stepResult.WorkOutcome.HasValue)
+                        {
+                            postSliceCompletions.Add(() => waiter.CompleteSettled(stepResult));
+                            continue;
+                        }
                         postSliceCompletions.Add(() => waiter.CompleteNonSettled(
                             mappedExecuteStatus,
                             stepResult.Receipt.Now,

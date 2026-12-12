@@ -15,11 +15,9 @@ namespace Avls.Kernel.Runtime.Scheduling;
 /// </summary>
 internal sealed record ValidatedPredictionAction(
     OwnerId PredictorOwner,
-    TransactionToken Token,
-    object? FrozenArgs,
-    RejectionPolicy EffectiveRejectionPolicy,
-    bool IsPublicCrossOwner,
-    ExportEntry? ExportEntry);
+    TransactionHandle Handle,
+    EncodedValue Args,
+    RejectionPolicy EffectiveRejectionPolicy);
 
 /// <summary>
 /// 标识单次边界规划的结果类型。
@@ -116,7 +114,7 @@ internal sealed class BoundaryPlanner
                 beforeRoot.State,
                 entry.Owner,
                 currentThreadId,
-                msg => violationMessage ??= msg);
+                msg => violationMessage ??= msg, _callbackScopeTracker);
 
             _callbackScopeTracker?.PushScope(ex => violationMessage ??= ex.Message);
             try
@@ -203,14 +201,14 @@ internal sealed class BoundaryPlanner
         if (!candidate.IsValid)
         {
             action = null;
-            error = "Candidate handle is uninitialized or has mismatched generic type arguments.";
+            error = "Invalid prediction candidate.";
             return false;
         }
 
-        if (!ReferenceEquals(candidate.Token.Scope, _scope))
+        if (!ReferenceEquals(candidate.Handle.Scope, _scope))
         {
             action = null;
-            error = $"Candidate transaction '{candidate.Token}' belongs to a different runtime instance.";
+            error = $"Candidate transaction '{candidate.Handle}' belongs to a different runtime instance.";
             return false;
         }
 
@@ -228,35 +226,31 @@ internal sealed class BoundaryPlanner
             return false;
         }
 
-        if (!_transactionRegistry.TryValidateAndFreezePredictionArgsForOwner(
-                predictorOwner,
-                candidate.Token,
-                candidate.RawArgs,
-                candidate.ProvidedArgsType,
-                out var frozenArgs,
-                out var isPublicCrossOwner,
-                out var exportEntry,
-                out error))
+        // 1. 必须以预测器的真实所有者鉴权，不能借目标帧写权。拒绝覆盖为必要的跨所有者动作。
+        var handle = candidate.Handle;
+        var caller = CallerPrincipal.FromOwner(predictorOwner);
+        action = null;
+        if (!_transactionRegistry.TryAuthorize(caller, handle, CapabilityAccessModes.Predict, out error))
         {
-            action = null;
             return false;
         }
 
-        if (isPublicCrossOwner && candidate.RejectionPolicyOverride.HasValue && candidate.RejectionPolicyOverride.Value != RejectionPolicy.Consumable)
+        var effectivePolicy = candidate.RejectionPolicyOverride ?? handle.DefaultRejectionPolicy;
+        if (handle.Owner != predictorOwner &&
+            (handle.DefaultRejectionPolicy != RejectionPolicy.Consumable || effectivePolicy != RejectionPolicy.Consumable))
         {
-            action = null;
-            error = "Cross-owner public prediction cannot override RejectionPolicy to MustSucceed.";
+            error = "Cross-owner prediction requires Consumable policy.";
             return false;
         }
 
-        var effectivePolicy = candidate.RejectionPolicyOverride ?? candidate.Token.DefaultRejectionPolicy;
-        action = new ValidatedPredictionAction(
-            predictorOwner,
-            candidate.Token,
-            frozenArgs,
-            effectivePolicy,
-            isPublicCrossOwner,
-            exportEntry);
+        // 2. 即使已找到更早边界，也要校验后续候选的载荷。动态门控留给演化后的真实状态。
+        if (!_transactionRegistry.ValidateInput(handle, candidate.Args, _callbackScopeTracker))
+        {
+            error = "Invalid prediction input.";
+            return false;
+        }
+
+        action = new ValidatedPredictionAction(predictorOwner, handle, candidate.Args, effectivePolicy);
         error = string.Empty;
         return true;
     }

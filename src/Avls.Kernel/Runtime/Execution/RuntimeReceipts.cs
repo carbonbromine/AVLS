@@ -1,6 +1,6 @@
 // ============================================================================
 // 模块分层：K1 - Runtime.Execution（Avls.Kernel.Runtime.Execution）
-// 文件职责：定义运行时生命周期状态、停止原因、全部外部可观察回执契约（含强类型与结构化
+// 文件职责：定义运行时生命周期状态、停止原因、全部外部可观察回执契约（含统一编码的
 //           ExecuteReceipt）、窄驱动结果 DriverStepResult 与不透明预备工作请求 PreparedWorkRequest。
 // ============================================================================
 
@@ -47,7 +47,7 @@ public enum ExecutionStopReason
 }
 
 /// <summary>
-/// 标识一次外部 <c>Execute</c> 或 <c>ExecuteExport</c> 请求的最终结算或终止状态。
+/// 标识一次外部 <c>Execute</c> 请求的最终结算或终止状态。
 /// </summary>
 public enum ExecuteStatus
 {
@@ -174,49 +174,25 @@ public sealed record AdmissionReceipt(
     string? Diagnostic);
 
 /// <summary>
-/// 描述外部强类型立即执行请求（<c>Execute</c>）从接纳到最终结算的完整回执。
+/// 描述外部编码立即执行请求（<c>Execute</c>）从接纳到最终结算的完整回执。
 /// </summary>
-/// <typeparam name="TResult">事务返回值类型。</typeparam>
 /// <param name="Status">最终结算或中途停止状态。</param>
 /// <param name="WorkId">若成功写入待处理队列，所分配的唯一工作身份；接纳前失败时为 <see langword="null"/>。</param>
 /// <param name="Now">回执产生时运行实例当前的逻辑时刻。</param>
 /// <param name="AdmissionRevision">工作写入待处理队列时的接纳提交版本号；未接纳时为当时基线版本。</param>
 /// <param name="SettlementRevision">工作最终结算（或终止返回）时运行实例的提交版本号。</param>
 /// <param name="HasResult">指示 <paramref name="Result"/> 是否包含有效已提交返回值。</param>
-/// <param name="Result">当 <paramref name="HasResult"/> 为 <see langword="true"/> 时，经过深度隔离物化的返回值。</param>
+/// <param name="Result">当 <paramref name="HasResult"/> 为 <see langword="true"/> 时，经过深度隔离验证的返回值。</param>
 /// <param name="Rejection">若事务被显式业务拒绝，对应的拒绝原因。</param>
 /// <param name="Diagnostic">拒绝、预算耗尽、关闭或故障的诊断说明。</param>
-public sealed record ExecuteReceipt<TResult>(
+public sealed record ExecuteReceipt(
     ExecuteStatus Status,
     WorkId? WorkId,
     LogicalInstant Now,
     Revision AdmissionRevision,
     Revision SettlementRevision,
     bool HasResult,
-    TResult? Result,
-    RejectionReason? Rejection,
-    string? Diagnostic);
-
-/// <summary>
-/// 描述外部通过公共导出执行结构化命令请求（<c>ExecuteExport</c>）从接纳到最终结算的完整回执。
-/// </summary>
-/// <param name="Status">最终结算或中途停止状态。</param>
-/// <param name="ExportId">解析到的稳定公共导出标识（未找到时为 <see langword="null"/>）。</param>
-/// <param name="WorkId">若成功写入待处理队列，所分配的唯一工作身份；接纳前失败时为 <see langword="null"/>。</param>
-/// <param name="Now">回执产生时运行实例当前的逻辑时刻。</param>
-/// <param name="AdmissionRevision">工作写入待处理队列时的接纳提交版本号。</param>
-/// <param name="SettlementRevision">工作最终结算时的提交版本号。</param>
-/// <param name="Result">当 <paramref name="Status"/> 为 <see cref="ExecuteStatus.Committed"/> 时的隔离结构化返回值。</param>
-/// <param name="Rejection">若事务被显式业务拒绝或动态不可用消费结算，对应的拒绝原因。</param>
-/// <param name="Diagnostic">拒绝、超限、关闭或故障诊断说明。</param>
-public sealed record StructuredExecuteReceipt(
-    ExecuteStatus Status,
-    ExportId? ExportId,
-    WorkId? WorkId,
-    LogicalInstant Now,
-    Revision AdmissionRevision,
-    Revision SettlementRevision,
-    StructuredPayload? Result,
+    EncodedValue? Result,
     RejectionReason? Rejection,
     string? Diagnostic);
 
@@ -252,68 +228,29 @@ public sealed record CommitHistoryPage(
     bool HasGap,
     IReadOnlyList<CommitRecord> Commits);
 
-/// <summary>
-/// 表示已通过静态鉴权、Schema 校验与参数冻结、待由独占驱动租约在安全点接纳的不透明工作请求包。
-/// </summary>
-/// <remarks>
-/// 本类型仅能由 <see cref="KernelDriverLease"/> 的 <c>TryPrepare*</c> 方法构造，外部代码无法篡改其中已冻结载荷、
-/// 调用主体或路径标记，用于保障 <c>Avls.Hosting</c> 在零反向依赖与零权限旁路的前提下缓存并接纳外部请求。
-/// </remarks>
+/// <summary>由租约签发的不可变接纳意图，只含已预检的身份、长度和调度信息。</summary>
+/// <remarks>尚未执行契约验证或分配工作号。宿主取消时仅释放所持引用，不能清空其他线程正在接纳的值。</remarks>
 public sealed class PreparedWorkRequest
 {
-    private object? _frozenArgs;
-
-    internal PreparedWorkRequest(
-        RuntimeScopeToken scope,
-        TransactionToken token,
-        object? frozenArgs,
-        CallerPrincipal caller,
-        bool isImmediateExecute,
-        LogicalInstant dueAt,
-        bool isPublicPath,
-        ExportId? exportId,
-        RejectionPolicy? rejectionPolicyOverride,
-        bool encodeStructuredResult)
+    internal PreparedWorkRequest(RuntimeScopeToken scope, TransactionHandle handle, EncodedValue args,
+        CallerPrincipal caller, bool immediate, LogicalInstant dueAt, RejectionPolicy? rejectionPolicyOverride)
     {
         Scope = scope;
-        Token = token;
-        _frozenArgs = frozenArgs;
+        Handle = handle;
+        Args = args;
         Caller = caller;
-        IsImmediateExecute = isImmediateExecute;
+        IsImmediateExecute = immediate;
         DueAt = dueAt;
-        IsPublicPath = isPublicPath;
-        ExportId = exportId;
         RejectionPolicyOverride = rejectionPolicyOverride;
-        EncodeStructuredResult = encodeStructuredResult;
     }
 
     internal RuntimeScopeToken Scope { get; }
-
-    internal TransactionToken Token { get; }
-
-    internal object? FrozenArgs => _frozenArgs;
-
+    internal TransactionHandle Handle { get; }
+    internal EncodedValue Args { get; }
     internal CallerPrincipal Caller { get; }
-
     internal bool IsImmediateExecute { get; }
-
     internal LogicalInstant DueAt { get; }
-
-    internal bool IsPublicPath { get; }
-
-    internal ExportId? ExportId { get; }
-
     internal RejectionPolicy? RejectionPolicyOverride { get; }
-
-    internal bool EncodeStructuredResult { get; }
-
-    /// <summary>
-    /// 立即释放已冻结参数引用（在队列取消、关闭或接纳完成后调用，保障 F20 物理内存回收）。
-    /// </summary>
-    public void ClearPayload()
-    {
-        _frozenArgs = null;
-    }
 }
 
 /// <summary>
@@ -323,38 +260,32 @@ public sealed class PreparedWorkRequest
 /// <param name="Receipt">标准单步执行回执。</param>
 /// <param name="SettledWorkId">若本步结算了一项到期工作，其对应的 <see cref="WorkId"/>。</param>
 /// <param name="WorkOutcome">若本步结算了一项工作，其最终事务结果。</param>
-/// <param name="IsolatedResult">强类型隔离返回值（若存在）。</param>
-/// <param name="HasIsolatedResult">指示是否存在有效强类型返回值。</param>
-/// <param name="StructuredResult">若工作由公共结构化导出触发且成功提交，对应的隔离结构化返回值。</param>
+/// <param name="Result">编码隔离返回值（若存在）。</param>
+/// <param name="HasResult">指示是否存在有效编码返回值。</param>
 /// <param name="Rejection">若发生业务拒绝，对应的拒绝原因。</param>
 public sealed record DriverStepResult(
     StepReceipt Receipt,
     WorkId? SettledWorkId,
     TransactionOutcome? WorkOutcome,
-    object? IsolatedResult,
-    bool HasIsolatedResult,
-    StructuredPayload? StructuredResult,
-    RejectionReason? Rejection);
-
-/// <summary>
-/// 内部单步执行结果载体，用于在内核内部组装外部强类型或结构化回执。
-/// </summary>
-internal sealed record StepExecutionDetail(
-    StepReceipt Receipt,
-    WorkId? SettledWorkId,
-    TransactionOutcome? WorkOutcome,
-    object? IsolatedResult,
-    bool HasIsolatedResult,
-    StructuredPayload? StructuredResult,
+    EncodedValue? Result,
+    bool HasResult,
     RejectionReason? Rejection)
 {
-    internal DriverStepResult ToDriverResult() =>
-        new(
-            Receipt,
-            SettledWorkId,
-            WorkOutcome,
-            IsolatedResult,
-            HasIsolatedResult,
-            StructuredResult,
-            Rejection);
+    /// <summary>把本步对应的工作结算为外部执行回执，宿主和同步驱动共用此转换。</summary>
+    /// <param name="admissionRevision">同一工作在接纳时的版本。</param>
+    /// <returns>仅成功提交时含业务结果，拒绝与故障保留原始结算原因。</returns>
+    /// <exception cref="InvalidOperationException">该步没有结算工作。</exception>
+    public ExecuteReceipt ToExecuteReceipt(Revision admissionRevision)
+    {
+        var status = WorkOutcome switch
+        {
+            TransactionOutcome.Committed => ExecuteStatus.Committed,
+            TransactionOutcome.Rejected => ExecuteStatus.Rejected,
+            TransactionOutcome.Faulted => ExecuteStatus.Faulted,
+            _ => throw new InvalidOperationException("No settled work.")
+        };
+        var committed = status == ExecuteStatus.Committed && HasResult;
+        return new(status, SettledWorkId, Receipt.Now, admissionRevision, Receipt.Revision, committed,
+            committed ? Result : null, Rejection, Receipt.Diagnostic);
+    }
 }
