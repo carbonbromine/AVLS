@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>街区日记 · AVLS</title>
+  <style>/* STYLE */</style>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><b>AVLS</b><span class="divider"></span>街区日记</div>
+    <span id="range" class="digits"></span>
+    <button id="end" type="button" aria-pressed="false">查看终态 ↗</button>
+  </header>
+  <main>
+    <div class="filters">
+      <label>人物 <select id="actor"></select></label>
+      <label>日期 <select id="day"></select></label>
+      <div id="count"></div>
+    </div>
+    <div class="workspace">
+      <aside aria-label="时间线">
+        <div class="group" id="filter">
+          <button data-mode="decision" aria-pressed="true">决定</button>
+          <button data-mode="perceived" aria-pressed="false">感受</button>
+          <button data-mode="all" aria-pressed="false">全部事件</button>
+        </div>
+        <div id="timeline"></div>
+      </aside>
+      <section class="detail" aria-label="记录详情">
+        <div class="navigation">
+          <button id="back" type="button">← 返回</button>
+          <span id="position" class="digits" aria-live="polite"></span>
+          <button id="prev" aria-label="上一条">↑</button>
+          <button id="next" aria-label="下一条">↓</button>
+        </div>
+        <article id="hero"></article>
+        <nav id="tabs" aria-label="详情切换">
+          <button data-page="view">当时所见</button>
+          <button data-page="trace">追溯前因</button>
+          <button data-page="prompt">提示词</button>
+        </nav>
+        <div id="content"></div>
+      </section>
+    </div>
+    <footer><span>AVLS / DAYBOOK</span><span id="identity" class="digits"></span></footer>
+  </main>
+  <noscript>请开启 JavaScript 查看离线回放。</noscript>
+  <script type="application/json" id="data"><!-- DATA --></script>
+  <script>/* SCRIPT */</script>
+</body>
+</html>

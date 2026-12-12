@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "scenario": {
+    "seed": 9,
+    "people": [
+      {
+        "id": "lin",
+        "self": {
+          "card": {
+            "name": "林然",
+            "identity": "数据核对员，喜欢把东西收在固定地方。下班爱去河边。",
+            "goal": "把手里的表核准，留点精力给晚上的生活。",
+            "voice": "我再对一遍，心里就踏实了。",
+            "traits": {
+              "openness": 65,
+              "diligence": 77,
+              "sociability": 32,
+              "kindness": 70,
+              "sensitivity": 60
+            }
+          },
+          "stress": 8,
+          "trust": 52,
+          "waterHabit": 35
+        },
+        "history": [
+          {
+            "topic": "sleep",
+            "text": "昨夜赶表格，过了凌晨一点才睡。"
+          }
+        ],
+        "packing": [
+          "coat"
+        ],
+        "place": "office",
+        "cash": 6000,
+        "bagSize": 3,
+        "meals": 12,
+        "growth": 60,
+        "water": 52,
+        "hunger": 182,
+        "drowsiness": 765,
+        "debt": 7,
+        "skill": 74,
+        "difficulty": 60,
+        "rows": 56,
+        "wage": 9000
+      }
+    ],
+    "district": {
+      "catalog": [
+        {
+          "kind": "thermometer",
+          "name": "电子体温计",
+          "use": "Measure",
+          "minutes": 2,
+          "price": 2390,
+          "stock": 2,
+          "cabinetChance": 3500,
+          "working": true
+        },
+        {
+          "kind": "coat",
+          "name": "针织外套",
+          "use": "Warm",
+          "minutes": 1,
+          "price": 0,
+          "stock": 0,
+          "cabinetChance": null,
+          "working": true
+        },
+        {
+          "kind": "sandwich",
+          "name": "三明治",
+          "use": "Food",
+          "minutes": 10,
+          "price": 850,
+          "stock": 6,
+          "cabinetChance": null,
+          "working": true
+        },
+        {
+          "kind": "bottle",
+          "name": "瓶装水",
+          "use": "Hydrate",
+          "minutes": 2,
+          "price": 250,
+          "stock": 4,
+          "cabinetChance": null,
+          "working": true
+        },
+        {
+          "kind": "book",
+          "name": "短篇集",
+          "use": "Leisure",
+          "minutes": 25,
+          "price": 1600,
+          "stock": 1,
+          "cabinetChance": 7000,
+          "working": true
+        }
+      ],
+      "officeWater": true,
+      "visibility": 9200,
+      "lunchPrice": 1200
+    },
+    "startMinute": 540,
+    "payroll": 2000000
+  },
+  "inputs": [
+    {
+      "at": 324000000000,
+      "actor": "lin",
+      "turn": 1,
+      "proposal": {
+        "intent": {
+          "act": {
+            "verb": "work",
+            "target": "",
+            "where": ""
+          },
+          "belief": "先录一行，把表格开个头，昨晚欠的进度得补回来。"
+        },
+        "by": "deepseek-flash",
+        "note": "模型选择"
+      }
+    },
+    {
+      "at": 356400000000,
+      "actor": "lin",
+      "turn": 2,
+      "proposal": {
+        "intent": {
+          "act": {
+            "verb": "use",
+            "target": "water",
+            "where": ""
+          },
+          "belief": "喉咙干得发紧，先喝口水缓一缓，再慢慢核。"
+        },
+        "by": "deepseek-flash",
+        "note": "模型选择"
+      }
+    },
+    {
+      "at": 358200000000,
+      "actor": "lin",
+      "turn": 3,
+      "proposal": {
+        "intent": {
+          "act": {
+            "verb": "take",
+            "target": "own-lin-0",
+            "where": ""
+          },
+          "belief": "身上一直发冷，先把背包里的外套穿上，缓一缓再继续核对。"
+        },
+        "by": "deepseek-flash",
+        "note": "模型选择"
+      }
+    },
+    {
+      "at": 358800000000,
+      "actor": "lin",
+      "turn": 4,
+      "proposal": {
+        "intent": {
+          "act": {
+            "verb": "use",
+            "target": "own-lin-0",
+            "where": ""
+          },
+          "belief": "身上还是一阵阵发冷，先把外套穿上再说。"
+        },
+        "by": "deepseek-flash",
+        "note": "模型选择"
+      }
+    },
+    {
+      "at": 359400000000,
+      "actor": "lin",
+      "turn": 5,
+      "proposal": {
+        "intent": {
+          "act": {
+            "verb": "work",
+            "target": "",
+            "where": ""
+          },
+          "belief": "先把这一行慢慢录准，别急着赶。"
+        },
+        "by": "deepseek-flash",
+        "note": "模型选择"
+      }
+    },
+    {
+      "at": 369000000000,
+      "actor": "lin",
+      "turn": 6,
+      "proposal": {
+        "intent": {
+          "act": {
+            "verb": "work",
+            "target": "",
+            "where": ""
+          },
+          "belief": "肩背发酸也得先把这行核准，慢慢来，别再出错。"
+        },
+        "by": "deepseek-flash",
+        "note": "模型选择"
+      }
+    },
+    {
+      "at": 377400000000,
+      "actor": "lin",
+      "turn": 7,
+      "proposal": {
+        "intent": {
+          "act": {
+            "verb": "rest",
+            "target": "",
+            "where": ""
+          },
+          "belief": "连着看错两行，脑子确实钝了，先歇一会儿再慢慢核。"
+        },
+        "by": "deepseek-flash",
+        "note": "模型选择"
+      }
+    }
+  ],
+  "until": 390000000000,
+  "digest": "7BD50EC6558D739B8E81AA0325302AACF2A273E31249BBC17EA53EA771C29E4A"
+}

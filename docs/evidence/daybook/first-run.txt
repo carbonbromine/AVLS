@@ -1,0 +1,140 @@
+#1    D1 09:00:00 lin [life.belief] 先把第一行录进去，心里会踏实些。
+#2    D1 09:00:00 lin [deepseek-flash 模型选择] 录入第 1/28 行（4 分钟） ← 1
+#3    D1 09:04:00 lin [work.entry] 累计第 1 行，专注 93，稳定 97，风险 322/10000，样本 5045，待核对 ← 2
+#4    D1 09:04:00 lin [life.continue] 核对第 1/28 行（2 分钟） ← 3
+#5    D1 09:06:00 lin [work.checked] 第 1 行一致 ← 4,3
+#6    D1 09:06:00 lin [life.continue] 录入第 2/28 行（4 分钟） ← 5
+#7    D1 09:10:00 lin [work.entry] 累计第 2 行，专注 93，稳定 97，风险 322/10000，样本 3579，待核对 ← 6
+#8    D1 09:10:00 lin [life.continue] 核对第 2/28 行（2 分钟） ← 7
+#9    D1 09:12:00 lin [work.checked] 第 2 行一致 ← 8,7
+#10   D1 09:12:00 lin [life.continue] 录入第 3/28 行（4 分钟） ← 9
+#11   D1 09:16:00 lin [work.entry] 累计第 3 行，专注 93，稳定 97，风险 322/10000，样本 2031，待核对 ← 10
+#12   D1 09:16:00 lin [life.continue] 核对第 3/28 行（2 分钟） ← 11
+#13   D1 09:18:00 lin [work.checked] 第 3 行一致 ← 12,11
+#14   D1 09:18:00 lin [life.continue] 录入第 4/28 行（4 分钟） ← 13
+#15   D1 09:20:00 lin [illness.burden] 虚构负担达到 20，每小时增长 60
+#16   D1 09:20:00 lin [body.capacity] 身体负担 0 → 20，专注 83，稳定 81 ← 15
+#17   D1 09:22:00 lin [work.entry] 累计第 4 行，专注 83，稳定 81，风险 1254/10000，样本 1714，待核对 ← 14,16
+#18   D1 09:22:00 lin [life.continue] 核对第 4/28 行（2 分钟） ← 17
+#19   D1 09:24:00 lin [work.checked] 第 4 行一致 ← 18,17
+#20   D1 09:24:00 lin [life.continue] 录入第 5/28 行（4 分钟） ← 19
+#21   D1 09:28:00 lin [work.entry] 累计第 5 行，专注 83，稳定 81，风险 1254/10000，样本 1466，待核对 ← 20,16
+#22   D1 09:28:00 lin [life.continue] 核对第 5/28 行（2 分钟） ← 21
+#23   D1 09:30:00 lin [work.checked] 第 5 行一致 ← 22,21
+#24   D1 09:30:00 lin [life.continue] 录入第 6/28 行（4 分钟） ← 23
+#25   D1 09:34:00 lin [work.entry] 累计第 6 行，专注 83，稳定 81，风险 1254/10000，样本 4313，待核对 ← 24,16
+#26   D1 09:34:00 lin [life.continue] 核对第 6/28 行（2 分钟） ← 25
+#27   D1 09:36:00 lin [work.checked] 第 6 行一致 ← 26,25
+#28   D1 09:36:00 lin [life.continue] 录入第 7/28 行（4 分钟） ← 27
+#29   D1 09:40:00 lin [illness.burden] 虚构负担达到 40，每小时增长 60 ← 15
+#30   D1 09:40:00 lin [body.capacity] 身体负担 20 → 40，专注 73，稳定 65 ← 16,29
+#31   D1 09:40:00 lin [work.entry] 累计第 7 行，专注 73，稳定 65，风险 2186/10000，样本 3587，待核对 ← 28,30
+#32   D1 09:40:00 lin [life.continue] 核对第 7/28 行（2 分钟） ← 31
+#33   D1 09:42:00 lin [work.checked] 第 7 行一致 ← 32,31
+#34   D1 09:42:00 lin [life.continue] 录入第 8/28 行（4 分钟） ← 33
+#35   D1 09:46:00 lin [work.error] 累计第 8 行，专注 73，稳定 65，风险 2186/10000，样本 1980，待核对 ← 34,30
+#36   D1 09:46:00 lin [life.continue] 核对第 8/28 行（2 分钟） ← 35
+#37   D1 09:48:00 lin [work.detected] 发现并修正第 8 行，连续 1 行 ← 36,35
+#38   D1 09:48:00 lin [life.perceived] 核对时发现有一行数字看错了。 ← 37
+#39   D1 09:48:00 lin [life.continue] 录入第 9/28 行（4 分钟） ← 37
+#40   D1 09:48:20 lin [body.capacity] 水分余量耗尽，第 1 次提示，消耗速率 120，专注 68，稳定 62 ← 30
+#41   D1 09:48:20 lin [life.perceived] 喉咙有些干。 ← 40
+#42   D1 09:52:00 lin [work.error] 累计第 9 行，专注 61，稳定 62，风险 2786/10000，样本 1946，待核对 ← 39,40,38
+#43   D1 09:52:00 lin [life.continue] 核对第 9/28 行（2 分钟） ← 42
+#44   D1 09:54:00 lin [work.detected] 发现并修正第 9 行，连续 2 行 ← 43,42,37
+#45   D1 09:54:00 lin [life.perceived] 刚核对过，已经连续有 2 行数字看错了。 ← 44
+#46   D1 09:54:00 lin [life.attention] 刺激合分 97，达到唤醒线 62 ← 44,45,41
+#47   D1 09:54:00 lin [life.wake] 刚核对过，已经连续有 2 行数字看错了。 喉咙有些干。 ← 46
+#48   D1 09:54:00 lin [life.belief] 嘴里发干，先去喝口水，再慢慢核。 ← 47
+#49   D1 09:54:00 lin [deepseek-flash 模型选择] 在饮水点喝水（3 分钟） ← 48
+#50   D1 09:55:00 lin [illness.burden] 虚构负担达到 55，每小时增长 60 ← 29
+#51   D1 09:55:00 lin [body.capacity] 身体负担 40 → 55，专注 61，稳定 50 ← 40,50
+#52   D1 09:55:00 lin [life.perceived] 身上一阵阵发冷。 ← 51
+#53   D1 09:57:00 lin [world.service] office 提供 water ← 49
+#54   D1 09:57:00 lin [body.capacity] 落实 hydrate 效果，专注 66，稳定 53 ← 51,53
+#55   D1 09:57:00 lin [life.perceived] 喝了水，嗓子舒服些了。 ← 54
+#56   D1 09:57:00 lin [life.wake] 喝了水，嗓子舒服些了。 ← 55
+#57   D1 09:57:00 lin [life.belief] 身上一阵阵发冷，先把外套穿上再核对。 ← 56
+#58   D1 09:57:00 lin [deepseek-flash 模型选择] 从背包取出针织外套（1 分钟） ← 57
+#59   D1 09:58:00 lin [world.take] own-lin-0 从 bag:lin 移至手中，所有者 lin ← 58
+#60   D1 09:58:00 lin [life.perceived] 把针织外套拿在手里了。 ← 59
+#61   D1 09:58:00 lin [life.wake] 把针织外套拿在手里了。 ← 60
+#62   D1 09:58:00 lin [life.belief] 先把外套穿上，身上暖一些再继续核对。 ← 61
+#63   D1 09:58:00 lin [deepseek-flash 模型选择] 使用针织外套（1 分钟） ← 62
+#64   D1 09:59:00 lin [world.wear] 穿上 own-lin-0 ← 63
+#65   D1 09:59:00 lin [body.capacity] 落实 warm 效果，专注 72，稳定 53 ← 54,64
+#66   D1 09:59:00 lin [life.perceived] 穿上了针织外套。 ← 65
+#67   D1 09:59:00 lin [life.wake] 穿上了针织外套。 ← 66
+#68   D1 09:59:00 lin [life.belief] 身上发冷，但还撑得住，先把这行慢慢录完再歇。 ← 67
+#69   D1 09:59:00 lin [deepseek-flash 模型选择] 录入第 10/28 行（4 分钟） ← 68
+#70   D1 10:03:00 lin [work.entry] 累计第 10 行，专注 72，稳定 53，风险 2612/10000，样本 3081，待核对 ← 69,65
+#71   D1 10:03:00 lin [life.continue] 核对第 10/28 行（2 分钟） ← 70
+#72   D1 10:05:00 lin [work.checked] 第 10 行一致 ← 71,70
+#73   D1 10:05:00 lin [life.continue] 录入第 11/28 行（4 分钟） ← 72
+#74   D1 10:09:00 lin [work.entry] 累计第 11 行，专注 72，稳定 53，风险 2612/10000，样本 5088，待核对 ← 73,65
+#75   D1 10:09:00 lin [life.continue] 核对第 11/28 行（2 分钟） ← 74
+#76   D1 10:11:00 lin [work.checked] 第 11 行一致 ← 75,74
+#77   D1 10:11:00 lin [life.continue] 录入第 12/28 行（4 分钟） ← 76
+#78   D1 10:15:00 lin [illness.burden] 虚构负担达到 75，每小时增长 60 ← 50
+#79   D1 10:15:00 lin [body.capacity] 身体负担 55 → 75，专注 62，稳定 37 ← 65,78
+#80   D1 10:15:00 lin [life.perceived] 肩背发酸，还是不太舒服。 ← 79
+#81   D1 10:15:00 lin [work.entry] 累计第 12 行，专注 48，稳定 37，风险 4132/10000，样本 5171，待核对 ← 77,79,80
+#82   D1 10:15:00 lin [life.attention] 刺激合分 74，达到唤醒线 61 ← 81,80
+#83   D1 10:15:00 lin [life.wake] 肩背发酸，还是不太舒服。 ← 82
+#84   D1 10:15:00 lin [life.belief] 身上一阵阵发冷，先量个体温，心里才有数。 ← 83
+#85   D1 10:15:00 lin [deepseek-flash 模型选择] 到公共柜找电子体温计（5 分钟） ← 84
+#86   D1 10:20:00 lin [world.resolve] 公共柜首次确定，共 0 件 ← 85
+#87   D1 10:20:00 lin [world.miss] 在公共柜寻找电子体温计，本次没找到 ← 86
+#88   D1 10:20:00 lin [life.perceived] 在公共柜没找到电子体温计。 ← 87
+#89   D1 10:20:00 lin [life.wake] 在公共柜没找到电子体温计。 ← 88
+#90   D1 10:20:00 lin [life.belief] 公共柜没找到体温计，去街角商店买一个，量过才安心。 ← 89
+#91   D1 10:20:00 lin [deepseek-flash 模型选择] 去街角商店（7 分钟） ← 90
+#92   D1 10:27:00 lin [world.arrive] office → shop ← 91
+#93   D1 10:27:00 lin [life.perceived] 到了街角商店。 ← 92
+#94   D1 10:27:00 lin [life.wake] 到了街角商店。 ← 93
+#95   D1 10:27:00 lin [life.belief] 身上发冷，就想先买个体温计量一量，心里才有数。 ← 94
+#96   D1 10:27:00 lin [deepseek-flash 模型选择] 买电子体温计（3 分钟） ← 95
+#97   D1 10:30:00 lin [illness.burden] 虚构负担达到 90，每小时增长 60 ← 78
+#98   D1 10:30:00 lin [body.capacity] 身体负担 75 → 90，专注 54，稳定 25 ← 79,97
+#99   D1 10:30:00 lin [bank.transfer] lin → shop，2390 分，关联 stock-thermometer-1 ← 96
+#100  D1 10:30:00 lin [world.purchase] stock-thermometer-1 从货架转入 lin 的背包，所有权同步转移 ← 96,99
+#101  D1 10:30:00 lin [life.perceived] 支付 23.90 元，买的电子体温计装进了背包。 ← 100
+#102  D1 10:30:00 lin [life.wake] 支付 23.90 元，买的电子体温计装进了背包。 ← 101
+#103  D1 10:30:00 lin [life.belief] 体温计已经买了，先拿出来量一下，心里才有数。 ← 102
+#104  D1 10:30:00 lin [deepseek-flash 模型选择] 从背包取出电子体温计（1 分钟） ← 103
+#105  D1 10:31:00 lin [world.take] stock-thermometer-1 从 bag:lin 移至手中，所有者 lin ← 104
+#106  D1 10:31:00 lin [life.perceived] 把电子体温计拿在手里了。 ← 105
+#107  D1 10:31:00 lin [life.wake] 把电子体温计拿在手里了。 ← 106
+#108  D1 10:31:00 lin [life.belief] 体温计拿在手里了，先量一下，心里才有数。 ← 107
+#109  D1 10:31:00 lin [deepseek-flash 模型选择] 使用电子体温计（2 分钟） ← 108
+#110  D1 10:33:00 lin [world.reading] 用 stock-thermometer-1 实测，读数为 387 个十分之一度 ← 109
+#111  D1 10:33:00 lin [life.perceived] 电子体温计显示 38.7 ℃。 ← 110
+#112  D1 10:33:00 lin [life.wake] 电子体温计显示 38.7 ℃。 ← 111
+#113  D1 10:33:00 lin [life.belief] 38.7℃，刚量的，我再量一次确认，心里才有数。 ← 112
+#114  D1 10:33:00 lin [deepseek-flash 模型选择] 使用电子体温计（2 分钟） ← 113
+#115  D1 10:35:00 lin [world.reading] 用 stock-thermometer-1 实测，读数为 387 个十分之一度 ← 114
+#116  D1 10:35:00 lin [life.perceived] 电子体温计显示 38.7 ℃。 ← 115
+#117  D1 10:35:00 lin [life.wake] 电子体温计显示 38.7 ℃。 ← 116
+#118  D1 10:35:00 lin [life.belief] 这个温度有点悬，再量一次确认，心里才踏实。 ← 117
+#119  D1 10:35:00 lin [deepseek-flash 模型选择] 使用电子体温计（2 分钟） ← 118
+#120  D1 10:37:00 lin [world.reading] 用 stock-thermometer-1 实测，读数为 386 个十分之一度 ← 119
+#121  D1 10:37:00 lin [life.perceived] 电子体温计显示 38.6 ℃。 ← 120
+#122  D1 10:37:00 lin [life.wake] 电子体温计显示 38.6 ℃。 ← 121
+#123  D1 10:37:00 lin [life.belief] 再量一次确认，心里才踏实。 ← 122
+#124  D1 10:37:00 lin [deepseek-flash 模型选择] 使用电子体温计（2 分钟） ← 123
+#125  D1 10:39:00 lin [world.reading] 用 stock-thermometer-1 实测，读数为 386 个十分之一度 ← 124
+#126  D1 10:39:00 lin [life.perceived] 电子体温计显示 38.6 ℃。 ← 125
+#127  D1 10:39:00 lin [life.wake] 电子体温计显示 38.6 ℃。 ← 126
+#128  D1 10:39:00 lin [life.belief] 烧还没退，先回办公室把表收个尾，再决定要不要歇。 ← 127
+#129  D1 10:39:00 lin [deepseek-flash 模型选择] 去办公室（7 分钟） ← 128
+#130  D1 10:46:00 lin [world.arrive] shop → office ← 129
+#131  D1 10:46:00 lin [life.perceived] 到了办公室。 ← 130
+#132  D1 10:46:00 lin [life.wake] 到了办公室。 ← 131
+#133  D1 10:46:00 lin [fallback 达到请求上限，tidy 得分 98] 把电子体温计放回背包（1 分钟） ← 132
+#134  D1 10:47:00 lin [world.put] stock-thermometer-1 放入 bag:lin，所有者 lin ← 133
+#135  D1 10:47:00 lin [life.perceived] 把电子体温计放进了背包。 ← 134
+#136  D1 10:47:00 lin [life.wake] 把电子体温计放进了背包。 ← 135
+#137  D1 10:47:00 lin [life.belief] 想回家缓一缓。 ← 136
+#138  D1 10:47:00 lin [fallback 达到请求上限，home 得分 85] 回家（18 分钟） ← 137
+D1 10:50:00 · 138 条证据 · 16 次外部选择 · 1 笔交易
+lin @ office · 核对 11/12 · 错误 2，检出 2 · 余额 36.10 元

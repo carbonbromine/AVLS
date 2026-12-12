@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Avls.LifeModel/Avls.LifeModel.csproj" />
+    <ProjectReference Include="../Avls.LifeCore/Avls.LifeCore.csproj" />
+    <ProjectReference Include="../Avls.LifeEdges/Avls.LifeEdges.csproj" />
+    <ProjectReference Include="../Avls.WorldCore/Avls.WorldCore.csproj" />
+    <ProjectReference Include="../Avls.Activities/Avls.Activities.csproj" />
+    <ProjectReference Include="../Avls.Decisions/Avls.Decisions.csproj" />
+    <ProjectReference Include="../Avls.Framework/Avls.Framework.csproj" />
+  </ItemGroup>
+</Project>

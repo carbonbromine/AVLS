@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Avls.Town/Avls.Town.csproj" />
+    <EmbeddedResource Include="Replay/*" />
+  </ItemGroup>
+</Project>

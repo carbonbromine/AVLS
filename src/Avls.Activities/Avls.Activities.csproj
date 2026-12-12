@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Avls.LifeModel/Avls.LifeModel.csproj" />
+    <ProjectReference Include="../Avls.Framework/Avls.Framework.csproj" />
+    <ProjectReference Include="../Avls.Framework.Generators/Avls.Framework.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

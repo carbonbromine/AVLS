@@ -12,6 +12,11 @@ HOST = "Avls.Hosting"
 KERNEL = "Avls.Kernel"
 PLUGINS = ["Avls.Life." + x for x in ("Health", "Attention", "Work", "Perception")]
 LIFE = "Avls.LifeCorePrototype"
+MODEL = "Avls.LifeModel"
+DECISIONS = "Avls.Decisions"
+TOWN = "Avls.Town"
+DAYBOOK = "Avls.Daybook"
+DOMAINS = ["Avls." + x for x in ("LifeCore", "LifeEdges", "WorldCore", "Activities")]
 EXPECTED = {
     KERNEL: [],
     HOST: [KERNEL],
@@ -20,6 +25,11 @@ EXPECTED = {
     "Avls.DeviceSimulation": [KERNEL],
     **{name: [SDK, GEN] for name in PLUGINS},
     LIFE: [SDK, GEN, *PLUGINS],
+    MODEL: [],
+    **{name: [SDK, GEN, MODEL] for name in DOMAINS},
+    DECISIONS: [MODEL],
+    TOWN: [SDK, MODEL, *DOMAINS, DECISIONS],
+    DAYBOOK: [TOWN],
     "Avls.Benchmarks": [KERNEL, HOST, SDK],
 }
 
@@ -71,9 +81,12 @@ def verify(project, projects):
     for file in files:
         source = file.read_text(encoding="utf-8-sig")
         # 源码检查补充程序集门禁，例如未使用的 using 不会出现在 AssemblyRef 中。
-        if name in [*PLUGINS, LIFE]:
+        if name in [*PLUGINS, LIFE, MODEL, *DOMAINS, DECISIONS, TOWN, DAYBOOK]:
             code = re.sub(r"//[^\n]*|/\*.*?\*/", "", source, flags=re.S)
             require(not re.search(r"\bAvls\s*\.\s*(Kernel|Hosting)\b", code), f"{file}: direct kernel or host use")
+            if name in DOMAINS:
+                require(not re.search(r"\b(System\s*\.\s*Net|HttpClient|Avls\s*\.\s*Decisions)\b", code),
+                        f"{file}: network and decisions belong outside domain transactions")
     print(f"{name}  Compile={len(files)}  PackageReference=0  Projects={','.join(EXPECTED[name]) or '-'}")
 
 

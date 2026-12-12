@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - 'main'
+      - 'test2'
       - 'kernel_r3_design'
       - 'kernel-redesign/**'
       - 'codex/**'
   pull_request:
     branches:
       - 'main'
+      - 'test2'
       - 'kernel_r3_design'
       - 'kernel-redesign/**'
       - 'codex/**'
@@ -47,6 +49,8 @@ jobs:
         run: dotnet run --project samples/Avls.DeviceSimulation/Avls.DeviceSimulation.csproj -c Release --no-build --no-restore
       - name: Run Life Core prototype sample
         run: dotnet run --project samples/Avls.LifeCorePrototype/Avls.LifeCorePrototype.csproj -c Release --no-build --no-restore
+      - name: Run and replay Daybook offline
+        run: python3 tools/verify_daybook.py "${{ runner.temp }}/avls-test-results"
       - name: MSBuild dependency and plugin source boundaries
         run: python3 tools/verify_boundaries.py "${{ runner.temp }}/avls-test-results/msbuild"
       - name: Compile and run handbook examples

@@ -1,5 +1,14 @@
 # Kernel R4.1 与 Framework V1.1 文档索引
 
+## test2 · 街区日记
+
+|从哪里开始|入口|
+|---|---|
+|第一次运行，换场景，接入模型|[使用说明](../samples/Avls.Daybook/README.md)|
+|理解角色观察、行为与世界事实|[上层设计与因果链](architecture/daybook.md)|
+|新增物品或活动，跑反例|[街区模块开发手册](dev/daybook.md)|
+|复核 DeepSeek 实测和多种子对照|[实验记录](evidence/daybook/README.md)|
+
 ## 当前版本
 
 从 [v1.1 修正指导书](architecture/r41_guide.md) 开始，查看 [本轮开发报告](dev/r41_report.md)、[验收索引](dev/r41_acceptance.csv)、[批量排期与预约](dev/batch_r41.md)、[装配与授权](dev/policy_r41.md)、[连续生活](dev/life_r41.md)。
