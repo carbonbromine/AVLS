@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Avls.Kernel.Tests" />
     <ProjectReference Include="..\Avls.Kernel\Avls.Kernel.csproj" />
   </ItemGroup>
 

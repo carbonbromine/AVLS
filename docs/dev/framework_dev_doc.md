@@ -33,6 +33,21 @@ flowchart TD
 |`PluginTransactionContext`|读 Before、写本地符号、Invoke、Schedule、Reject、Discover。Origin 是最初来源，Caller 是本帧直接调用者，Owner 是当前插件。|
 |`IPluginLifetime`|启动按安装顺序，停止逆序。外部异步任务监听 Stopping，在 StopAsync 中回收。禁止在内核回调等待网络。|
 
+### 启动、运行与停止
+
+1. `StartAsync()` 按安装顺序调用每个生命周期插件。生命周期门串行化启动，排队者取得门后重新检查状态。每项调用前，启动者在短锁内检查停止并取得该插件，随后在锁外调用。正常返回即交付资源，框架先记录成功前缀再检查取消。抛错或取消的插件必须自行释放未交付的资源。
+2. `StopAsync()` 和 `RunAsync(ct)` 的外部取消都能在启动期间发布 `Stopping`，无需先取得生命周期门。`RunAsync` 在启动前注册外部信号，直到收尾后才解除注册。预取消直接关闭未启动的实例，不启动插件、宿主或时钟。插件若暂时忽略令牌，停止仍要等它返回，不会并发调用同一插件的启动和停止。
+3. 完成最后一个插件并采样单调时间后，启动者在同一短锁内检查停止并认领运行阶段。停止先到则跳过宿主和时钟。认领先到则启动者持生命周期门完成构造，清理者等它交还后回收全部已创建资源。时间源、宿主构造和插件调用均在短锁外执行。
+4. 首次取消同步置位令牌，应用保留 `CancelAsync()` 返回的回调任务。启动者在等待清理前释放生命周期门。唯一清理者先关闭宿主，尚无宿主时释放运行实例，随后依次等待首次取消回调、自动时钟，最后逆序停止成功插件。这个顺序允许回调等待已排队的宿主请求。回调和插件自身不能反过来等待应用关闭完成。
+5. 启动和清理各遍历至多一次生命周期插件，框架只用计数记录连续成功项。等待时长取决于已开始的宿主单步、回调和插件何时返回。各阶段错误独立收集，宿主报告故障后仍尝试其余清理。
+
+|调用场景|调用者观察到的结果|
+|---|---|
+|直接启动途中被停止|合作式取消。已正常交付的插件即使刚刚收到停止也会被释放一次。关闭后再启动抛出 `InvalidOperationException`。|
+|`RunAsync` 收到停止信号|已发出停止请求后，携带应用令牌或无令牌的合作式取消在清理成功时正常完成。停止前主动取消或携带其他令牌的取消仍传播。清理错误通过 `AggregateException` 传播，真实启动错误不会因同时停止而丢失。|
+|插件启动失败|清理成功时传播原始异常和堆栈。清理也失败时以 `AggregateException` 同时报出启动错误和各阶段失败。|
+|并发停止和释放|清理中的 `StopAsync`、`DisposeAsync` 等待同一结果。清理结束后重新调用成功返回，不重试、不重复报告。已参与的运行入口仍会看到该轮清理错误。|
+
 ## 3. 声明、绑定与执行
 
 1. 先收集插件身份、版本和外部主体，再按显式安装顺序收集所有声明。Validate 封闭声明并验证依赖。允许循环依赖，不在声明时查找对方的真实句柄。依赖不自动授予权限。
@@ -128,6 +143,8 @@ if (resumed?.Status != CallStatus.Succeeded || client.Inspect(work) != WorkState
 |路径|核查点|
 |---|---|
 |tests/Avls.Framework.Tests/AssemblyTests.cs|循环依赖、可选缺失、非法装配、解码隔离、协议故障与实例隔离|
+|tests/Avls.Framework.Tests/LifecycleTests.cs，F-T01–06、F-T12|直接与外部停止、预取消、等待不合作插件、成功前缀、并发启动、时间源屏障覆盖运行阶段认领前后|
+|tests/Avls.Framework.Tests/LifecycleTests.cs，F-T07–11|多方共享清理结果、独立错误传播、停止回调等待排队 Execute 回执、首次取消回调尚未退出|
 |tests/Avls.Framework.Tests/ClockTests.cs|可控单调时钟、十阈值、同刻次序、暂停、预算、错误求解器与自动推进故障传播|
 |tests/Avls.Framework.Generators.Tests/GeneratorTests.cs|真实编译、DTO、严格解码、错误诊断|
 |tests/Avls.Kernel.Tests/Acceptance/LifeCoreAcceptanceTests.cs、R31DomainCasesAcceptanceTests.cs|独立程序集协作、模拟模型、离散与连续路径|
@@ -135,6 +152,8 @@ if (resumed?.Status != CallStatus.Succeeded || client.Inspect(work) != WorkState
 |tests/Avls.Framework.Tests/TransitionTests.cs|起点积分、写集、约束、视图失效|
 
 ## 8. 演进
+
+2026-12-13，V1.1 基础设施修正将停止通知提前到插件启动阶段，统一启动失败、外部取消和主动关闭的收尾流程。
 
 2026-12-13，V1.1 增加原工作查询、受信恢复、受限前后视图和严格模型身份。原有位置构造和解构保持，新增属性参与记录相等性。
 

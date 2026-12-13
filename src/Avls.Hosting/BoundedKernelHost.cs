@@ -5,6 +5,7 @@
 //           异步推进步数与提交记录双预算（R31-F03）、物理槽位 O(1) 取消回收及无死锁优雅关闭。
 // ============================================================================
 
+using System.Runtime.ExceptionServices;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
@@ -12,6 +13,9 @@ using Avls.Kernel.Runtime.Dispatch;
 using Avls.Kernel.Runtime.Execution;
 
 namespace Avls.Hosting;
+
+// 仅测试程序集在指定宿主的安全点注入哨兵异常。生产代码不配置钩子，也不改变内核行为。
+internal enum HostTestPoint { AfterAdmission, AfterStep, Deliver, AfterLeaseClose }
 
 /// <summary>
 /// 位于独立宿主程序集 <c>Avls.Hosting</c> 中的并发接入与有界驱动宿主，隔离多线程外部请求与单逻辑驱动内核。
@@ -30,6 +34,8 @@ namespace Avls.Hosting;
 /// </remarks>
 public sealed partial class BoundedKernelHost : IDisposable
 {
+    internal Action<HostTestPoint>? TestHook { get; set; }
+
     private enum IngressRequestState
     {
         Queued = 0,
@@ -37,6 +43,9 @@ public sealed partial class BoundedKernelHost : IDisposable
         Cancelled = 2,
         Closed = 3
     }
+
+    // 交付动作及其任务的失败出口必须一起移动。局部切片持有这对操作，直到交付或失败。
+    private readonly record struct Completion(Action Publish, Action<Exception> Fail);
 
     private abstract class PendingIngressRequest
     {
@@ -55,12 +64,12 @@ public sealed partial class BoundedKernelHost : IDisposable
 
         internal void AttachRegistration(CancellationTokenRegistration registration)
         {
-            var disposeImmediately = false;
+            var unregisterImmediately = false;
             lock (_host._queueSync)
             {
                 if (_registrationDisposed || State != IngressRequestState.Queued)
                 {
-                    disposeImmediately = true;
+                    unregisterImmediately = true;
                 }
                 else
                 {
@@ -68,9 +77,9 @@ public sealed partial class BoundedKernelHost : IDisposable
                 }
             }
 
-            if (disposeImmediately)
+            if (unregisterImmediately)
             {
-                registration.Dispose();
+                registration.Unregister();
             }
         }
 
@@ -87,6 +96,8 @@ public sealed partial class BoundedKernelHost : IDisposable
             _host.CancelQueuedRequest(this);
         }
 
+        internal abstract void Fail(Exception error);
+
         internal abstract void ClearPayload();
 
         internal abstract void CompleteCancelled();
@@ -96,7 +107,7 @@ public sealed partial class BoundedKernelHost : IDisposable
         internal abstract void ProcessAdmissionInSlice(
             BoundedKernelHost host,
             ref ActiveAdvanceRequest? activeAdvance,
-            List<Action> postSliceCompletions);
+            List<Completion> postSliceCompletions);
     }
 
     private sealed class ExecuteIngressRequest : PendingIngressRequest
@@ -112,6 +123,8 @@ public sealed partial class BoundedKernelHost : IDisposable
         }
 
         internal Task<ExecuteReceipt> Task => _tcs.Task;
+
+        internal override void Fail(Exception error) => _tcs.TrySetException(error);
 
         internal override void ClearPayload()
         {
@@ -149,7 +162,7 @@ public sealed partial class BoundedKernelHost : IDisposable
         internal override void ProcessAdmissionInSlice(
             BoundedKernelHost host,
             ref ActiveAdvanceRequest? activeAdvance,
-            List<Action> postSliceCompletions)
+            List<Completion> postSliceCompletions)
         {
             host.CompleteActiveAdvanceIfCommitBudgetExhausted(ref activeAdvance, postSliceCompletions);
 
@@ -169,7 +182,7 @@ public sealed partial class BoundedKernelHost : IDisposable
                 return;
             }
 
-            postSliceCompletions.Add(() => CompleteAdmissionFailure(admission));
+            postSliceCompletions.Add(new(() => CompleteAdmissionFailure(admission), Fail));
         }
 
         private void CompleteAdmissionFailure(AdmissionReceipt admission)
@@ -202,6 +215,8 @@ public sealed partial class BoundedKernelHost : IDisposable
 
         internal Task<AdmissionReceipt> Task => _tcs.Task;
 
+        internal override void Fail(Exception error) => _tcs.TrySetException(error);
+
         internal override void ClearPayload()
         {
             _prepared = null;
@@ -232,15 +247,15 @@ public sealed partial class BoundedKernelHost : IDisposable
         internal override void ProcessAdmissionInSlice(
             BoundedKernelHost host,
             ref ActiveAdvanceRequest? activeAdvance,
-            List<Action> postSliceCompletions)
+            List<Completion> postSliceCompletions)
         {
             host.CompleteActiveAdvanceIfCommitBudgetExhausted(ref activeAdvance, postSliceCompletions);
 
             var prepared = _prepared!;
             var admission = host._lease.AdmitPrepared(prepared);
             ClearPayload();
+            postSliceCompletions.Add(new(() => _tcs.TrySetResult(admission), Fail));
             host.RecordCommitOnActiveAdvance(activeAdvance, admission.Commit);
-            postSliceCompletions.Add(() => _tcs.TrySetResult(admission));
         }
     }
 
@@ -261,6 +276,8 @@ public sealed partial class BoundedKernelHost : IDisposable
         }
 
         internal Task<CancelReceipt> Task => _tcs.Task;
+
+        internal override void Fail(Exception error) => _tcs.TrySetException(error);
 
         internal override void ClearPayload()
         {
@@ -285,36 +302,20 @@ public sealed partial class BoundedKernelHost : IDisposable
         internal override void ProcessAdmissionInSlice(
             BoundedKernelHost host,
             ref ActiveAdvanceRequest? activeAdvance,
-            List<Action> postSliceCompletions)
+            List<Completion> postSliceCompletions)
         {
             host.CompleteActiveAdvanceIfCommitBudgetExhausted(ref activeAdvance, postSliceCompletions);
 
             var cancelReceipt = _isAdmin
                 ? host._lease.CancelAsAdmin(_workId)
                 : host._lease.Cancel(_client!, _workId);
-            host.RecordCommitOnActiveAdvance(activeAdvance, cancelReceipt.Commit);
 
             if (cancelReceipt.Status == CancelStatus.Cancelled)
-            {
-                if (!host._lease.HasDueWorkAtNow()) host.EndBlock();
-                ExecuteWaiter? cancelledWaiter;
-                lock (host._queueSync)
-                {
-                    host._inFlightExecuteWaiters.Remove(_workId, out cancelledWaiter);
-                }
+                host.CollectCancelledWaiter(_workId, cancelReceipt.Now, cancelReceipt.Revision, postSliceCompletions);
 
-                if (cancelledWaiter is not null)
-                {
-                    var waiter = cancelledWaiter;
-                    postSliceCompletions.Add(() => waiter.CompleteNonSettled(
-                        ExecuteStatus.Cancelled,
-                        cancelReceipt.Now,
-                        cancelReceipt.Revision,
-                        "Admitted Execute work item was cancelled before execution."));
-                }
-            }
-
-            postSliceCompletions.Add(() => _tcs.TrySetResult(cancelReceipt));
+            postSliceCompletions.Add(new(() => _tcs.TrySetResult(cancelReceipt), Fail));
+            host.RecordCommitOnActiveAdvance(activeAdvance, cancelReceipt.Commit);
+            if (cancelReceipt.Status == CancelStatus.Cancelled && !host._lease.HasDueWorkAtNow()) host.EndBlock();
         }
     }
 
@@ -322,6 +323,8 @@ public sealed partial class BoundedKernelHost : IDisposable
     private sealed class ExecuteWaiter(WorkId workId, Revision admissionRevision, TaskCompletionSource<ExecuteReceipt> completion)
     {
         internal WorkId WorkId { get; } = workId;
+
+        internal void Fail(Exception error) => completion.TrySetException(error);
 
         internal void CompleteSettled(DriverStepResult stepResult) =>
             completion.TrySetResult(stepResult.ToExecuteReceipt(admissionRevision));
@@ -361,7 +364,6 @@ public sealed partial class BoundedKernelHost : IDisposable
         private LogicalInstant _startNow;
         private Revision _startRevision;
         private int _stepsExecuted;
-        private bool _completed;
 
         internal ActiveAdvanceRequest(
             BoundedKernelHost host,
@@ -390,12 +392,12 @@ public sealed partial class BoundedKernelHost : IDisposable
 
         internal void AttachRegistration(CancellationTokenRegistration registration)
         {
-            var disposeImmediately = false;
+            var unregisterImmediately = false;
             lock (_host._queueSync)
             {
-                if (_registrationDisposed || _completed)
+                if (_registrationDisposed)
                 {
-                    disposeImmediately = true;
+                    unregisterImmediately = true;
                 }
                 else
                 {
@@ -403,9 +405,9 @@ public sealed partial class BoundedKernelHost : IDisposable
                 }
             }
 
-            if (disposeImmediately)
+            if (unregisterImmediately)
             {
-                registration.Dispose();
+                registration.Unregister();
             }
         }
 
@@ -460,13 +462,13 @@ public sealed partial class BoundedKernelHost : IDisposable
 
         internal void Complete(AdvanceReceipt receipt)
         {
-            _completed = true;
             _tcs.TrySetResult(receipt);
         }
 
+        internal void Fail(Exception error) => _tcs.TrySetException(error);
+
         internal void Cancel()
         {
-            _completed = true;
             _tcs.TrySetCanceled();
         }
     }
@@ -474,17 +476,24 @@ public sealed partial class BoundedKernelHost : IDisposable
     private readonly KernelDriverLease _lease;
     private readonly BoundedKernelHostOptions _options;
     private readonly bool _autoDrive;
+    // 短锁保护入队、认领、活动槽与唯一关闭任务。切片门只串行驱动与回收，不参与取消回调。
     private readonly object _queueSync = new();
     private readonly LinkedList<PendingIngressRequest> _ingressQueue = new();
+    // 仅切片门持有者可写等待表，因而查找、准备回执和枚举不需要长时间持有队列锁。
+    // 运行时增删还须取得 _queueSync，以同步切片外驱动对 Count 的读取。关闭收尾时驱动已退出。
     private readonly Dictionary<WorkId, ExecuteWaiter> _inFlightExecuteWaiters = [];
     private readonly SemaphoreSlim _sliceGate = new(1, 1);
     private readonly SemaphoreSlim _driverSignal = new(0);
     private readonly Task? _driverTask;
+    // 活动槽由短锁仲裁。预算、版本与提交列表只能由持有切片门的执行者填写。
     private ActiveAdvanceRequest? _activeAdvance;
     private int _signalPending;
     private bool _closing;
     private bool _closed;
+    // 首次关闭者在短锁中发布唯一任务。完成责任归 ExecuteCloseAsync，失败后也不重建。
     private Task? _closeTask;
+    // 首个故障决定未知结果。驱动与关闭执行者可能重复观察同一异常，按对象身份去重。
+    private List<Exception>? _failures;
 
     /// <summary>
     /// 使用已获取的独占驱动租约 <see cref="KernelDriverLease"/> 构造并发接入与有界驱动宿主。
@@ -581,7 +590,7 @@ public sealed partial class BoundedKernelHost : IDisposable
     /// <param name="handle">目标事务句柄，必须对本主体开放 <see cref="TransactionPermissions.ExternalExecutable"/>。</param>
     /// <param name="args">事务入参，入队前预检权限与长度，安全点完整验证。</param>
     /// <param name="ct">可选取消令牌；未接纳前取消将 O(1) 物理移除队列节点并释放载荷。</param>
-    /// <returns>编码执行回执任务。</returns>
+    /// <returns>编码执行回执任务。宿主异常且结果未知时任务传播原异常，不能据此推定请求未执行。</returns>
     public Task<ExecuteReceipt> SubmitExecuteAsync(
         RuntimeClient client,
         TransactionHandle handle,
@@ -700,6 +709,11 @@ public sealed partial class BoundedKernelHost : IDisposable
     /// <summary>
     /// 异步请求将逻辑时间推进至目标时刻 <paramref name="target"/>，全程受总步数与总提交记录数双预算约束（R31-F03）。
     /// </summary>
+    /// <remarks>
+    /// 取消立即放弃后续单步。切片门内已经认领的单步仍可提交。新请求的统计从首次获得处理权的安全点开始。
+    /// 若旧步提交后目标才落到过去，本任务以 <see cref="ArgumentOutOfRangeException"/> 结束，驱动继续服务。
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">入口目标早于当前时刻或显式预算非正，调用同步失败。</exception>
     /// <param name="target">推进目标上限时刻（不得早于当前 <c>Now</c>）。</param>
     /// <param name="maxSteps">可选的本请求总步数上限（必须大于 0；默认采用配置值）。</param>
     /// <param name="maxCommits">可选的本请求总提交记录上限（必须大于 0；默认采用配置值）。</param>
@@ -724,16 +738,7 @@ public sealed partial class BoundedKernelHost : IDisposable
 
         if (IsHostOrRuntimeClosed())
         {
-            var snap = _lease.GetSnapshot();
-            return Task.FromResult(new AdvanceReceipt(
-                ExecutionStopReason.Closed,
-                snap.Now,
-                snap.Now,
-                snap.Revision,
-                snap.Revision,
-                StepsExecuted: 0,
-                Array.Empty<CommitRecord>(),
-                Diagnostic: "Host or runtime is closed."));
+            return StoppedAdvance(ExecutionStopReason.Closed);
         }
 
         if (ct.IsCancellationRequested)
@@ -744,54 +749,29 @@ public sealed partial class BoundedKernelHost : IDisposable
         var effectiveMaxSteps = maxSteps ?? _options.DefaultMaxStepsPerAdvanceRequest;
         var effectiveMaxCommits = maxCommits ?? _options.DefaultMaxCommitsPerAdvanceRequest;
 
-        ActiveAdvanceRequest activeRequest;
+        // 入口只读取已发布视图，不等切片门。此后仍可能有旧步提交，执行权必须在切片内重新判定。
+        var status = _lease.Status;
+        var currentNow = _lease.Now;
+        ActiveAdvanceRequest? activeRequest = null;
         lock (_queueSync)
         {
-            if (_closing || _closed || _lease.Status == RuntimeStatus.Closed)
+            if (!_closing && !_closed && status == RuntimeStatus.Running)
             {
-                var snap = _lease.GetSnapshot();
-                return Task.FromResult(new AdvanceReceipt(
-                    ExecutionStopReason.Closed,
-                    snap.Now,
-                    snap.Now,
-                    snap.Revision,
-                    snap.Revision,
-                    StepsExecuted: 0,
-                    Array.Empty<CommitRecord>(),
-                    Diagnostic: "Host or runtime is closed."));
-            }
+                if (_activeAdvance is not null)
+                    throw new InvalidOperationException("Another AdvanceToAsync operation is already active on this BoundedKernelHost.");
+                if (target < currentNow)
+                    throw ExpiredTarget(target, currentNow);
 
-            if (_lease.Status == RuntimeStatus.Faulted)
+                activeRequest = new ActiveAdvanceRequest(this, target, effectiveMaxSteps, effectiveMaxCommits);
+                _activeAdvance = activeRequest;
+            }
+            else if (_closing || _closed)
             {
-                var snap = _lease.GetSnapshot();
-                return Task.FromResult(new AdvanceReceipt(
-                    ExecutionStopReason.Faulted,
-                    snap.Now,
-                    snap.Now,
-                    snap.Revision,
-                    snap.Revision,
-                    StepsExecuted: 0,
-                    Array.Empty<CommitRecord>(),
-                    Diagnostic: "Runtime is faulted."));
+                status = RuntimeStatus.Closed;
             }
-
-            if (_activeAdvance is not null)
-            {
-                throw new InvalidOperationException("Another AdvanceToAsync operation is already active on this BoundedKernelHost.");
-            }
-
-            var currentNow = _lease.Now;
-            if (target < currentNow)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(target),
-                    target,
-                    $"AdvanceToAsync target ({target}) cannot be earlier than current Now ({currentNow}).");
-            }
-
-            activeRequest = new ActiveAdvanceRequest(this, target, effectiveMaxSteps, effectiveMaxCommits);
-            _activeAdvance = activeRequest;
         }
+        if (activeRequest is null)
+            return StoppedAdvance(status == RuntimeStatus.Closed ? ExecutionStopReason.Closed : ExecutionStopReason.Faulted);
 
         if (ct.CanBeCanceled)
         {
@@ -809,9 +789,21 @@ public sealed partial class BoundedKernelHost : IDisposable
         return activeRequest.Task;
     }
 
+    private Task<AdvanceReceipt> StoppedAdvance(ExecutionStopReason reason)
+    {
+        var snap = _lease.GetSnapshot();
+        return Task.FromResult(new AdvanceReceipt(reason, snap.Now, snap.Now, snap.Revision, snap.Revision,
+            StepsExecuted: 0, Array.Empty<CommitRecord>(),
+            reason == ExecutionStopReason.Closed ? "Host or runtime is closed." : "Runtime is faulted."));
+    }
+
+    private static ArgumentOutOfRangeException ExpiredTarget(LogicalInstant target, LogicalInstant now) =>
+        new(nameof(target), target, $"AdvanceToAsync target ({target}) cannot be earlier than current Now ({now}).");
+
     /// <summary>
-    /// 便捷重载：使用配置默认双预算异步推进至目标时刻。
+    /// 使用配置默认双预算异步推进至目标时刻。取消后已认领的单步仍允许提交。
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">入口目标过期时同步抛出，安全点才过期时由返回的任务报告。</exception>
     /// <param name="target">推进目标上限时刻。</param>
     /// <param name="ct">可选取消令牌。</param>
     /// <returns>包含连续有界提交记录的 <see cref="AdvanceReceipt"/> 异步任务。</returns>
@@ -822,6 +814,7 @@ public sealed partial class BoundedKernelHost : IDisposable
     /// 在调用线程上确定性地执行单个宿主调度切片（先有界排空外部请求，再步进并在每步后检测新输入），
     /// 主要用于 <c>autoDrive: false</c> 模式下的确定性时序验证。
     /// </summary>
+    /// <remarks>宿主异常触发统一关闭并原样抛给调用方。等待 <see cref="CloseAsync"/> 可确认资源回收结果。</remarks>
     /// <returns>若本切片实际处理了任何外部接纳、步进或结算则返回 <see langword="true"/>；否则返回 <see langword="false"/>。</returns>
     public bool PumpOnce()
     {
@@ -830,11 +823,13 @@ public sealed partial class BoundedKernelHost : IDisposable
         _sliceGate.Wait();
         try
         {
-            return RunSingleSliceUnderGate();
+            return RunAndReleaseSlice();
         }
-        finally
+        catch
         {
-            _sliceGate.Release();
+            // 手动调用者仍观察原异常。先释放切片门，关闭才能进入同一个安全点。
+            _ = BeginClose();
+            throw;
         }
     }
 
@@ -898,11 +893,20 @@ public sealed partial class BoundedKernelHost : IDisposable
     /// <summary>
     /// 优雅关闭宿主、底层运行实例并释放独占驱动租约（全程无锁内 Dispose 竞态死锁）。
     /// </summary>
-    /// <returns>表示异步关闭流程完成且所有在途任务均已明确结算的任务。</returns>
+    /// <remarks>
+    /// 关闭等待已认领单步结束。宿主故障不抹掉已知回执，结果未知的任务按原始异常失败，不应据此自动重试。
+    /// </remarks>
+    /// <returns>始终返回同一个任务，资源回收结束后报告原始故障或包含独立清理错误的聚合异常。</returns>
+    /// <exception cref="InvalidOperationException">在内核回调中重入关闭，即使已有关闭任务也会拒绝。</exception>
     public Task CloseAsync()
     {
         _lease.EnsureOutsideCallback();
-        TaskCompletionSource? closeTcsToRun = null;
+        return BeginClose();
+    }
+
+    private Task BeginClose()
+    {
+        TaskCompletionSource closeTcsToRun;
         Task closeTask;
         lock (_queueSync)
         {
@@ -920,7 +924,7 @@ public sealed partial class BoundedKernelHost : IDisposable
         return closeTask;
     }
 
-    /// <summary>同步释放宿主资源并阻塞等待优雅关闭完成。</summary>
+    /// <summary>同步等待同一关闭任务，重复调用仍传播该任务的失败。</summary>
     public void Dispose()
     {
         CloseAsync().GetAwaiter().GetResult();
@@ -1003,187 +1007,240 @@ public sealed partial class BoundedKernelHost : IDisposable
         }
     }
 
+    // 先封闭接纳，切片释放后才启动回收。这样另一名 Pump 调用者不可能越过故障继续驱动。
+    private void RecordFailure(Exception error)
+    {
+        lock (_queueSync)
+        {
+            _closing = true;
+            _failures ??= [];
+            if (!_failures.Any(seen => ReferenceEquals(seen, error))) _failures.Add(error);
+        }
+    }
+
+    private void AttemptCleanup(Action cleanup)
+    {
+        try { cleanup(); }
+        catch (Exception error) { RecordFailure(error); }
+    }
+
     private async Task ExecuteCloseAsync(TaskCompletionSource closeTcs)
     {
         try
         {
-            await CloseCoreAsync().ConfigureAwait(false);
-            closeTcs.TrySetResult();
-        }
-        catch (Exception ex)
-        {
-            closeTcs.TrySetException(ex);
-        }
-    }
-
-    private async Task CloseCoreAsync()
-    {
-        var queuedSnapshot = new List<PendingIngressRequest>();
-        var registrationsToDispose = new List<CancellationTokenRegistration>();
-        lock (_queueSync)
-        {
-            while (_ingressQueue.First is not null)
+            // 正常关闭先归还队列槽并交付 Closed，避免外部停止回调等待尚未接纳的请求。
+            // 严重异常则只传递原始错误，不能从请求位置推断事务没有发生。
+            DrainQueueForClose(deferOnFailure: true);
+            SignalDriver();
+            if (_driverTask is not null)
             {
-                var req = _ingressQueue.First.Value;
-                _ingressQueue.RemoveFirst();
-                req.Node = null;
-                req.State = IngressRequestState.Closed;
-                req.ClearPayload();
-                registrationsToDispose.Add(req.DetachRegistrationLocked());
-                queuedSnapshot.Add(req);
+                try { await _driverTask.ConfigureAwait(false); }
+                catch (Exception error) { RecordFailure(error); }
+            }
+
+            // 手动切片不在后台任务中，也必须等它结束。租约关闭失败仍要结算剩余任务。
+            await _sliceGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                // 外部 Close 可能恰好在故障切片交付已知回执时加入，未知结果需等该切片交还执行权。
+                DrainQueueForClose(deferOnFailure: false);
+                AttemptCleanup(() =>
+                {
+                    if (_lease.IsDisposed) return;
+                    _lease.Close();
+                    TestHook?.Invoke(HostTestPoint.AfterLeaseClose);
+                });
+                SettleRemainingUnderGate();
+            }
+            finally
+            {
+                _sliceGate.Release();
             }
         }
-
-        for (var i = 0; i < registrationsToDispose.Count; i++)
+        catch (Exception error)
         {
-            registrationsToDispose[i].Dispose();
-        }
-
-        var preCloseSnap = _lease.GetSnapshot();
-        for (var i = 0; i < queuedSnapshot.Count; i++)
-        {
-            queuedSnapshot[i].CompleteClosed(preCloseSnap.Now, preCloseSnap.Revision);
-        }
-
-        SignalDriver();
-        if (_driverTask is not null)
-        {
-            await _driverTask.ConfigureAwait(false);
-        }
-
-        await _sliceGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            if (!_lease.IsDisposed)
-            {
-                _lease.Close();
-            }
+            RecordFailure(error);
         }
         finally
         {
-            _sliceGate.Release();
+            AttemptCleanup(EndBlock);
+            AttemptCleanup(_lease.Dispose);
         }
 
-        List<ExecuteWaiter> remainingWaiters;
-        ActiveAdvanceRequest? activeAdvance;
-        CancellationTokenRegistration advanceReg = default;
+        // 此时后台驱动与手动切片均已退出，异常列表不再变化。单一故障直接交还同一个对象。
+        if (_failures is null) closeTcs.TrySetResult();
+        else closeTcs.TrySetException(_failures.Count == 1 ? _failures[0] : new AggregateException(_failures));
+    }
 
+    private void DrainQueueForClose(bool deferOnFailure)
+    {
+        var snap = deferOnFailure ? _lease.GetSnapshot() : null;
+        while (true)
+        {
+            PendingIngressRequest request;
+            CancellationTokenRegistration registration;
+            Exception? failure;
+            lock (_queueSync)
+            {
+                if (_ingressQueue.First is not { } node || (deferOnFailure && _failures is not null)) return;
+                request = node.Value;
+                _ingressQueue.RemoveFirst();
+                request.Node = null;
+                request.State = IngressRequestState.Closed;
+                registration = request.DetachRegistrationLocked();
+                failure = _failures?[0];
+            }
+
+            request.ClearPayload();
+            if (failure is null) request.CompleteClosed(snap!.Now, snap.Revision);
+            else request.Fail(failure);
+            registration.Unregister();
+        }
+    }
+
+    private void SettleRemainingUnderGate()
+    {
+        ActiveAdvanceRequest? advance;
+        CancellationTokenRegistration registration;
+        Exception? failure;
         lock (_queueSync)
         {
             _closed = true;
-            remainingWaiters = [.. _inFlightExecuteWaiters.Values];
-            _inFlightExecuteWaiters.Clear();
-            activeAdvance = _activeAdvance;
+            advance = _activeAdvance;
             _activeAdvance = null;
-            if (activeAdvance is not null)
-            {
-                advanceReg = activeAdvance.DetachRegistrationLocked();
-            }
+            registration = advance?.DetachRegistrationLocked() ?? default;
+            failure = _failures?[0];
         }
 
-        advanceReg.Dispose();
-
-        var postCloseSnap = _lease.GetSnapshot();
-        for (var i = 0; i < remainingWaiters.Count; i++)
+        // 关闭持有切片门且禁止新驱动，字典已由关闭执行者独占，遍历期间不持有队列锁。
+        var now = _lease.Now;
+        var revision = _lease.Revision;
+        foreach (var waiter in _inFlightExecuteWaiters.Values)
         {
-            remainingWaiters[i].CompleteNonSettled(
-                ExecuteStatus.Closed,
-                postCloseSnap.Now,
-                postCloseSnap.Revision,
-                "Runtime closed before admitted Execute work settled.");
+            if (failure is null)
+                waiter.CompleteNonSettled(ExecuteStatus.Closed, now, revision,
+                    "Runtime closed before admitted Execute work settled.");
+            else waiter.Fail(failure);
         }
+        _inFlightExecuteWaiters.Clear();
 
-        if (activeAdvance is not null)
+        if (advance is not null)
         {
-            var receipt = activeAdvance.BuildReceipt(
-                ExecutionStopReason.Closed,
-                postCloseSnap.Now,
-                postCloseSnap.Revision,
-                "Runtime closed during AdvanceToAsync.");
-            activeAdvance.Complete(receipt);
+            if (failure is null)
+                advance.Complete(advance.BuildReceipt(ExecutionStopReason.Closed, now, revision,
+                    "Runtime closed during AdvanceToAsync."));
+            else advance.Fail(failure);
+            registration.Unregister();
         }
-
-        EndBlock();
-        _lease.Dispose();
     }
 
     private async Task DriverLoopAsync()
     {
-        while (true)
+        try
         {
-            await _driverSignal.WaitAsync().ConfigureAwait(false);
-
             while (true)
             {
-                Volatile.Write(ref _signalPending, 0);
+                await _driverSignal.WaitAsync().ConfigureAwait(false);
+                while (true)
+                {
+                    Volatile.Write(ref _signalPending, 0);
+                    if (!HasWorkOrClosing(out var isClosing)) break;
+                    if (isClosing) return;
 
-                if (!HasWorkOrClosing(out var isClosing))
-                {
-                    break;
-                }
-
-                if (isClosing)
-                {
-                    return;
-                }
-
-                await _sliceGate.WaitAsync().ConfigureAwait(false);
-                try
-                {
-                    RunSingleSliceUnderGate();
-                }
-                finally
-                {
-                    _sliceGate.Release();
+                    await _sliceGate.WaitAsync().ConfigureAwait(false);
+                    RunAndReleaseSlice();
                 }
             }
         }
+        catch (Exception error)
+        {
+            // 关闭任务会等待本驱动，禁止反向等待。保留驱动异常供关闭执行者观察。
+            RecordFailure(error);
+            _ = BeginClose();
+            throw;
+        }
+    }
+
+    private bool RunAndReleaseSlice()
+    {
+        try { return RunSingleSliceUnderGate(); }
+        catch (Exception error)
+        {
+            RecordFailure(error);
+            throw;
+        }
+        finally { _sliceGate.Release(); }
+    }
+
+    // 切片门保证读取版本到认领之间没有其他驱动提交。阶段 A 在本批接纳前确定统计起点；
+    // 阶段 B 每个单步各认领一次。与取消共用短锁，谁先摘槽谁完成；认领之后的取消只能阻止下一步。
+    private ActiveAdvanceRequest? ClaimAdvanceUnderGate(
+        ref bool didAnyWork,
+        out bool hasWaiters,
+        List<(PendingIngressRequest Request, CancellationTokenRegistration Registration)>? batch = null)
+    {
+        var now = _lease.Now;
+        var revision = _lease.Revision;
+        ActiveAdvanceRequest request;
+        CancellationTokenRegistration registration;
+        lock (_queueSync)
+        {
+            hasWaiters = !_closing && _inFlightExecuteWaiters.Count != 0;
+            if (_closing) return null;
+
+            // 认领批次与确定本批统计起点不可被关闭分隔，否则已认领的接纳提交会被遗漏。
+            if (batch is not null)
+            {
+                while (batch.Count < _options.MaxIngressAdmissionsPerBatch && _ingressQueue.First is { } node)
+                {
+                    var ingress = node.Value;
+                    batch.Add((ingress, ingress.DetachRegistrationLocked()));
+                    _ingressQueue.RemoveFirst();
+                    ingress.Node = null;
+                    ingress.State = IngressRequestState.Claimed;
+                }
+            }
+
+            if (_activeAdvance is null) return null;
+            request = _activeAdvance;
+            if (request.Target >= now)
+            {
+                request.EnsureInitialized(now, revision);
+                return request;
+            }
+
+            // 比较与摘除同处一个临界区，当前对象身份不会改变。等于 Now 仍要处理到期工作。
+            _activeAdvance = null;
+            registration = request.DetachRegistrationLocked();
+        }
+
+        didAnyWork = true;
+        request.Fail(ExpiredTarget(request.Target, now));
+        registration.Unregister();
+        return null;
     }
 
     private bool RunSingleSliceUnderGate()
     {
-        var postSliceCompletions = new List<Action>();
+        var postSliceCompletions = new List<Completion>();
         var didAnyWork = false;
-
+        var batch = new List<(PendingIngressRequest Request, CancellationTokenRegistration Registration)>(
+            _options.MaxIngressAdmissionsPerBatch);
+        // 前缀已移交给完成列表或在途字典。后缀仍由本切片负责，异常路径也不会丢失。
+        int transferred = 0;
+        Exception? failure = null;
         try
         {
-            ActiveAdvanceRequest? activeAdvance;
-            var batch = new List<PendingIngressRequest>(_options.MaxIngressAdmissionsPerBatch);
-            var registrationsToDispose = new List<CancellationTokenRegistration>();
-
-            // 1. 阶段 A（安全点有界接纳）：在短锁内摘取至多 MaxIngressAdmissionsPerBatch 条排队请求，
-            //    并在接纳前初始化活跃 AdvanceToAsync 的起始版本号，确保 Commits 连续覆盖本批提交。
-            lock (_queueSync)
-            {
-                if (_closing || _closed)
-                {
-                    return false;
-                }
-
-                activeAdvance = _activeAdvance;
-                activeAdvance?.EnsureInitialized(_lease.Now, _lease.Revision);
-
-                var limit = _options.MaxIngressAdmissionsPerBatch;
-                while (batch.Count < limit && _ingressQueue.First is not null)
-                {
-                    var req = _ingressQueue.First.Value;
-                    _ingressQueue.RemoveFirst();
-                    req.Node = null;
-                    req.State = IngressRequestState.Claimed;
-                    registrationsToDispose.Add(req.DetachRegistrationLocked());
-                    batch.Add(req);
-                }
-            }
-
-            for (var i = 0; i < registrationsToDispose.Count; i++)
-            {
-                registrationsToDispose[i].Dispose();
-            }
+            // 1. 阶段 A：短锁内有界认领，锁外解除取消注册并处理。迟到的回调看见 Claimed 后不再干预。
+            var activeAdvance = ClaimAdvanceUnderGate(ref didAnyWork, out _, batch);
+            foreach (var entry in batch) entry.Registration.Unregister();
 
             for (var i = 0; i < batch.Count; i++)
             {
                 didAnyWork = true;
-                batch[i].ProcessAdmissionInSlice(this, ref activeAdvance, postSliceCompletions);
+                batch[i].Request.ProcessAdmissionInSlice(this, ref activeAdvance, postSliceCompletions);
+                transferred++;
+                TestHook?.Invoke(HostTestPoint.AfterAdmission);
             }
 
             // 接纳本身也可能触发协议故障。唤醒受阻时钟，让其观察真实故障而非永久等候授额。
@@ -1195,21 +1252,8 @@ public sealed partial class BoundedKernelHost : IDisposable
             var stepLimit = _options.MaxAdvanceStepsPerHostSlice;
             for (var stepIndex = 0; stepIndex < stepLimit; stepIndex++)
             {
-                bool shouldStopForClosing;
-                bool hasInFlightWaiters;
-                lock (_queueSync)
-                {
-                    shouldStopForClosing = _closing || _closed;
-                    activeAdvance = _activeAdvance;
-                    if (!shouldStopForClosing)
-                    {
-                        activeAdvance?.EnsureInitialized(_lease.Now, _lease.Revision);
-                    }
-
-                    hasInFlightWaiters = _inFlightExecuteWaiters.Count > 0;
-                }
-
-                if (shouldStopForClosing || (activeAdvance is null && !hasInFlightWaiters))
+                activeAdvance = ClaimAdvanceUnderGate(ref didAnyWork, out var hasInFlightWaiters);
+                if (activeAdvance is null && !hasInFlightWaiters)
                 {
                     break;
                 }
@@ -1250,24 +1294,19 @@ public sealed partial class BoundedKernelHost : IDisposable
                         }
                     }
 
-                    if (stepResult.SettledWorkId is WorkId settledId)
+                    if (stepResult.SettledWorkId is WorkId settledId &&
+                        _inFlightExecuteWaiters.TryGetValue(settledId, out var settled))
                     {
-                        ExecuteWaiter? settledWaiter;
-                        lock (_queueSync)
-                        {
-                            _inFlightExecuteWaiters.Remove(settledId, out settledWaiter);
-                        }
-
-                        if (settledWaiter is not null)
-                        {
-                            var waiter = settledWaiter;
-                            postSliceCompletions.Add(() => waiter.CompleteSettled(stepResult));
-                        }
+                        // 只有切片持有者会写等待表。先登记真实结算和异常出口，再移除原持有者。
+                        postSliceCompletions.Add(new(() => settled.CompleteSettled(stepResult), settled.Fail));
+                        lock (_queueSync) _inFlightExecuteWaiters.Remove(settledId);
                     }
 
                     if (stepResult.Receipt.Commit?.Outcome == TransactionOutcome.Committed)
                     {
-                        CollectCancelledInFlightWaiters(stepResult.Receipt, postSliceCompletions);
+                        // 只检查本次提交明确撤销的工作，无需扫描全表，也不从工作消失推断原因。
+                        foreach (var id in stepResult.Receipt.Commit.CancelledWork)
+                            CollectCancelledWaiter(id, stepResult.Receipt.Now, stepResult.Receipt.Revision, postSliceCompletions);
                     }
 
                     // 4. 若本步正好耗尽异步推进请求的总步数或总提交预算，立即检查是否恰好到达目标完成或预算耗尽。
@@ -1280,6 +1319,7 @@ public sealed partial class BoundedKernelHost : IDisposable
 
                     // 5. R31-F02 核心：单步完成后立即检查外部输入队列；一旦发现待接纳输入，
                     //    立即终止后续连续步进，把控制权交还安全点接纳阶段，避免延迟跨越多步逻辑时间。
+                    TestHook?.Invoke(HostTestPoint.AfterStep);
                     bool hasNewIngress;
                     lock (_queueSync)
                     {
@@ -1305,29 +1345,24 @@ public sealed partial class BoundedKernelHost : IDisposable
                         _ => ExecuteStatus.BudgetExhausted
                     };
 
-                    List<ExecuteWaiter> stalledWaiters;
-                    lock (_queueSync)
+                    // 本切片独占写权，无须复制整表。若准备途中出错，原表仍持有未交付项，
+                    // 已交付项的 TrySet 会拒绝关闭阶段的二次完成。短锁只同步驱动对 Count 的读取。
+                    foreach (var waiter in _inFlightExecuteWaiters.Values)
                     {
-                        stalledWaiters = [.. _inFlightExecuteWaiters.Values];
-                        _inFlightExecuteWaiters.Clear();
-                    }
-
-                    for (var w = 0; w < stalledWaiters.Count; w++)
-                    {
-                        var waiter = stalledWaiters[w];
                         // 只有真正发生故障的工作保留自身拒绝原因，后方等待者不得冒领其结果。
                         if (stepResult.SettledWorkId == waiter.WorkId && stepResult.WorkOutcome.HasValue)
                         {
-                            postSliceCompletions.Add(() => waiter.CompleteSettled(stepResult));
+                            postSliceCompletions.Add(new(() => waiter.CompleteSettled(stepResult), waiter.Fail));
                             continue;
                         }
-                        postSliceCompletions.Add(() => waiter.CompleteNonSettled(
+                        postSliceCompletions.Add(new(() => waiter.CompleteNonSettled(
                             mappedExecuteStatus,
                             stepResult.Receipt.Now,
                             stepResult.Receipt.Revision,
                             stepResult.Receipt.Diagnostic,
-                            stepResult.Receipt.Limit));
+                            stepResult.Receipt.Limit), waiter.Fail));
                     }
+                    lock (_queueSync) _inFlightExecuteWaiters.Clear();
                 }
 
                 if (activeAdvance is not null)
@@ -1341,23 +1376,47 @@ public sealed partial class BoundedKernelHost : IDisposable
                         postSliceCompletions, stepResult.Receipt.Limit);
                 }
 
+                TestHook?.Invoke(HostTestPoint.AfterStep);
                 break;
             }
-
-            return didAnyWork;
         }
-        finally
+        catch (Exception error)
         {
-            for (var i = 0; i < postSliceCompletions.Count; i++)
+            failure = error;
+            RecordFailure(error);
+        }
+
+        // 无论切片是否成功，先兑现已知结果。单项发布失败只结束该项，不阻断后续交付。
+        foreach (var completion in postSliceCompletions)
+        {
+            try
             {
-                postSliceCompletions[i]();
+                TestHook?.Invoke(HostTestPoint.Deliver);
+                completion.Publish();
+            }
+            catch (Exception error)
+            {
+                failure ??= error;
+                RecordFailure(error);
+                completion.Fail(error);
             }
         }
+
+        if (failure is not null)
+        {
+            for (int i = transferred; i < batch.Count; i++)
+            {
+                batch[i].Request.ClearPayload();
+                batch[i].Request.Fail(failure);
+            }
+            ExceptionDispatchInfo.Throw(failure);
+        }
+        return didAnyWork;
     }
 
     private void CompleteActiveAdvanceIfCommitBudgetExhausted(
         ref ActiveAdvanceRequest? activeAdvance,
-        List<Action> postSliceCompletions)
+        List<Completion> postSliceCompletions)
     {
         if (activeAdvance is null)
         {
@@ -1372,7 +1431,7 @@ public sealed partial class BoundedKernelHost : IDisposable
 
     private void FinishActiveAdvanceOnBudgetLimit(
         ref ActiveAdvanceRequest? activeAdvance,
-        List<Action> postSliceCompletions)
+        List<Completion> postSliceCompletions)
     {
         if (activeAdvance is null)
         {
@@ -1408,7 +1467,7 @@ public sealed partial class BoundedKernelHost : IDisposable
         LogicalInstant now,
         Revision revision,
         string? diagnostic,
-        List<Action> postSliceCompletions, BudgetLimit limit = BudgetLimit.None)
+        List<Completion> postSliceCompletions, BudgetLimit limit = BudgetLimit.None)
     {
         if (activeAdvance is null)
         {
@@ -1417,25 +1476,19 @@ public sealed partial class BoundedKernelHost : IDisposable
 
         int due = limit.HasFlag(BudgetLimit.SameInstant) ? _lease.DueCount() : 0;
         var targetRequest = activeAdvance;
-        AdvanceReceipt? advanceReceipt = null;
-        CancellationTokenRegistration advanceReg = default;
+        // 只有本切片能写提交列表。可能很长的数组复制放在短锁外，取消依旧能及时夺得完成权。
+        var receipt = targetRequest.BuildReceipt(stopReason, now, revision, diagnostic)
+            with { Limit = limit, RemainingDue = due };
+        activeAdvance = null;
+        CancellationTokenRegistration registration;
         lock (_queueSync)
         {
-            if (ReferenceEquals(_activeAdvance, targetRequest))
-            {
-                advanceReceipt = targetRequest.BuildReceipt(stopReason, now, revision, diagnostic) with { Limit = limit, RemainingDue = due };
-                _activeAdvance = null;
-                advanceReg = targetRequest.DetachRegistrationLocked();
-            }
+            if (!ReferenceEquals(_activeAdvance, targetRequest)) return;
+            postSliceCompletions.Add(new(() => targetRequest.Complete(receipt), targetRequest.Fail));
+            _activeAdvance = null;
+            registration = targetRequest.DetachRegistrationLocked();
         }
-
-        advanceReg.Dispose();
-        activeAdvance = null;
-        if (advanceReceipt is not null)
-        {
-            var finishedReceipt = advanceReceipt;
-            postSliceCompletions.Add(() => targetRequest.Complete(finishedReceipt));
-        }
+        registration.Unregister();
     }
 
     private bool TryEnqueueRequest(
@@ -1443,9 +1496,10 @@ public sealed partial class BoundedKernelHost : IDisposable
         out bool rejectedForClosing,
         out bool rejectedForCapacity)
     {
+        var runtimeClosed = _lease.Status == RuntimeStatus.Closed;
         lock (_queueSync)
         {
-            if (_closing || _closed || _lease.Status == RuntimeStatus.Closed)
+            if (_closing || _closed || runtimeClosed)
             {
                 rejectedForClosing = true;
                 rejectedForCapacity = false;
@@ -1468,49 +1522,43 @@ public sealed partial class BoundedKernelHost : IDisposable
 
     private void CancelQueuedRequest(PendingIngressRequest request)
     {
-        CancellationTokenRegistration regToDispose = default;
+        CancellationTokenRegistration registration = default;
         var shouldCompleteCancelled = false;
 
         lock (_queueSync)
         {
-            if (request.State == IngressRequestState.Queued && request.Node is not null)
+            if (_failures is null && request.State == IngressRequestState.Queued && request.Node is not null)
             {
                 request.State = IngressRequestState.Cancelled;
                 _ingressQueue.Remove(request.Node);
                 request.Node = null;
                 request.ClearPayload();
-                regToDispose = request.DetachRegistrationLocked();
+                registration = request.DetachRegistrationLocked();
                 shouldCompleteCancelled = true;
             }
         }
 
-        regToDispose.Dispose();
-        if (shouldCompleteCancelled)
-        {
-            request.CompleteCancelled();
-        }
+        if (shouldCompleteCancelled) request.CompleteCancelled();
+        registration.Unregister();
     }
 
     private void CancelActiveAdvance(ActiveAdvanceRequest request)
     {
-        CancellationTokenRegistration regToDispose = default;
+        CancellationTokenRegistration registration = default;
         var shouldCancel = false;
 
         lock (_queueSync)
         {
-            if (ReferenceEquals(_activeAdvance, request))
+            if (_failures is null && ReferenceEquals(_activeAdvance, request))
             {
                 _activeAdvance = null;
-                regToDispose = request.DetachRegistrationLocked();
+                registration = request.DetachRegistrationLocked();
                 shouldCancel = true;
             }
         }
 
-        regToDispose.Dispose();
-        if (shouldCancel)
-        {
-            request.Cancel();
-        }
+        if (shouldCancel) request.Cancel();
+        registration.Unregister();
     }
 
     private void RecordCommitOnActiveAdvance(ActiveAdvanceRequest? activeAdvance, CommitRecord? commit)
@@ -1529,21 +1577,13 @@ public sealed partial class BoundedKernelHost : IDisposable
         }
     }
 
-    private void CollectCancelledInFlightWaiters(StepReceipt stepReceipt, List<Action> postSliceCompletions)
+    // 主动取消与事务内撤销共用一次所有权移交。只在切片门内调用，先登记交付，再摘除等待者。
+    private void CollectCancelledWaiter(WorkId id, LogicalInstant now, Revision revision, List<Completion> completions)
     {
-        // 只处理本次原子发布的取消集合。查询全量待处理表既昂贵，也不能证明消失的原因。
-        var cancelled = stepReceipt.Commit!.CancelledWork;
-        if (cancelled.Count == 0) return;
-        lock (_queueSync)
-        {
-            foreach (var id in cancelled)
-            {
-                if (_inFlightExecuteWaiters.Remove(id, out var waiter))
-                    postSliceCompletions.Add(() => waiter.CompleteNonSettled(
-                        ExecuteStatus.Cancelled, stepReceipt.Now, stepReceipt.Revision,
-                        "Admitted Execute work item was cancelled before execution."));
-            }
-        }
+        if (!_inFlightExecuteWaiters.TryGetValue(id, out var waiter)) return;
+        completions.Add(new(() => waiter.CompleteNonSettled(ExecuteStatus.Cancelled, now, revision,
+            "Admitted Execute work item was cancelled before execution."), waiter.Fail));
+        lock (_queueSync) _inFlightExecuteWaiters.Remove(id);
     }
 
     private bool HasWorkOrClosing(out bool isClosing)

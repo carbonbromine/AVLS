@@ -1,4 +1,4 @@
-"""提取九份模块手册和 R4.1 专题的 C# 示例，合并独立顶层作用域，使用正式生成器编译运行。"""
+"""提取九份模块手册、R4.1 专题和 Primitives 入门的 C# 示例，使用正式生成器编译运行。"""
 import re
 import subprocess
 from pathlib import Path
@@ -11,6 +11,7 @@ docs = sorted((ROOT / "docs/dev").glob("*_dev_doc.md"))
 if len(docs) != 9:
     raise ValueError(f"Expected nine handbooks, found {len(docs)}")
 docs.extend(ROOT / "docs/dev" / name for name in ("batch_r41.md", "policy_r41.md"))
+docs.append(ROOT / "src/Avls.Kernel/Foundation/Primitives/README.md")
 for path in docs:
     examples = re.findall(r"```csharp\n([\s\S]*?)```", path.read_text(encoding="utf-8-sig"))
     if not examples:

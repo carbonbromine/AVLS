@@ -39,7 +39,7 @@ public sealed record AdvanceResult(CallStatus Status, TimeSpan Now, long Revisio
 }
 
 /// <summary>一个应用持有唯一运行实例和宿主，业务插件只获取各自回调上下文。</summary>
-/// <remarks>显式启动。启动和停止串行且幂等，停止后不能重启。手动和定时目标共用同一推进互斥门。</remarks>
+/// <remarks>停止请求可中断启动，清理等待启动交还资源。停止后不能重启。手动和定时目标共用同一推进互斥门。</remarks>
 public sealed class AvlsApplication : IAsyncDisposable
 {
     private readonly KernelRuntime _runtime;
@@ -64,11 +64,21 @@ public sealed class AvlsApplication : IAsyncDisposable
     private readonly IReadOnlySet<string> _models;
     // 只计已成功启动的前缀，失败项由其自身释放尚未交付的资源。
     private int _started;
-    private volatile bool _stopped;
+    // 停止和运行阶段的认领在同一短锁内决胜。生命周期门另行保证认领者交还资源后才清理。
+    // 持锁期间不调用插件、内核或时间源，也不等待取消回调。
+    private enum Phase { Starting, Running, Stopping }
+    private readonly object _stopSync = new();
+    private volatile Phase _phase;
+    private bool IsStopping => _phase == Phase.Stopping;
+
+    // Run 等外层信号即可开始关闭。内层任务是首次 CancelAsync 的返回值，只有清理者等待它。
+    private readonly TaskCompletionSource<Task> _stopRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // 首位清理者在短锁内登记，锁外完成。已加入本轮的启动和运行入口仍须观察已发布的失败。
+    private TaskCompletionSource? _cleanup;
     private volatile BoundedKernelHost? _host;
     // 仅供应用诊断，按自动目标实际收到的预算回执计数，不参与目标或边界计算。
     private long _automaticBudgetExhaustions;
-    private Task _clock = Task.CompletedTask;
+    private volatile Task _clock = Task.CompletedTask;
 
     internal AvlsApplication(KernelRuntime runtime, Bindings bindings, Dictionary<string, ExternalPrincipalId> external,
         IPluginLifetime[] lifetimes, BoundedKernelHostOptions options, TimeSpan? period, double speed, TimeProvider source,
@@ -107,10 +117,11 @@ public sealed class AvlsApplication : IAsyncDisposable
     public Task ClockCompletion => _clock;
     /// <summary>本应用自启动以来自动推进收到的预算耗尽次数，不计显式调用。</summary>
     public long AutomaticBudgetExhaustions => Interlocked.Read(ref _automaticBudgetExhaustions);
-    /// <summary>停止应用时通知外部任务结束的令牌。</summary>
+    /// <summary>请求停止时通知启动插件和外部任务退出，令牌取消不代表清理完成。</summary>
+    /// <value>从启动前到关闭后均可读取的同一停止信号。</value>
     public CancellationToken Stopping => _stopping.Token;
 
-    private BoundedKernelHost Host => !_stopped && _host is { } host ? host :
+    private BoundedKernelHost Host => !IsStopping && _host is { } host ? host :
         throw new InvalidOperationException("应用尚未启动或已经停止。");
 
     /// <summary>为已安装外部主体签发受限客户端。</summary>
@@ -120,51 +131,106 @@ public sealed class AvlsApplication : IAsyncDisposable
         ? new(_runtime.CreateClient(id), Host, _table, _models.Contains(principal))
         : throw new UnauthorizedAccessException("未登记的外部身份。");
 
-    /// <summary>依次启动插件，全部完成后再开启宿主和时钟。</summary>
-    /// <returns>启动完成任务，失败时逆序释放已启动资源。</returns>
-    public async Task StartAsync()
+    /// <summary>按安装顺序启动插件，全部成功后再认领宿主和时钟。</summary>
+    /// <returns>启动完成任务。失败或取消时先等待清理，清理成功则保留原异常。</returns>
+    /// <exception cref="InvalidOperationException">停止后尝试重新启动。</exception>
+    /// <exception cref="OperationCanceledException">本次启动被停止请求中断。</exception>
+    /// <exception cref="AggregateException">启动出错且清理也发生错误。</exception>
+    public Task StartAsync() => StartOrRunAsync(false, default);
+
+    /// <summary>从启动前接入外部取消，运行至停止或时钟退出，最后等待本轮清理。</summary>
+    /// <param name="ct">外部停止信号。预取消时跳过插件、宿主和时钟。</param>
+    /// <returns>合作式停止且清理成功时正常完成，真实启动错误仍会传播。</returns>
+    /// <exception cref="OperationCanceledException">启动项在停止请求前取消或使用其他取消令牌。</exception>
+    /// <exception cref="InvalidOperationException">停止后尝试重新运行。</exception>
+    /// <exception cref="AggregateException">清理失败，可能同时包含启动或时钟故障。</exception>
+    public Task RunAsync(CancellationToken ct = default) => StartOrRunAsync(true, ct);
+
+    // 直接启动成功后把关闭责任交给调用者。Run 和失败的启动一直持有本轮结果的观察责任。
+    private async Task StartOrRunAsync(bool run, CancellationToken ct)
+    {
+        if (IsStopping) throw new InvalidOperationException("已停止的应用不可重启。");
+        using var registration = ct.Register(RequestStop);
+        Exception? failure = null;
+        try
+        {
+            // 1. 注册覆盖整个启动和清理。时钟只在清理时取结果，避免错误从两条路径重复报告。
+            await StartCoreAsync(run).ConfigureAwait(false);
+            if (!run) return;
+            if (_period is null) await _stopRequested.Task.ConfigureAwait(false);
+            else await Task.WhenAny(_stopRequested.Task, _clock).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+            throw;
+        }
+        finally
+        {
+            // 2. StartCore 已释放生命周期门。即使并发 Stop 已率先清理完，本调用仍需看到其失败。
+            if (run || failure is not null)
+            {
+                try { await CloseAsync(observeCompleted: true).ConfigureAwait(false); }
+                catch (AggregateException cleanup) when (failure is not null)
+                {
+                    throw new AggregateException(new[] { failure }.Concat(cleanup.InnerExceptions));
+                }
+            }
+        }
+    }
+
+    // 只有启动者写入成功前缀和运行设施。清理者必须等本方法交还生命周期门后才可读取并释放。
+    private async Task StartCoreAsync(bool run)
     {
         await _lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_stopped) throw new InvalidOperationException("已停止的应用不可重启。");
-            if (_host is not null) return;
-            try
+            // 1. 排队启动也须重检。每次令牌检查通过即认领本插件，稍后到达的停止由插件协作处理。
+            lock (_stopSync)
             {
-                for (; _started < _lifetimes.Length; _started++)
-                    await _lifetimes[_started].StartAsync(Stopping).ConfigureAwait(false);
-                _host = new(_runtime, _options);
-                lock (_clockSync)
+                Stopping.ThrowIfCancellationRequested();
+                if (_phase == Phase.Running) return;
+            }
+            while (_started < _lifetimes.Length)
+            {
+                IPluginLifetime plugin;
+                lock (_stopSync)
                 {
-                    _anchor = _source.GetTimestamp();
-                    _logicalBase = Now;
+                    Stopping.ThrowIfCancellationRequested();
+                    plugin = _lifetimes[_started];
                 }
-                if (_period is { } period) _clock = DriveAsync(period);
+                await plugin.StartAsync(Stopping).ConfigureAwait(false);
+                // 正常返回已交付资源，必须先计数。抛错或取消者自行清理尚未交付的局部资源。
+                _started++;
+                Stopping.ThrowIfCancellationRequested();
             }
-            catch
+
+            // 2. 时间源可由外部实现。完成取样后在短锁内认领整个运行阶段，停止先到则禁止发布。
+            var anchor = _source.GetTimestamp();
+            lock (_stopSync)
             {
-                await CloseCore().ConfigureAwait(false);
-                throw;
+                Stopping.ThrowIfCancellationRequested();
+                _phase = Phase.Running;
             }
+            // 3. 认领先到时，即使紧接着收到停止，清理者仍会等本帧退出后回收全部已创建资源。
+            _anchor = anchor;
+            _logicalBase = Now;
+            _host = new(_runtime, _options);
+            if (_period is { } period) _clock = DriveAsync(period);
+        }
+        catch (OperationCanceledException ex) when (run && Stopping.IsCancellationRequested &&
+            (!ex.CancellationToken.CanBeCanceled || ex.CancellationToken == Stopping))
+        {
+            // 必须在失败路径主动请求停止之前判断因果。插件可以用 TrySetCanceled() 响应停止，
+            // 但自行提前取消或携带其他令牌的异常仍是启动失败。Run 的 finally 负责等待清理。
+        }
+        catch
+        {
+            // 在释放门前阻止排队者重试失败的启动。这里只发布信号，绝不反向等待清理。
+            RequestStop();
+            throw;
         }
         finally { _lifecycle.Release(); }
-    }
-
-    /// <summary>启动并等待取消、主动停止或时钟故障。</summary>
-    /// <param name="ct">外部停止信号。</param>
-    /// <returns>关闭完成任务，自动推进失败向上传播。</returns>
-    public async Task RunAsync(CancellationToken ct = default)
-    {
-        await StartAsync().ConfigureAwait(false);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, Stopping);
-        var end = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var registration = linked.Token.Register(() => end.TrySetResult());
-        try
-        {
-            if (_period is null) await end.Task.ConfigureAwait(false);
-            else await await Task.WhenAny(end.Task, _clock).ConfigureAwait(false);
-        }
-        finally { await StopAsync().ConfigureAwait(false); }
     }
 
     /// <summary>发起一次有界推进。步数或提交数耗尽时继续原目标，同刻硬限制需受信恢复。</summary>
@@ -176,7 +242,8 @@ public sealed class AvlsApplication : IAsyncDisposable
 
     private async Task<AdvanceResult> Advance(TimeSpan target, bool automatic, CancellationToken ct, bool recovering = false)
     {
-        var host = Host;
+        // 时钟持有已认领的宿主，停止时由令牌或 Closed 结束，不靠吞掉 InvalidOperationException 识别取消。
+        var host = automatic && _host is { } clockHost ? clockHost : Host;
         host.EnsureOutsideCallback();
         await _advance.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -223,14 +290,14 @@ public sealed class AvlsApplication : IAsyncDisposable
     public async Task<AdvanceResult?> RecoverAsync(WorkBlock block, int additional)
     {
         // 1. 先在宿主安全点消费凭据。回调重入会在等待任何门之前被拒绝。
-        if (_stopped || _host is not { } host || !host.TryGrant(block, additional)) return null;
+        if (IsStopping || _host is not { } host || !host.TryGrant(block, additional)) return null;
         // 2. 仅即时工作时也要推进 Now。与已唤醒的时钟共用推进门，先后到达不会重复执行。
         try
         {
             return await Advance(block.Target, false, Stopping, recovering: true).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (_stopped) { return null; }
-        catch (InvalidOperationException) when (_stopped) { return null; }
+        catch (OperationCanceledException) when (IsStopping) { return null; }
+        catch (InvalidOperationException) when (IsStopping) { return null; }
     }
 
     /// <summary>受信应用管理取消。通过原宿主排队和工作实例核验，不向插件或模型交付管理能力。</summary>
@@ -308,6 +375,7 @@ public sealed class AvlsApplication : IAsyncDisposable
                         continue;
                     }
                     var result = await Advance(target, true, Stopping).ConfigureAwait(false);
+                    if (result.Status == CallStatus.Closed && IsStopping) return;
                     if (result.Status == CallStatus.Succeeded) break;
                     if (result.Status == CallStatus.Accepted) continue;
                     if (result.Status != CallStatus.BudgetExhausted)
@@ -325,42 +393,75 @@ public sealed class AvlsApplication : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (Stopping.IsCancellationRequested) { }
-        catch (InvalidOperationException) when (_stopped) { }
     }
 
-    /// <summary>停止自动驱动和接纳，随后逆序等待插件释放资源。</summary>
-    /// <returns>可并发等待的幂等关闭任务。</returns>
-    public async Task StopAsync()
+    // 外部令牌回调只发布请求。首次 CancelAsync 同步置位，但异步执行插件注册的回调。
+    private void RequestStop()
     {
-        await _lifecycle.WaitAsync().ConfigureAwait(false);
-        try { if (!_stopped) await CloseCore().ConfigureAwait(false); }
-        finally { _lifecycle.Release(); }
+        lock (_stopSync) RequestStopLocked();
     }
 
-    private async Task CloseCore()
+    // 与启动认领共用 _stopSync。只允许一次状态转换，避免后来的取消任务覆盖仍在执行的回调。
+    private void RequestStopLocked()
     {
-        _stopped = true;
+        if (IsStopping) return;
+        _phase = Phase.Stopping;
+        _stopRequested.SetResult(_stopping.CancelAsync());
+    }
+
+    /// <summary>立即请求停止，等待启动交还资源，再关闭宿主、等待回调和时钟、逆序释放成功插件。</summary>
+    /// <remarks>忽略令牌的启动仍须自行返回。并发停止共享结果，完成后重复停止成功。</remarks>
+    /// <returns>本轮清理任务，所有阶段均已尝试后才完成。</returns>
+    /// <exception cref="AggregateException">本轮一项或多项清理失败。</exception>
+    public Task StopAsync() => CloseAsync(observeCompleted: false);
+
+    // 短锁只选出一个执行者，发布任务早于任何清理动作。回调和插件都不在锁内执行。
+    private Task CloseAsync(bool observeCompleted)
+    {
+        TaskCompletionSource completion;
+        lock (_stopSync)
+        {
+            if (_cleanup is { } existing)
+                return !observeCompleted && existing.Task.IsCompleted ? Task.CompletedTask : existing.Task;
+            RequestStopLocked();
+            _cleanup = completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+        _ = CompleteCloseAsync(completion);
+        return completion.Task;
+    }
+
+    // 只有上面选出的执行者访问已交付的资源。每项独立收集失败，最终一次性发布给全部加入者。
+    private async Task CompleteCloseAsync(TaskCompletionSource completion)
+    {
         var errors = new List<Exception>();
-        // 即使某个取消回调失败，也必须关闭租约并尝试释放余下全部生命周期资源。
-        // 先发布停止信号。取消回调可能正在等待未结算的宿主请求，故须先启动关闭，再等待回调。
-        var cancelled = _stopping.CancelAsync();
+        // 1. 等启动调用真正退出。此后停止状态阻止任何新启动，释放门后不再持门调用插件。
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
+        _lifecycle.Release();
+
+        // 2. 某个取消回调可能正在等宿主队列中的请求，先关闭接纳并结算，再等待首次取消任务。
         try
         {
             if (_host is { } host) await host.CloseAsync().ConfigureAwait(false);
             else _runtime.Dispose();
         }
         catch (Exception ex) { errors.Add(ex); }
-        try { await cancelled.ConfigureAwait(false); } catch (Exception ex) { errors.Add(ex); }
+        var callbacks = await _stopRequested.Task.ConfigureAwait(false);
+        try { await callbacks.ConfigureAwait(false); } catch (Exception ex) { errors.Add(ex); }
         try { await _clock.ConfigureAwait(false); } catch (Exception ex) { errors.Add(ex); }
+
+        // 3. 每次先移出成功前缀再调用插件。单项失败不会造成重试或遗失更早交付的资源。
         while (_started > 0)
         {
             try { await _lifetimes[--_started].StopAsync().ConfigureAwait(false); }
             catch (Exception ex) { errors.Add(ex); }
         }
-        if (errors.Count != 0) throw new AggregateException(errors);
+        // 同一宿主异常可能同时从关闭和时钟传回。只按引用去重，不合并消息相同的独立故障。
+        if (errors.Count == 0) completion.SetResult();
+        else completion.SetException(new AggregateException(errors.Distinct<Exception>(ReferenceEqualityComparer.Instance)));
     }
 
-    /// <summary>异步关闭应用。</summary>
-    /// <returns>停止完成任务。</returns>
+    /// <summary>加入当前停止流程，清理已完成时无需再次释放资源。</summary>
+    /// <returns>与本次停止相同的完成结果。</returns>
+    /// <exception cref="AggregateException">加入的清理过程发生错误。</exception>
     public ValueTask DisposeAsync() => new(StopAsync());
 }
