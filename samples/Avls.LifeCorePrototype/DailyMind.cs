@@ -124,16 +124,16 @@ public sealed partial class DailyMindPlugin : IAvlsPlugin
         switch (log.View.Source, input.Target, input.Action)
         {
             case ("place" or "routine", "desk", "write" or "pack"):
-                ctx.Invoke("agenda.start", new { activity = input.Action });
+                ctx.Invoke(new("agenda.start"), new { activity = input.Action });
                 break;
             case ("routine", "clinic", "move"):
-                ctx.Invoke("place.move");
+                ctx.Invoke(new("place.move"));
                 break;
             case ("place", "report", "read"):
-                ctx.Invoke("place.read", new { version = log.Version });
+                ctx.Invoke(new("place.read"), new { version = log.Version });
                 break;
             case ("place", "river", "fish"):
-                ctx.Invoke("place.fish");
+                ctx.Invoke(new("place.fish"));
                 break;
             default:
                 ctx.Reject("UNSUPPORTED", "动作与观察不匹配。");

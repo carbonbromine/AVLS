@@ -290,7 +290,7 @@ public sealed class LifecycleTests
         try
         {
             await entered.Task.WaitAsync(Guard);
-            var queued = client.ExecuteAsync("cycle.barrier.note");
+            var queued = client.ExecuteAsync(new("cycle.barrier.note"));
             Assert.Equal(1, app.PendingIngressCount);
             close = app.StopAsync();
             Assert.Equal(CallStatus.Closed, (await queued.WaitAsync(Guard)).Status);

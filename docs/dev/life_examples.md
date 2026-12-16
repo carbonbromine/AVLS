@@ -75,8 +75,8 @@ var events = app.Client("events");
 await events.ScheduleAsync("work.checkpoint", LifeScenarios.Start + TimeSpan.FromMinutes(1));
 var result = await app.AdvanceToAsync(LifeScenarios.Start + TimeSpan.FromMinutes(2));
 if (result.Status != CallStatus.Succeeded) throw new InvalidOperationException();
-var work = model.Query<WorkReport>("work.get_status");
-Console.WriteLine(work.Result?.Progress);
+var work = model.Query(new("work.get_status"));
+if (work.HasResult) Console.WriteLine(work.Result.GetProperty("progress"));
 ```
 
 ```powershell

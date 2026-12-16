@@ -66,7 +66,7 @@ public sealed partial class DailyRoutinePlugin(int food) : IAvlsPlugin
         var s = ctx.States.Get(_state);
         if (now == SymptomAt(s.Phase))
         {
-            if (s.Phase == 1) ctx.Invoke("mind.notice", new { target = "clinic", evidence = "头晕", version = 1L });
+            if (s.Phase == 1) ctx.Invoke(new("mind.notice"), new { target = "clinic", evidence = "头晕", version = 1L });
             s = s with { Rate = s.Phase == 2 ? 0 : 1, Phase = s.Phase + 1 };
         }
 
@@ -102,7 +102,7 @@ public sealed partial class DailyRoutinePlugin(int food) : IAvlsPlugin
     private void Apply(PluginTransactionContext ctx, RoutineState s)
     {
         ctx.States.Set(_state, s);
-        ctx.Invoke("agenda.limit", new { rate = s.Rate, awake = s.WakeAt == long.MaxValue });
+        ctx.Invoke(new("agenda.limit"), new { rate = s.Rate, awake = s.WakeAt == long.MaxValue });
     }
 
     [Transaction("treat", Description = "按实际报告安排观察时长。")]
@@ -119,7 +119,7 @@ public sealed partial class DailyRoutinePlugin(int food) : IAvlsPlugin
     private void Recover(PluginTransactionContext ctx)
     {
         Apply(ctx, ctx.States.Get(_state) with { Phase = 5, Rate = 2 });
-        ctx.Invoke("mind.notice", new { target = "desk", evidence = "已恢复，是否重新写作", version = 2L });
+        ctx.Invoke(new("mind.notice"), new { target = "desk", evidence = "已恢复，是否重新写作", version = 2L });
     }
 
     [Transaction("restock", Modes = Access.Execute, Description = "补充一份食物。", Consumable = false)]

@@ -101,9 +101,9 @@ public sealed partial class WorkPlugin(bool roguePrediction = false) : IAvlsPlug
         {
             switch (mode)
             {
-                case "invoke": ctx.Invoke("health.serious"); break;
+                case "invoke": ctx.Invoke(new("health.serious")); break;
                 case "schedule": ctx.Schedule("health.expire_medicine", ctx.Now); break;
-                case "attention": ctx.Invoke("attention.apply_capacity_effect", new { delta = -50d }); break;
+                case "attention": ctx.Invoke(new("attention.apply_capacity_effect"), new { delta = -50d }); break;
                 default: ctx.Reject("INVALID_PROBE", "未知测试分支。"); break;
             }
         }

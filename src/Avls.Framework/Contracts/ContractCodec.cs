@@ -74,3 +74,23 @@ internal sealed class ContractCodec<T>
         return JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = ContractJson.MaxDepth });
     }
 }
+
+/// <summary>在消费端将已取得的只读 JSON 值映射到本地契约，不发起调用或访问提供方类型。</summary>
+public static class ContractValues
+{
+    private static class Local<T>
+    {
+        internal static readonly ContractNode Root = ContractNode.Build(typeof(T), false, null, null, null, null);
+    }
+
+    /// <summary>按本地声明严格检查并读取一个独立值。可空引用的根空值应先检查 ValueKind。</summary>
+    /// <typeparam name="T">消费者自己的标量、记录或集合类型。</typeparam>
+    /// <param name="value">调用成功后取得的结果或子字段。</param>
+    /// <returns>新建的本地值，不共享提供方可写对象。</returns>
+    public static T ReadAs<T>(this JsonElement value)
+    {
+        var root = Local<T>.Root;
+        if (!root.Accept(value)) throw new JsonException("结果不符合本地数据契约。");
+        return (T)root.Read(value)!;
+    }
+}

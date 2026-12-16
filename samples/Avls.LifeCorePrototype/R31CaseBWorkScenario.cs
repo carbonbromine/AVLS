@@ -134,16 +134,16 @@ public sealed partial class CareerPlugin : IAvlsPlugin
     [Export]
     private void Begin(PluginTransactionContext ctx)
     {
-        ctx.Invoke("accept_job", new { targetProfession = "Writer" });
-        ctx.Invoke("write_novel", new { chapterTitle = "Chapter-Atomic-1" });
+        ctx.Invoke(new("accept_job"), new { targetProfession = "Writer" });
+        ctx.Invoke(new("write_novel"), new { chapterTitle = "Chapter-Atomic-1" });
     }
 
     [Transaction("resign_then_write", Modes = Access.Execute, Description = "演示同根离职后的不可用动作触发回滚。", Consumable = true)]
     [Export]
     private void InvalidSequence(PluginTransactionContext ctx)
     {
-        ctx.Invoke("resign");
-        ctx.Invoke("write_novel", new { chapterTitle = "Chapter-Should-Rollback" });
+        ctx.Invoke(new("resign"));
+        ctx.Invoke(new("write_novel"), new { chapterTitle = "Chapter-Should-Rollback" });
     }
 
     [Transaction("request", Modes = Access.Execute, Description = "建立具有独立到期时刻的职业建议。")]

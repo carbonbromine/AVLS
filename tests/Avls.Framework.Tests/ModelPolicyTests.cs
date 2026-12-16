@@ -141,9 +141,9 @@ public sealed class ModelPolicyTests
         Assert.Equal(CallStatus.Accepted, trusted.Status);
         var scheduled = Assert.IsType<WorkRef>(trusted.Work);
         Assert.Equal(WorkState.Unauthorized, pilot.Inspect(scheduled));
-        Assert.Equal(CallStatus.Committed, (await events.ExecuteAsync("gateway.change", new { open = false })).Status);
+        Assert.Equal(CallStatus.Committed, (await events.ExecuteAsync(new("gateway.change"), new { open = false })).Status);
         Assert.DoesNotContain(pilot.Discover(), x => x.Name == intent);
-        var stale = await pilot.ExecuteAsync(intent);
+        var stale = await pilot.ExecuteAsync(new(intent));
         Assert.Equal(CallStatus.Rejected, stale.Status);
         Assert.False(stale.HasResult);
         var original = Assert.IsType<WorkRef>(stale.Work);
@@ -157,10 +157,10 @@ public sealed class ModelPolicyTests
         Assert.Single(advanced.Commits, c => c.WorkId == trusted.WorkId && c.Source == "RejectionSettlement");
         Assert.Equal(WorkState.Rejected, events.Inspect(scheduled));
         Assert.Equal(0, app.PendingWorkCount);
-        Assert.Equal(0, pilot.Query<int>("gateway.observe").Result);
-        Assert.Equal(CallStatus.Committed, (await events.ExecuteAsync("gateway.change", new { open = true })).Status);
-        Assert.Equal(CallStatus.Committed, (await pilot.ExecuteAsync(intent)).Status);
-        Assert.Equal(1, pilot.Query<int>("gateway.observe").Result);
+        Assert.Equal(0, pilot.Query(new("gateway.observe")).Result.GetInt32());
+        Assert.Equal(CallStatus.Committed, (await events.ExecuteAsync(new("gateway.change"), new { open = true })).Status);
+        Assert.Equal(CallStatus.Committed, (await pilot.ExecuteAsync(new(intent))).Status);
+        Assert.Equal(1, pilot.Query(new("gateway.observe")).Result.GetInt32());
     }
 
     /// <summary>核查全部提供者的最终授权。额外权限、位组合及指定入口不全均不得交付。</summary>
@@ -221,7 +221,7 @@ public sealed class ModelPolicyTests
         }
         await using var app = builder.Build();
         await app.StartAsync();
-        Assert.Equal(CallStatus.Committed, (await app.Client("pilot").ExecuteAsync("manual.submit")).Status);
+        Assert.Equal(CallStatus.Committed, (await app.Client("pilot").ExecuteAsync(new("manual.submit"))).Status);
     }
 
     /// <summary>必达失败、协议错误或不变量破坏都保留接纳根，故障不允许被可消费策略吞下。</summary>
@@ -235,14 +235,14 @@ public sealed class ModelPolicyTests
     {
         await using var app = Strict().Build();
         await app.StartAsync();
-        var failed = await app.Client("events").ExecuteJsonAsync("gateway." + operation, "{}");
+        var failed = await app.Client("events").ExecuteAsync(new("gateway." + operation), new JsonArguments("{}"));
         Assert.Equal(CallStatus.Faulted, failed.Status);
         Assert.False(failed.HasResult);
         Assert.Equal(1, app.Revision);
         Assert.Equal(1, app.PendingWorkCount);
-        var snapshot = app.Client("pilot").Query<int>("gateway.observe");
+        var snapshot = app.Client("pilot").Query(new("gateway.observe"));
         Assert.Equal(CallStatus.Succeeded, snapshot.Status);
-        Assert.Equal(0, snapshot.Result);
+        Assert.Equal(0, snapshot.Result.GetInt32());
         Assert.Equal(CallStatus.Faulted, (await app.AdvanceToAsync(TimeSpan.FromTicks(1))).Status);
         Assert.Equal(1, app.Revision);
     }

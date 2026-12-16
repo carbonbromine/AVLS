@@ -99,19 +99,19 @@ public sealed partial class HealthPlugin(bool fast = false, bool journey = false
         ctx.States.Set(Known, journey);
         // 先修正客观能力，再报告主观信号。两次调用和本地写入共享一个根。
         ApplyCapacity(ctx, -60d);
-        ctx.Invoke("perception.record_symptom", new { summary = journey ? "acute-severe-illness-on-bus" : "severe-fatigue-unexplained" });
+        ctx.Invoke(new("perception.record_symptom"), new { summary = journey ? "acute-severe-illness-on-bus" : "severe-fatigue-unexplained" });
     }
 
     private void ApplyCapacity(PluginTransactionContext ctx, double delta)
     {
         // 通勤还需要听觉与运动容量。该场景沿用按来源合并的向量契约。
         if (journey)
-            ctx.Invoke("attention.apply_capacity_effect", new
+            ctx.Invoke(new("attention.apply_capacity_effect"), new
             {
                 effectKey = "health.severe", executiveDelta = delta, auditoryDelta = 0d, locomotionDelta = 0d
             });
         else
-            ctx.Invoke("attention.apply_capacity_effect", new { delta });
+            ctx.Invoke(new("attention.apply_capacity_effect"), new { delta });
     }
 
     [Transaction("apply_damage", Modes = Access.Execute, Description = "施加离散损伤并立即处理越界。")]
@@ -121,7 +121,7 @@ public sealed partial class HealthPlugin(bool fast = false, bool journey = false
         double before = ctx.States.Get(_value);
         double after = Math.Max(0, before - amount);
         ctx.States.Set(_value, after);
-        if (before > Threshold && after <= Threshold) ctx.Invoke("serious");
+        if (before > Threshold && after <= Threshold) ctx.Invoke(new("serious"));
     }
 
     [Transaction("recover", Modes = Access.Predict | Access.Invoke)]
@@ -140,9 +140,9 @@ public sealed partial class HealthPlugin(bool fast = false, bool journey = false
     private void RecoverThenRequest(PluginTransactionContext ctx)
     {
         ctx.States.Set(_value, 80);
-        ctx.Invoke("recover");
+        ctx.Invoke(new("recover"));
         // 自身调用也要以当前草稿判断可用性。第二个动作失败须撤销刚刚恢复的注意力。
-        ctx.Invoke("request_icu");
+        ctx.Invoke(new("request_icu"));
     }
 
     [Transaction("expire_medicine", Modes = Access.Schedule)]
@@ -200,7 +200,7 @@ public sealed partial class HealthPlugin(bool fast = false, bool journey = false
     [Query("get_known_conditions", Description = "返回已知病况与不适摘要。")]
     [Export]
     private KnownConditions Conditions(PluginQueryContext ctx) => new(ctx.States.Get(Known),
-        ctx.Query<string>("perception.latest"), ctx.States.Get(Medicine), ctx.States.Get(Requests), ctx.States.Get(Visits));
+        ctx.Query(new("perception.latest")).Result.GetString()!, ctx.States.Get(Medicine), ctx.States.Get(Requests), ctx.States.Get(Visits));
 
     [Query("inspect", Description = "验收主体核对客观健康状态。")]
     [Export]

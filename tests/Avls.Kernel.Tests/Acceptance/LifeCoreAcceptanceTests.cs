@@ -3,6 +3,7 @@
 // 文件职责：验证活动生命周期、同步容量调整与模型超时，只经框架能力调用。
 // ============================================================================
 
+using System.Text.Json;
 using Avls.Kernel.Runtime.Execution;
 using Avls.LifeCorePrototype;
 using Avls.Framework;
@@ -14,10 +15,10 @@ internal static class Observe
 {
     internal static T Read<T>(this CapabilityClient client, string name) where T : class
     {
-        var receipt = client.Query<T>(name);
+        var receipt = client.Query(new(name));
         Assert.Equal(CallStatus.Succeeded, receipt.Status);
         Assert.True(receipt.HasResult);
-        return Assert.IsType<T>(receipt.Result);
+        return Assert.IsType<T>(receipt.Result.ReadAs<T>());
     }
 
     internal static async Task<AdvanceResult> Reach(this AvlsApplication app, int minutes)
@@ -30,9 +31,9 @@ internal static class Observe
         return advance;
     }
 
-    internal static async Task<CallResult<VoidResult>> Run(this CapabilityClient client, string name, object? args = null)
+    internal static async Task<CallResult<JsonElement>> Run(this CapabilityClient client, string name, object? args = null)
     {
-        var receipt = await client.ExecuteAsync(name, args);
+        var receipt = await client.ExecuteAsync(new(name), args);
         Assert.Equal(CallStatus.Committed, receipt.Status);
         Assert.True(receipt.HasResult);
         return receipt;
@@ -184,9 +185,9 @@ public sealed class LifeCoreAcceptanceTests
         var model = app.Client("llm");
         var audit = app.Client("audit");
         var gate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<CallResult<string>> Respond(int id, string action) =>
-            model.ExecuteAsync<string>("mind.respond", new { id, generation = 1, key = $"llm-key-{id}", action });
-        async Task<CallResult<string>> WaitAsync() => await Respond(1, await gate.Task);
+        Task<CallResult<JsonElement>> Respond(int id, string action) =>
+            model.ExecuteAsync(new("mind.respond"), new { id, generation = 1, key = $"llm-key-{id}", action });
+        async Task<CallResult<JsonElement>> WaitAsync() => await Respond(1, await gate.Task);
 
         await Stimulate(app, 0.85, 10, "Need advice #1");
         var pending = WaitAsync();
@@ -195,11 +196,11 @@ public sealed class LifeCoreAcceptanceTests
         gate.SetResult("pause:work");
         var first = await pending;
         Assert.Equal(CallStatus.Committed, first.Status);
-        Assert.Equal("applied:pause:work", first.Result);
+        Assert.Equal("applied:pause:work", first.Result.GetString());
         Assert.Equal(ActivityMode.Paused, Activity(audit, "work").Mode);
         var duplicate = await Respond(1, "pause:work");
         Assert.Equal(CallStatus.Committed, duplicate.Status);
-        Assert.Equal("duplicate-idempotent", duplicate.Result);
+        Assert.Equal("duplicate-idempotent", duplicate.Result.GetString());
         await Stimulate(app, 0.9, 5, "Need advice #2");
         await app.Reach(11);
         var report = audit.Read<MindReport>("mind.inspect");

@@ -38,7 +38,7 @@ flowchart TD
 | `AvlsApplicationBuilder._models` | 由应用登记的主体到两个全限定入口的对应关系。与普通主体、插件名互斥，按序号区分大小写。路由配置只供构建使用 |
 | `PluginBuilder._policies` | 装配期间按完整名称和是否为查询分开存放，记录是否导出、是否带动态谓词、策略与契约投影函数。不得用同名查询的导出证明一个命令可用 |
 | `PluginBuilder._grants`、`_readers` | 提供方的暂存意图。每次 Bind 在交给内核后清除。依赖声明永远不能代替 Grant 或 GrantRead |
-| `PluginBuilder.Requirement` | 记录提供者、目标、精确版本、触发组合和绑定类型。操作输入按 JSON 结构比较。结果按精确 CLR 类型及可空性比较。状态按 `StateRef<T>` 的完整闭合类型比较 |
+| `PluginBuilder.Requirement` | 记录提供者、目标、精确版本、触发组合和绑定类型。操作输入按 JSON 结构比较。结果按 JSON 结构及可空性比较。状态按 `StateRef<T>` 的完整闭合类型比较 |
 | `Bindings` | 单次构建的实际操作、状态与可选缺失信息。绑定完成后冻结，运行时目录从内核已过滤的发现结果投影 |
 
 ## 3. 生成、装配和运行算法
@@ -46,7 +46,7 @@ flowchart TD
 1. Roslyn 从 `AttributeData.NamedArguments` 读取 `Consumable`。发现动态导出的 Execute 或 Schedule 命令省略策略时报告 AVLS010 Info。信息诊断保留清单，避免没有模型的旧应用改变行为。
 2. 单线程完成声明和配置，冻结各插件的声明入口。保持原有 `Require` 和 `Optional` 的插件存在性与版本检查。依次为所有提供者登记实际符号和句柄，尚未创建 Host。
 3. `ValidateRequirements` 在已齐全的目录中按最后一个点切分提供者与局部名，支持含点的插件名。核对种类、版本、导出、触发权限和直接调用方的授权并集。状态要求实际符号已授权。自有能力可以私有，仍受触发上限约束。跨插件预测还必须可消费。
-4. 参数记录在提供者程序集内部生成，允许消费端使用不同 CLR 名称。两端都从严格 JSON 契约树产生用于比较的投影。按线上字段名和枚举名排序，移除展示说明，保留范围、单位、长度、可空性、元素限制和枚举值。额外的 `x-number-type` 只出现在装配比较中，防止相同范围内的 int 和 long 被误判为可互换。发现差异即报告首个字段路径。无参重载要求空对象。
+4. 参数记录在提供者程序集内部生成，允许消费端使用不同 CLR 名称。两端都从严格 JSON 契约树产生用于比较的投影。按线上字段名和枚举名排序，移除展示说明，保留范围、单位、长度、可空性、元素限制和枚举值。额外的 `x-number-type` 同时出现在公开契约和装配比较中，防止相同范围内的 int 和 long 被误判为可互换。发现差异即报告首个字段路径。无参重载要求空对象。
 5. 若存在模型，先检查所有动态导出的 Execute 或 Schedule 操作是否显式选择策略，包括暂时没有授予模型的操作。再对每个模型逐提供者检查所有 Grant 和 GrantRead。必须同时具有指定 Query 和指定 Execute，额外操作、混合位、排期、状态读授权均失败。意图还要核对声明为真和实际句柄的可消费策略。
 6. 全图通过后才执行各提供者的 Bind。装配记录用完清除，内核运行时保留唯一授权表。装配器不可并发修改，构建失败也不能重用。失败不启动 Host，不进入插件生命周期。装配不会调用处理器或动态谓词来推测未来可用性。
 7. 发现结果可能在执行前过期。旧模型意图在同刻执行时重检条件，受信主体已排期的动作在到期时重检。允许消费拒绝时，整份业务草稿回滚，单独结算该工作，后续合法输入可继续。必达拒绝、协议投毒或不变量破坏保持故障，已经发布的接纳根仍可检查。
@@ -81,7 +81,7 @@ flowchart TD
 
 - `src/Avls.Framework.Generators/{PluginChecks,PluginGenerator}.cs` 仅操作 Roslyn 符号和生成源码。AVLS010 与原 AVLS001 至 AVLS009 的错误编号互不冲突。
 - `src/Avls.Framework/Runtime/{ApplicationBuilder,ModelPolicy}.cs` 管理可信身份和装配顺序。模型角色没有硬编码名称。运行阶段只保留取消限制所需的模型身份集合，授权仍由内核决定。
-- `src/Avls.Framework/Assembly/{Bindings,PolicyChecks,Requirements}.cs` 保存短期装配证据。`Contracts/{ContractCodec,ContractNode}.cs` 使用同一份可信类型信息进行输入验证和依赖比较，公开 Schema 不附加 CLR 宽度字段。
+- `src/Avls.Framework/Assembly/{Bindings,PolicyChecks,Requirements}.cs` 保存短期装配证据。`Contracts/{ContractCodec,ContractNode}.cs` 使用同一份可信类型信息进行输入验证和依赖比较，公开 Schema 保留数值宽度。
 - `src/Avls.Framework/Capabilities/WorkRef.cs` 在提交取消请求前检查身份。模型客户端由应用保管。严禁直接把 CapabilityClient、原始回执或管理接口交给模型。适配器仍须过滤观察内容、版本、工作号和内部错误，并执行限流与重复请求合并。
 - 只检查直接授权无法证明任意代理的内部行为。意图处理器必须校验来源、目标、时限、回合和白名单，严禁把请求中的任意字符串直接交给 Invoke。动态拼接名称和未声明的调用仍依赖内核运行时核验。插件及应用装配代码属于可信代码。
 
@@ -97,8 +97,8 @@ await using var app = AvlsApplication.CreateBuilder().UseManualClock()
     .AddPlugin(new Gate()).AddPlugin(new Data()).Build();
 await app.StartAsync();
 var client = app.Client("pilot");
-Console.WriteLine(client.Query<int>("gate.observe").Result);
-Console.WriteLine((await client.ExecuteAsync("gate.intent")).Status);
+Console.WriteLine(client.Query(new("gate.observe")).Result.GetInt32());
+Console.WriteLine((await client.ExecuteAsync(new("gate.intent"))).Status);
 
 /// <summary>模型只能使用受信应用绑定的观察与意图入口。</summary>
 [Plugin("gate")]
@@ -112,12 +112,12 @@ internal sealed partial class Gate : IAvlsPlugin
     }
 
     [Query("observe", Description = "观察已授权数值"), Export]
-    private int Read(PluginQueryContext ctx) => ctx.Query<int>("data.read");
+    private int Read(PluginQueryContext ctx) => ctx.Query(new("data.read")).Result.GetInt32();
 
     [Transaction("intent", Modes = Access.Execute, Description = "提交固定请求", Consumable = true), Export]
     private void Submit(PluginTransactionContext ctx)
     {
-        if (ctx.Query<int>("data.read") == 0) ctx.Reject("STALE", "请求失效。");
+        if (ctx.Query(new("data.read")).Result.GetInt32() == 0) ctx.Reject("STALE", "请求失效。");
     }
 }
 

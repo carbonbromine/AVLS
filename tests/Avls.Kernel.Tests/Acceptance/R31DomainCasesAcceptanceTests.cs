@@ -64,20 +64,20 @@ public sealed class R31DomainCasesAcceptanceTests
         var subjective = model.Read<KnownConditions>("health.get_known_conditions");
         Assert.False(subjective.KnownSevere);
         Assert.Equal(signal, subjective.PerceivedSummary);
-        using (var json = JsonDocument.Parse(Assert.IsType<string>(model.QueryJson("health.get_known_conditions", "{}").Result)))
+        using (var json = JsonDocument.Parse(Assert.IsType<string>(model.Query(new("health.get_known_conditions")).Result.GetRawText())))
         {
             Assert.False(json.RootElement.TryGetProperty("severity", out _));
             Assert.False(json.RootElement.TryGetProperty("severe", out _));
             Assert.False(json.RootElement.TryGetProperty("healthValue", out _));
         }
 
-        Assert.Equal(CallStatus.Rejected, (await model.ExecuteAsync(available.Name)).Status);
+        Assert.Equal(CallStatus.Rejected, (await model.ExecuteAsync(new(available.Name))).Status);
         await emergency.Run("health.confirm_diagnosis");
         var confirmed = Assert.Single(model.Discover(), d => d.Name == "health.request_icu");
         Assert.Equal((available.Name, available.Version), (confirmed.Name, confirmed.Version));
         Assert.Contains("health.go_to_hospital", Names(model));
         Assert.Equal(initial, Counts(app));
-        var rollback = await events.ExecuteAsync("health.recover_then_request");
+        var rollback = await events.ExecuteAsync(new("health.recover_then_request"));
         Assert.Equal(CallStatus.Rejected, rollback.Status);
         Assert.Equal("INVOKE_NOTAVAILABLE", rollback.Code);
         Assert.Equal(sick with { KnownSevere = true }, audit.Read<HealthReport>("health.inspect"));
@@ -96,7 +96,7 @@ public sealed class R31DomainCasesAcceptanceTests
         Assert.Equal(100, audit.Read<Allocation>("attention.inspect").EffectiveCapacity, 6);
         Assert.DoesNotContain(available.Name, Names(model));
         Assert.DoesNotContain(available.Name, Names(emergency));
-        Assert.Equal(CallStatus.Rejected, (await model.ExecuteAsync(confirmed.Name)).Status);
+        Assert.Equal(CallStatus.Rejected, (await model.ExecuteAsync(new(confirmed.Name))).Status);
         Assert.Equal(1, audit.Read<HealthReport>("health.inspect").IcuRequestCount);
         await model.Run("health.take_medicine");
         Assert.True(model.Read<KnownConditions>("health.get_known_conditions").MedicineActive);
@@ -117,7 +117,7 @@ public sealed class R31DomainCasesAcceptanceTests
     {
         await using var app = await LifeScenarios.HealthAsync();
         var audit = app.Client("audit");
-        var receipt = await app.Client("probe").ExecuteAsync("work.probe", new { mode });
+        var receipt = await app.Client("probe").ExecuteAsync(new("work.probe"), new { mode });
         Assert.Equal(expected, receipt.Status);
         Assert.NotNull(receipt.WorkId);
         Assert.Equal(expected == CallStatus.Faulted ? 1 : 0, app.PendingWorkCount);
@@ -156,10 +156,10 @@ public sealed class R31DomainCasesAcceptanceTests
         var otherAudit = other.Client("audit");
         var tool = Assert.Single(model.Discover(Access.Execute), c => c.Name == "work.write_novel");
         Assert.DoesNotContain("health.inspect", Names(model));
-        Assert.Equal(CallStatus.Unauthorized, model.Query<HealthReport>("health.inspect").Status);
+        Assert.Equal(CallStatus.Unauthorized, model.Query(new("health.inspect")).Status);
         Assert.False(audit.Read<WorkReport>("work.get_status").IsPaused);
         var reply = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        async Task<CallResult<VoidResult>> ThinkAsync() => await model.ExecuteAsync(await reply.Task);
+        async Task<CallResult<JsonElement>> ThinkAsync() => await model.ExecuteAsync(new(await reply.Task));
         var reasoning = ThinkAsync();
         Assert.Equal(CallStatus.Accepted, (await app.Client("events").ScheduleAsync("work.checkpoint", At(1))).Status);
         var crossing = At(1) + TimeSpan.FromSeconds(30);
@@ -216,7 +216,7 @@ public sealed class R31DomainCasesAcceptanceTests
         async Task<CallStatus> ReceiveAsync()
         {
             var tool = await response.Task.WaitAsync(app.Stopping);
-            return (await model.ExecuteAsync(tool)).Status;
+            return (await model.ExecuteAsync(new(tool))).Status;
         }
         var pending = ReceiveAsync();
         Assert.False(pending.IsCompleted);
@@ -225,7 +225,7 @@ public sealed class R31DomainCasesAcceptanceTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
         response.SetResult("work.write_novel");
         Assert.Empty(model.Discover());
-        Assert.Equal(CallStatus.Closed, (await model.ExecuteAsync("work.write_novel")).Status);
+        Assert.Equal(CallStatus.Closed, (await model.ExecuteAsync(new("work.write_novel"))).Status);
         Assert.Equal(At(1), app.Now);
         Assert.Equal(0, app.PendingIngressCount);
     }
@@ -250,7 +250,7 @@ public sealed class R31DomainCasesAcceptanceTests
         Assert.DoesNotContain("work.submit_manuscript", initial);
         Assert.DoesNotContain("work.write_code", initial);
         Assert.DoesNotContain("work.write_novel", Names(planner));
-        Assert.Equal(CallStatus.Rejected, (await planner.ExecuteAsync("work.write_novel", new { chapterTitle = "TooEarly" })).Status);
+        Assert.Equal(CallStatus.Rejected, (await planner.ExecuteAsync(new("work.write_novel"), new { chapterTitle = "TooEarly" })).Status);
         await events.Run("work.accept_then_write");
         Assert.Equal(WorkProfession.Writer, Read().Profession);
         Assert.Equal(1, Read().NovelsWritten);
@@ -262,13 +262,13 @@ public sealed class R31DomainCasesAcceptanceTests
         Assert.DoesNotContain("work.write_code", Names(model));
         Assert.Equal(counts, Counts(app));
         Assert.Equal("work.get_pending_tasks", Assert.Single(Names(observer)));
-        Assert.Equal(CallStatus.Rejected, (await observer.ExecuteAsync(novel.Name, new { chapterTitle = "Unauthorized" })).Status);
-        Assert.Equal(CallStatus.Rejected, (await events.ExecuteAsync("work.resign_then_write")).Status);
+        Assert.Equal(CallStatus.Rejected, (await observer.ExecuteAsync(new(novel.Name), new { chapterTitle = "Unauthorized" })).Status);
+        Assert.Equal(CallStatus.Rejected, (await events.ExecuteAsync(new("work.resign_then_write"))).Status);
         Assert.Equal(WorkProfession.Writer, Read().Profession);
         Assert.Equal(1, Read().NovelsWritten);
         var scheduled = await planner.ScheduleAsync(novel.Name, At(60), new { chapterTitle = "Scheduled-1000" });
         Assert.Equal(CallStatus.Accepted, scheduled.Status);
-        var request = await events.ExecuteAsync<int>("work.request", new { minutes = 15 });
+        var request = await events.ExecuteAsync(new("work.request"), new { minutes = 15 });
         Assert.Equal(CallStatus.Committed, request.Status);
         await app.Reach(30);
         Assert.Equal(1, Read().ExpiredCognitiveRequests);
@@ -278,7 +278,7 @@ public sealed class R31DomainCasesAcceptanceTests
         var end = await app.Reach(60);
         Assert.Contains(end.Commits, c => c.Source == "RejectionSettlement" && c.Code == "CAPABILITY_UNAVAILABLE" && c.WorkId == scheduled.WorkId);
         Assert.Equal(1, Read().NovelsWritten);
-        Assert.Equal(CallStatus.Rejected, (await model.ExecuteAsync(novel.Name, new { chapterTitle = "Stale" })).Status);
+        Assert.Equal(CallStatus.Rejected, (await model.ExecuteAsync(new(novel.Name), new { chapterTitle = "Stale" })).Status);
         await model.Run("work.accept_job", new { targetProfession = "Programmer" });
         Assert.Contains("work.write_code", Names(model));
         Assert.DoesNotContain(novel.Name, Names(model));
@@ -385,17 +385,17 @@ public sealed class R31DomainCasesAcceptanceTests
         Assert.Equal(CallStatus.Rejected, closed.Status);
         Assert.Equal("STOP_UNAVAILABLE", closed.Code);
         Assert.Equal(CallStatus.Rejected, (await adapter.DecideAsync(1, 99, "wrong", "ack")).Status);
-        var unauthorized = await model.ExecuteAsync("attention.apply_capacity_effect",
+        var unauthorized = await model.ExecuteAsync(new("attention.apply_capacity_effect"),
             new { effectKey = "spoof", executiveDelta = 999, auditoryDelta = 0, locomotionDelta = 0 });
         Assert.Equal(CallStatus.Rejected, unauthorized.Status);
         Assert.Null(unauthorized.WorkId);
         Assert.Equal(new CapacityVector(40, 100, 100), Plan().EffectiveCapacity);
         Assert.Equal(CallStatus.Rejected, (await adapter.DecideAsync(1, 2, "spoof", "attention.apply_capacity_effect")).Status);
         Assert.Equal(CallStatus.Rejected, (await adapter.DecideAsync(1, 2, "proxy", "travel.start_clinic")).Status);
-        var spoofed = await model.ExecuteAsync<string>("cognition.submit_decision",
+        var spoofed = await model.ExecuteAsync(new("cognition.submit_decision"),
             new { requestId = 1, expectedRouteGeneration = 2, responseKey = "spoof", actionName = "ack", targetStop = (string?)null, claimedOwner = "health" });
         Assert.Equal(CallStatus.Rejected, spoofed.Status);
-        var invalid = await model.ExecuteJsonAsync("cognition.submit_decision", """{"requestId":"not-an-int","expectedRouteGeneration":2}""");
+        var invalid = await model.ExecuteAsync(new("cognition.submit_decision"), new JsonArguments("""{"requestId":"not-an-int","expectedRouteGeneration":2}"""));
         Assert.Equal(CallStatus.Rejected, invalid.Status);
         Assert.Null(invalid.WorkId);
         Assert.Null(spoofed.WorkId);
@@ -448,10 +448,10 @@ public sealed class R31DomainCasesAcceptanceTests
         Assert.Equal(1, World().AmbientWeatherTick);
         var valid = await adapter.DecideAsync(2, 2, "valid", "ack");
         Assert.Equal(CallStatus.Committed, valid.Status);
-        Assert.Equal("accepted:ack", valid.Result);
+        Assert.Equal("accepted:ack", valid.Result.GetString());
         var duplicate = await adapter.DecideAsync(2, 2, "valid", "ack");
         Assert.Equal(CallStatus.Committed, duplicate.Status);
-        Assert.Equal("duplicate-idempotent", duplicate.Result);
+        Assert.Equal("duplicate-idempotent", duplicate.Result.GetString());
         Assert.Equal("valid", Assert.Single(Cognition().AppliedKeys));
         Assert.Equal(CognitiveRequestStatus.Completed, Cognition().Requests[1].Status);
         Assert.Empty(adapter.ObserveWorldContext().Requests);
@@ -470,10 +470,10 @@ public sealed class R31DomainCasesAcceptanceTests
         await app.Reach(5);
         var first = await adapter.DecideAsync(1, 1, "response", "travel.request_exit_at", "StopA");
         Assert.Equal(CallStatus.Committed, first.Status);
-        Assert.Equal("accepted:travel.request_exit_at", first.Result);
+        Assert.Equal("accepted:travel.request_exit_at", first.Result.GetString());
         var duplicate = await adapter.DecideAsync(1, 1, "response", "travel.request_exit_at", "StopB");
         Assert.Equal(CallStatus.Committed, duplicate.Status);
-        Assert.Equal("duplicate-idempotent", duplicate.Result);
+        Assert.Equal("duplicate-idempotent", duplicate.Result.GetString());
         Assert.Equal("StopA", audit.Read<TravelReport>("travel.inspect").RequestedExitStop);
         await app.Reach(10);
         var ledger = audit.Read<AdviceReport>("cognition.inspect");
@@ -495,13 +495,13 @@ public sealed class R31DomainCasesAcceptanceTests
         Assert.Contains("fishing.arrive_at_river", names);
         Assert.Contains("fishing.get_status", names);
         Assert.DoesNotContain("fishing.cast_line", names);
-        Assert.Equal(CallStatus.Rejected, (await model.ExecuteAsync<FishingStatus>("fishing.cast_line")).Status);
+        Assert.Equal(CallStatus.Rejected, (await model.ExecuteAsync(new("fishing.cast_line"))).Status);
         await model.Run("fishing.arrive_at_river");
         var cast = Assert.Single(model.Discover(), c => c.Name == "fishing.cast_line");
         Assert.Equal(counts, Counts(app));
-        var result = await model.ExecuteAsync<FishingStatus>(cast.Name);
+        var result = await model.ExecuteAsync(new(cast.Name));
         Assert.Equal(CallStatus.Committed, result.Status);
-        Assert.Equal(1, result.Result?.FishCaught);
+        Assert.Equal(1, result.Result.GetProperty("fishCaught").GetInt32());
         var revision = app.Revision;
         Assert.Equal(new FishingStatus(true, true, 1), model.Read<FishingStatus>("fishing.get_status"));
         Assert.Equal(revision, app.Revision);

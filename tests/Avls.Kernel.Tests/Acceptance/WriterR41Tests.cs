@@ -36,13 +36,13 @@ public sealed class WriterR41Tests
         await app.Reach(5);
         Assert.Equal(WorkState.Rejected, events.Inspect(work));
         Assert.DoesNotContain(writer.Discover(), c => c.Name == "mind.submit");
-        var stale = await writer.ExecuteAsync("mind.submit", Write);
+        var stale = await writer.ExecuteAsync(new("mind.submit"), Write);
         Assert.Equal(CallStatus.Rejected, stale.Status);
         Assert.Equal(0, app.Client("audit").Read<DecisionLog>("mind.inspect").Charges);
         await app.Reach(6);
         var view = Assert.IsType<SubjectiveView>(life.Model.Observe());
         var response = new { turn = view.Turn, key = "r", target = "clinic", action = "move" };
-        Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync("mind.submit", response)).Status);
+        Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync(new("mind.submit"), response)).Status);
         await app.Reach(7);
         await writer.Run("mind.submit", response);
         Assert.Equal("walking", app.Client("audit").Read<PlaceState>("place.inspect").Location);
@@ -56,15 +56,15 @@ public sealed class WriterR41Tests
         var app = life.Runtime;
         var writer = app.Client("writer");
         Assert.Equal(["mind.observe", "mind.submit"], writer.Discover().Select(c => c.Name).Order());
-        Assert.Equal(CallStatus.Unauthorized, writer.Query<DecisionLog>("mind.inspect").Status);
+        Assert.Equal(CallStatus.Unauthorized, writer.Query(new("mind.inspect")).Status);
         foreach (var route in new[] { "routine.restock", "place.replace", "agenda.limit", "mind.notice" })
         {
-            Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync(route)).Status);
+            Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync(new(route))).Status);
             var attack = new { turn = 1L, key = "i", target = "desk", action = route };
-            Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync("mind.submit", attack)).Status);
+            Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync(new("mind.submit"), attack)).Status);
         }
         var forged = new { turn = 1L, key = "i", target = "clinic", action = "move" };
-        Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync("mind.submit", forged)).Status);
+        Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync(new("mind.submit"), forged)).Status);
         Assert.Equal(0, app.Client("audit").Read<DecisionLog>("mind.inspect").Charges);
         Assert.Equal(30, app.Client("audit").Read<RoutineState>("routine.inspect").Food);
     }
@@ -81,14 +81,14 @@ public sealed class WriterR41Tests
         await writer.Run("mind.submit", Write);
         await writer.Run("mind.submit", new { turn = 1L, action = " WRITE ", target = "Desk", key = " k " });
         var change = new { turn = 1L, action = "pack", target = "desk", key = "k" };
-        Assert.Equal("CONFLICT", (await writer.ExecuteAsync("mind.submit", change)).Code);
+        Assert.Equal("CONFLICT", (await writer.ExecuteAsync(new("mind.submit"), change)).Code);
         for (int i = 0; i < 100; i++)
-            Assert.Equal("CONFLICT", (await writer.ExecuteAsync("mind.submit",
+            Assert.Equal("CONFLICT", (await writer.ExecuteAsync(new("mind.submit"),
                 new { turn = 1L, action = "write", target = "desk", key = $"q{i}" })).Code);
         await app.Reach(1);
         Assert.Equal(WorkState.Rejected, app.Client("events").Inspect(Assert.IsType<WorkRef>(loan.Work)));
         await app.Reach(7);
-        Assert.Equal("STALE", (await writer.ExecuteAsync("mind.submit", Write)).Code);
+        Assert.Equal("STALE", (await writer.ExecuteAsync(new("mind.submit"), Write)).Code);
         var log = app.Client("audit").Read<DecisionLog>("mind.inspect");
         Assert.Equal(1, log.Charges);
         Assert.Equal(new Decision("writer", Draft), Assert.Single(log.Decisions));
@@ -218,7 +218,7 @@ public sealed class WriterR41Tests
         var view = Assert.IsType<SubjectiveView>(first.Model.Observe());
         Assert.Equal("report", view.Target);
         var forged = new { turn = view.Turn, key = "guess", action = "read", target = "report", version = 2 };
-        Assert.Equal(CallStatus.Rejected, (await second.Runtime.Client("writer").ExecuteAsync("mind.submit", forged)).Status);
+        Assert.Equal(CallStatus.Rejected, (await second.Runtime.Client("writer").ExecuteAsync(new("mind.submit"), forged)).Status);
         var read = new LifeIntent(view.Turn, "same", "read", "report");
         var a = await first.Model.SubmitAsync(read);
         var b = await second.Model.SubmitAsync(read);

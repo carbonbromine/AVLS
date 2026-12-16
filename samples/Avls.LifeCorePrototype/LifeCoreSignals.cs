@@ -60,7 +60,7 @@ public sealed partial class InjuryPlugin(double initialHealth) : IAvlsPlugin
     private void UseCapacity(PluginTransactionContext ctx)
     {
         if (!Able(ctx)) ctx.Reject("INCAPABLE", "当前活动无法执行。");
-        ctx.Invoke("attention.apply", new { key = "planned", delta = -1, cognition = 0 });
+        ctx.Invoke(new("attention.apply"), new { key = "planned", delta = -1, cognition = 0 });
     }
 
     [Transaction("threshold", Modes = Access.Predict)]
@@ -77,8 +77,8 @@ public sealed partial class InjuryPlugin(double initialHealth) : IAvlsPlugin
         ctx.States.Set(_health, after);
         if (after > SevereLine || ctx.States.Get(Severe)) return;
         ctx.States.Set(Severe, true);
-        ctx.Invoke("attention.apply", new { key = "health.severe_injury", delta = -60, cognition = 0 });
-        ctx.Invoke("mind.stimulus", new { source = "health.severe_injury", severity = 0.95, summary = source, minutes = 10 });
+        ctx.Invoke(new("attention.apply"), new { key = "health.severe_injury", delta = -60, cognition = 0 });
+        ctx.Invoke(new("mind.stimulus"), new { source = "health.severe_injury", severity = 0.95, summary = source, minutes = 10 });
     }
 
     [Query("inspect", Description = "核对健康指数与失能状态。")]
@@ -156,7 +156,7 @@ public sealed partial class MindPlugin : IAvlsPlugin
         if (severity >= 0.7)
         {
             // 1. 零容量时不向未来工作队列插入无意义的超时项。
-            bool capable = ctx.Query<double>("attention.cognitive") > 0;
+            bool capable = ctx.Query(new("attention.cognitive")).Result.GetDouble() > 0;
             if (capable && ledger.Requests.Count(r => r.Status == CognitiveRequestStatus.Pending) >= Retention.ActiveLimit)
             {
                 // 内部严重伤病属于必达边界，不能因模型积压使健康演化回滚。
@@ -220,8 +220,8 @@ public sealed partial class MindPlugin : IAvlsPlugin
             ctx.Reject("request-expired", "请求已过期。");
         if (request.Status != CognitiveRequestStatus.Pending) return "already-settled-idempotent";
 
-        if (action.StartsWith("pause:", StringComparison.Ordinal)) ctx.Invoke("behavior.pause", new { id = action[6..] });
-        else if (action.StartsWith("resume:", StringComparison.Ordinal)) ctx.Invoke("behavior.resume", new { id = action[7..] });
+        if (action.StartsWith("pause:", StringComparison.Ordinal)) ctx.Invoke(new("behavior.pause"), new { id = action[6..] });
+        else if (action.StartsWith("resume:", StringComparison.Ordinal)) ctx.Invoke(new("behavior.resume"), new { id = action[7..] });
         else if (action != "ack") ctx.Reject("unsupported-action", "不支持的动作。");
         Retention.Append(ledger.Keys, key, 24);
         ledger.Requests[index] = request with { Status = CognitiveRequestStatus.Completed, Resolution = Retention.Summary(action) };

@@ -45,7 +45,7 @@ public sealed partial class AttentionPlugin : IAvlsPlugin
         double work = effective < 50 ? 0 : Math.Min(effective, plan.WorkAllocated);
         ctx.States.Set(Plan, new(effective, work));
         // 2. 在根约束之前同步更新工作，不靠下一次时钟推进补救。
-        if (work == 0 && plan.WorkAllocated > 0) ctx.Invoke("work.pause");
+        if (work == 0 && plan.WorkAllocated > 0) ctx.Invoke(new("work.pause"));
     }
 
     [Query("inspect", Description = "核对容量与分配。")]

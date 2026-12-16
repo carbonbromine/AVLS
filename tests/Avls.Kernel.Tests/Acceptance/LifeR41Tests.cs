@@ -3,6 +3,7 @@
 // 文件职责：核对整数阈值、分段不变性、历史裁剪、八日连续主线和离线最低生活规则。
 // ============================================================================
 
+using System.Text.Json;
 using Avls.LifeCorePrototype;
 using Avls.Framework;
 
@@ -158,8 +159,8 @@ public sealed class LifeR41Tests
         var llm = app.Client("llm");
         async Task Add(int i, double severity) =>
             await app.Client("events").Run("mind.stimulus", new { source = "sensor", severity, summary = $"s{i}", minutes = 3 });
-        Task<CallResult<string>> Reply(int id) =>
-            llm.ExecuteAsync<string>("mind.respond", new { id, generation = 1, key = $"k{id}", action = "ack" });
+        Task<CallResult<JsonElement>> Reply(int id) =>
+            llm.ExecuteAsync(new("mind.respond"), new { id, generation = 1, key = $"k{id}", action = "ack" });
         for (int i = 1; i <= 150; i++) await Add(i, 0.1);
         var list = audit.Read<MindReport>("mind.inspect").Stimuli;
         Assert.Equal(24, list.Count);
@@ -192,7 +193,7 @@ public sealed class LifeR41Tests
         var events = app.Client("events");
         var args = new { source = "sensor", severity = 0.9, summary = "需要复核", minutes = 51 };
         for (int i = 0; i < 16; i++) await events.Run("mind.stimulus", args);
-        Assert.Equal(CallStatus.Rejected, (await events.ExecuteAsync("mind.stimulus", args)).Status);
+        Assert.Equal(CallStatus.Rejected, (await events.ExecuteAsync(new("mind.stimulus"), args)).Status);
         await app.Reach(50);
         var audit = app.Client("audit");
         Assert.True(audit.Read<InjuryStatus>("health.inspect").Severe);
@@ -254,7 +255,7 @@ public sealed class LifeR41Tests
         var position = Place();
         Assert.Equal("clinic", position.Location);
         Assert.Equal(0, position.Fish);
-        var cast = await app.Client("events").ExecuteAsync("place.fish");
+        var cast = await app.Client("events").ExecuteAsync(new("place.fish"));
         Assert.Equal("LOCATION", cast.Code);
         Assert.Equal(position, Place());
         await app.Reach(14 + wait);
@@ -305,10 +306,10 @@ public sealed class LifeR41Tests
         await Choose(day, "read");
         await app.Reach(60);
         Assert.Equal("clinic", Place().Location);
-        Assert.Equal("LOCATION", (await events.ExecuteAsync("place.fish")).Code);
+        Assert.Equal("LOCATION", (await events.ExecuteAsync(new("place.fish"))).Code);
         await events.Run("place.depart");
         Assert.Equal("walking", Place().Location);
-        Assert.Equal("LOCATION", (await events.ExecuteAsync("place.fish")).Code);
+        Assert.Equal("LOCATION", (await events.ExecuteAsync(new("place.fish"))).Code);
         Assert.Equal(0, Place().Fish);
         await app.Reach(66);
         Assert.Equal("river", Place().Location);

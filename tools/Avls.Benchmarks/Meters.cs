@@ -55,7 +55,7 @@ internal abstract class Meter(int index, int depth) : IAvlsPlugin
     {
         // 1. 每一层都写入自己的槽位，所有嵌套返回均已经过对应输出契约。
         ctx.States.Set(Count, checked(ctx.States.Get(Count) + 1));
-        int hops = index + 1 == depth ? 1 : 1 + ctx.Invoke<int>($"meter_{index + 1:D2}.relay", args);
+        int hops = index + 1 == depth ? 1 : 1 + ctx.Invoke(new($"meter_{index + 1:D2}.relay"), args).Result.GetInt32();
         // 2. 等所有子调用完成才拒绝，测量最深调用链整根回滚而非首层提前退出。
         if (index == 0 && args.Rollback) ctx.Reject("ROLLBACK", "测量整个调用链回滚。");
         return hops;

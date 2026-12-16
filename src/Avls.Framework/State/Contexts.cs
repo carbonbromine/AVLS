@@ -3,6 +3,7 @@
 // 文件职责：以当前执行帧或只读视图为唯一身份来源，所有访问委托给受限内核作用域。
 // ============================================================================
 
+using System.Text.Json;
 using Avls.Kernel.Foundation.Primitives;
 using Avls.Kernel.Foundation.State;
 using Avls.Kernel.Foundation.Transactions;
@@ -183,51 +184,40 @@ public class PluginQueryContext : PluginReadContext
         _transaction = ctx;
     }
 
-    /// <summary>在当前读视图尝试查询，可选依赖缺失或动态不可用时允许调用者继续。</summary>
-    /// <remarks>
-    /// 只有显式声明为可选且缺失的依赖才返回缺失状态。其他未知名称、返回类型不匹配与无权访问统一隐藏为未授权。
-    /// 查询回调或解码故障仍使所属查询失败或当前事务投毒，捕获异常无法将其降级成可选失败。
-    /// </remarks>
-    /// <typeparam name="T">目标查询绑定的真实返回类型。</typeparam>
-    /// <param name="name">本地或全限定查询名。</param>
-    /// <param name="args">按目标契约验证的参数对象，省略时传入空对象。</param>
-    /// <returns>当前视图的受限回执，只有成功时带结果。事务中的返回值随根结算。</returns>
-    /// <exception cref="InvalidOperationException">视图失效、跨线程、编解码失败或内部查询协议故障。</exception>
-    public CallResult<T> TryQuery<T>(string name, object? args = null)
+
+    /// <summary>按契约读取当前视图。必要查询失败抛出异常，可选查询返回前置失败状态。</summary>
+    public CallResult<JsonElement> Query(CapabilityRef target, object? args = null,
+        FailureMode failure = FailureMode.Required)
     {
-        // 1. 先访问活动视图，再解析声明。未知目标也不能通过缓存的目录绕过回调作用域。
+        var result = Read(target, args);
+        if (!result.HasResult && failure != FailureMode.Optional)
+            throw new InvalidOperationException($"查询不可用：{result.Status}。");
+        return result;
+    }
+
+    private CallResult<JsonElement> Read(CapabilityRef target, object? args)
+    {
+        var name = target.Name;
         var now = Now;
-        var op = Table.Find(Bindings.Full(Id, name), true);
-        if (op?.Query is not { } handle || op.ResultType != typeof(T))
+        var op = Table.Find(Bindings.Full(Id, name), true, target.Version);
+        if (op?.Query is not { } handle)
             return new(Table.IsMissing(Id, name) ? CallStatus.NotAvailable : CallStatus.Unauthorized,
                 (_query?.Revision ?? _transaction!.PendingRevision).Value, now);
 
-        // 2. 底层以当前帧所有者授权。已发生的协议错误由查询或会话记录，不向业务提供降级分支。
+        // 底层以当前帧所有者授权。已发生的协议错误由查询或会话记录，不向业务提供降级分支。
         var bytes = States.ConvertValue(() => ContractJson.EncodeArguments(args));
         var receipt = _query is null ? _transaction!.Query(handle, bytes) : _query.Query(handle, bytes);
         if (receipt.Status == QueryStatus.Faulted)
             throw new InvalidOperationException("查询处理器违反协议。");
         if (receipt.HasResult)
             return new(CallStatus.Succeeded, receipt.Revision.Value, now, true,
-                States.ConvertValue(() => op.DecodeAs<T>(receipt.Result!)));
+                States.ConvertValue(() => ContractJson.ReadResult(receipt.Result!)));
         return new(receipt.Status switch
         {
             QueryStatus.NotAvailable => CallStatus.NotAvailable,
             QueryStatus.InvalidInput => CallStatus.InvalidInput,
             _ => CallStatus.Unauthorized
         }, receipt.Revision.Value, now);
-    }
-
-    /// <summary>从当前视图执行同步只读查询。</summary>
-    /// <typeparam name="T">查询声明的返回类型。</typeparam>
-    /// <param name="name">本地或全限定查询名。</param>
-    /// <param name="args">参数对象，省略时使用空对象。</param>
-    /// <returns>查询结果副本。</returns>
-    /// <exception cref="InvalidOperationException">只读查询不可用、被拒绝、协议失败或结果类型不匹配。</exception>
-    public T Query<T>(string name, object? args = null)
-    {
-        var receipt = TryQuery<T>(name, args);
-        return receipt.HasResult ? receipt.Result! : throw new InvalidOperationException("查询不可用。");
     }
 }
 
@@ -258,24 +248,27 @@ public sealed partial class PluginTransactionContext : PluginQueryContext
     public IReadOnlyList<CapabilityContract> Discover(Access mode = Access.None) =>
         Table.Project(_ctx.Discover((CapabilityAccessModes)mode));
 
-    /// <summary>同步调用并保留公开前置失败的状态。</summary>
-    /// <typeparam name="T">所需结果类型。</typeparam>
-    /// <param name="name">本地或全限定名。</param>
-    /// <param name="args">参数对象。</param>
-    /// <returns>成功结果只在本根内暂定。</returns>
-    public CallResult<T> TryInvoke<T>(string name, object? args = null) => InvokeCore<T>(name, args, null);
+    /// <summary>按名称与版本调用。必要调用的前置失败拒绝根，成功结果在根提交前仅为暂定。</summary>
+    public CallResult<JsonElement> Invoke(CapabilityRef target, object? args = null,
+        FailureMode failure = FailureMode.Required)
+    {
+        var receipt = InvokeCore(target.Name, args, target.Version);
+        if (!receipt.HasResult && failure != FailureMode.Optional)
+            Reject($"INVOKE_{receipt.Status.ToString().ToUpperInvariant()}", "必要调用未成功。");
+        return receipt;
+    }
 
-    private CallResult<T> InvokeCore<T>(string name, object? args, string? version)
+    private CallResult<JsonElement> InvokeCore(string name, object? args, string version)
     {
         var now = Now;
         var revision = _ctx.PendingRevision.Value;
         var op = Table.Find(Bindings.Full(Id, name), false, version);
-        if (op?.Transaction is not { } handle || op.ResultType != typeof(T))
+        if (op?.Transaction is not { } handle)
             return new(Table.IsMissing(Id, name) ? CallStatus.NotAvailable : CallStatus.Unauthorized, revision, now);
 
         var receipt = _ctx.Invoke(handle, States.ConvertValue(() => ContractJson.EncodeArguments(args)));
         return receipt.HasResult
-            ? new(CallStatus.Succeeded, revision, now, true, States.ConvertValue(() => op.DecodeAs<T>(receipt.Result!)))
+            ? new(CallStatus.Succeeded, revision, now, true, States.ConvertValue(() => ContractJson.ReadResult(receipt.Result!)))
             : new(receipt.Status switch
             {
                 InvokeStatus.InvalidInput => CallStatus.InvalidInput,
@@ -283,33 +276,6 @@ public sealed partial class PluginTransactionContext : PluginQueryContext
                 _ => CallStatus.Unauthorized
             }, revision, now);
     }
-
-    private T Required<T>(CallResult<T> receipt)
-    {
-        if (!receipt.HasResult) Reject($"INVOKE_{receipt.Status.ToString().ToUpperInvariant()}", "必要调用未成功。");
-        return receipt.Result!;
-    }
-
-    /// <summary>执行必要的同步嵌套调用，前置失败自动拒绝根。</summary>
-    /// <typeparam name="T">结果契约。</typeparam>
-    /// <param name="name">本地或全限定名。</param>
-    /// <param name="args">参数对象。</param>
-    /// <returns>暂定结果。</returns>
-    public T Invoke<T>(string name, object? args = null) => Required(TryInvoke<T>(name, args));
-
-    /// <summary>按版本化符号调用，复用名称入口的验证与授权。</summary>
-    /// <typeparam name="TArgs">参数类型。</typeparam>
-    /// <typeparam name="TResult">结果类型。</typeparam>
-    /// <param name="symbol">目标及要求版本。</param>
-    /// <param name="args">入参。</param>
-    /// <returns>暂定结果。</returns>
-    public TResult Invoke<TArgs, TResult>(CapabilityRef<TArgs, TResult> symbol, TArgs args) =>
-        Required(InvokeCore<TResult>(symbol.Name, args, symbol.Version));
-
-    /// <summary>执行没有业务返回值的必要嵌套动作。</summary>
-    /// <param name="name">目标名。</param>
-    /// <param name="args">参数对象。</param>
-    public void Invoke(string name, object? args = null) => Invoke<VoidResult>(name, args);
 
     /// <summary>将一次动作写入当前草稿的工作索引。</summary>
     /// <param name="name">目标名。</param>

@@ -147,7 +147,7 @@ public sealed class GeneratorTests
         bool consumable = syntax.EndsWith("true", StringComparison.Ordinal);
         if (modelIntent)
         {
-            var receipt = await trusted.ExecuteAsync("policy.intent");
+            var receipt = await trusted.ExecuteAsync(new("policy.intent"));
             Assert.Equal(consumable ? CallStatus.Rejected : CallStatus.Faulted, receipt.Status);
         }
         else
@@ -276,7 +276,7 @@ public sealed class GeneratorTests
         await app.StartAsync();
         var client = app.Client("caller");
         var args = new { values };
-        var execution = client.ExecuteAsync("capture.record", args);
+        var execution = client.ExecuteAsync(new("capture.record"), args);
         values[0] = 2;
         Assert.Equal(CallStatus.Committed, (await execution).Status);
         var scheduling = client.ScheduleAsync("capture.record", TimeSpan.FromTicks(1), args);
@@ -284,7 +284,7 @@ public sealed class GeneratorTests
         Assert.Equal(CallStatus.Accepted, (await scheduling).Status);
         Assert.Equal(CallStatus.Succeeded, (await app.AdvanceToAsync(TimeSpan.FromTicks(2))).Status);
         Assert.Equal(4, values[0]);
-        Assert.Equal([1, 2, 3], client.Query<List<int>>("capture.read").Result);
+        Assert.Equal([1, 2, 3], client.Query(new("capture.read")).Result.ReadAs<List<int>>());
     }
 
     private const string Sample = """
@@ -351,7 +351,7 @@ public sealed class GeneratorTests
             private string? Nothing(PluginQueryContext ctx) => null;
 
             [Transaction("clear", Description = "清除记录", Modes = Access.Execute), Export]
-            private void Clear(PluginTransactionContext ctx) => ctx.Invoke("reset");
+            private void Clear(PluginTransactionContext ctx) => ctx.Invoke(new("reset", "1.1"));
 
             [Transaction("reset")]
             private void Reset(PluginTransactionContext ctx) => ctx.States.Set(Log, new History([]));
@@ -402,33 +402,33 @@ public sealed class GeneratorTests
         long before = app.Revision;
         foreach (var invalid in InvalidPayloads())
         {
-            var failed = await client.ExecuteJsonAsync("hospital.admit", invalid);
+            var failed = await client.ExecuteAsync(new("hospital.admit", "1.1"), new JsonArguments(invalid));
             Assert.True(failed.Status is CallStatus.Rejected or CallStatus.InvalidInput, failed.Status.ToString());
             Assert.False(failed.HasResult);
             Assert.Null(failed.WorkId);
             Assert.Equal(before, app.Revision);
         }
-        Assert.Equal("""{"values":[7]}""", client.QueryJson("hospital.lookup", "{}").Result);
+        Assert.Equal("""{"values":[7]}""", client.Query(new("hospital.lookup", "1.1")).Result.GetRawText());
 
         // 3. readonly struct 中的 List 在注册、写入和每次读取时彼此隔离。
-        var settled = await client.ExecuteJsonAsync("hospital.admit", Payload);
+        var settled = await client.ExecuteAsync(new("hospital.admit", "1.1"), new JsonArguments(Payload));
         Assert.Equal(CallStatus.Committed, settled.Status);
         Assert.True(settled.HasResult);
-        using var reply = JsonDocument.Parse(Assert.IsType<string>(settled.Result));
+        using var reply = JsonDocument.Parse(settled.Result.GetRawText());
         Assert.Equal(long.MaxValue, reply.RootElement.GetProperty("ticket")[0].GetInt64());
         Assert.Equal("""[7,9223372036854775807]""", reply.RootElement.GetProperty("history").GetProperty("values").GetRawText());
-        Assert.Equal("""{"values":[7,9223372036854775807]}""", client.QueryJson("hospital.lookup", "{}").Result);
-        Assert.Equal("""[null,"ok"]""", client.QueryJson("hospital.inspect", "{}").Result);
-        var nothing = client.QueryJson("hospital.nothing", "{}");
+        Assert.Equal("""{"values":[7,9223372036854775807]}""", client.Query(new("hospital.lookup", "1.1")).Result.GetRawText());
+        Assert.Equal("""[null,"ok"]""", client.Query(new("hospital.inspect", "1.1")).Result.GetRawText());
+        var nothing = client.Query(new("hospital.nothing", "1.1"));
         Assert.True(nothing.HasResult);
-        Assert.Equal("null", nothing.Result);
+        Assert.Equal("null", nothing.Result.GetRawText());
 
         // 4. 公开无参 void 同步调用私有事务，成功的空结果不同于调用失败。
-        var cleared = await client.ExecuteJsonAsync("hospital.clear", "{}");
+        var cleared = await client.ExecuteAsync(new("hospital.clear", "1.1"), new JsonArguments("{}"));
         Assert.Equal(CallStatus.Committed, cleared.Status);
         Assert.True(cleared.HasResult);
-        Assert.Equal("null", cleared.Result);
-        Assert.Equal("""{"values":[]}""", client.QueryJson("hospital.lookup", "{}").Result);
+        Assert.Equal("null", cleared.Result.GetRawText());
+        Assert.Equal("""{"values":[]}""", client.Query(new("hospital.lookup", "1.1")).Result.GetRawText());
         Assert.DoesNotContain(client.Discover(), c => c.Name is "hospital.reset" or "hospital.admit");
     }
 

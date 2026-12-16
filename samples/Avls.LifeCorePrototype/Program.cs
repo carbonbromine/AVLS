@@ -10,7 +10,7 @@ using Avls.LifeCorePrototype;
 
 // 各场景只与被授权的客户端交互。脚本遇到异常回执直接失败，不把错误折叠成默认输出。
 static T Read<T>(CapabilityClient client, string name) where T : class =>
-    client.Query<T>(name).Result ?? throw new InvalidOperationException($"读取 {name} 失败。");
+    client.Query(new(name)).Result.ReadAs<T>() ?? throw new InvalidOperationException($"读取 {name} 失败。");
 
 static void Expect(CallStatus status, CallStatus expected = CallStatus.Committed)
 {
@@ -25,7 +25,7 @@ await using (var app = await LifeScenarios.ActivitiesAsync(sports: true))
     var health = Read<InjuryStatus>(audit, "health.inspect");
     var plan = Read<Plan>(audit, "attention.inspect");
     var work = Read<List<ActivityEntry>>(audit, "behavior.inspect").Single();
-    Expect((await app.Client("events").ExecuteAsync("sports.fatigue")).Status);
+    Expect((await app.Client("events").ExecuteAsync(new("sports.fatigue"))).Status);
     var next = Read<Plan>(audit, "attention.inspect");
     var report = Read<MindReport>(audit, "mind.inspect");
     Console.WriteLine($"[L01-L05] Health={health.Health:F1}, Capacity={plan.EffectiveCapacity}->{next.EffectiveCapacity}, " +
@@ -39,9 +39,9 @@ await using (var app = await LifeScenarios.HealthAsync())
     static bool Icu(CapabilityClient client) => client.Discover().Any(c => c.Name == "health.request_icu");
     Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(5))).Status, CallStatus.Succeeded);
     bool before = Icu(model), rescue = Icu(emergency);
-    Expect((await emergency.ExecuteAsync("health.confirm_diagnosis")).Status);
+    Expect((await emergency.ExecuteAsync(new("health.confirm_diagnosis"))).Status);
     bool confirmed = Icu(model);
-    Expect((await model.ExecuteAsync("health.request_icu")).Status);
+    Expect((await model.ExecuteAsync(new("health.request_icu"))).Status);
     Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(12))).Status, CallStatus.Succeeded);
     Console.WriteLine($"[Case A] Visible={before}, Emergency={rescue}, Confirmed={confirmed}, Recovered={Icu(model)}, " +
         $"Progress={Read<WorkReport>(app.Client("audit"), "work.get_status").Progress}");
@@ -50,11 +50,11 @@ await using (var app = await LifeScenarios.HealthAsync())
 await using (var app = await LifeScenarios.CareerAsync())
 {
     var model = app.Client("llm");
-    Expect((await model.ExecuteAsync("work.accept_job", new { targetProfession = "Writer" })).Status);
+    Expect((await model.ExecuteAsync(new("work.accept_job"), new { targetProfession = "Writer" })).Status);
     Expect((await app.Client("planner").ScheduleAsync("work.write_novel", start + TimeSpan.FromHours(1),
         new { chapterTitle = "Ch1" })).Status, CallStatus.Accepted);
     Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(30))).Status, CallStatus.Succeeded);
-    Expect((await model.ExecuteAsync("work.resign")).Status);
+    Expect((await model.ExecuteAsync(new("work.resign"))).Status);
     var end = await app.AdvanceToAsync(start + TimeSpan.FromHours(1));
     Expect(end.Status, CallStatus.Succeeded);
     Console.WriteLine($"[Case B] Profession={Read<WorkPendingTasksView>(model, "work.get_pending_tasks").Profession}, " +
@@ -73,12 +73,12 @@ await using (var app = await LifeScenarios.JourneyAsync(new FishingPlugin()))
     var stale = await new ScriptedLlmAdapter(model).DecideAsync(1, 1, "late", "travel.request_exit_at", "StopA");
     Expect(stale.Status, CallStatus.Rejected);
     Expect((await app.AdvanceToAsync(start + TimeSpan.FromMinutes(25))).Status, CallStatus.Succeeded);
-    Expect((await model.ExecuteAsync("fishing.arrive_at_river")).Status);
-    var catchResult = await model.ExecuteAsync<FishingStatus>("fishing.cast_line");
+    Expect((await model.ExecuteAsync(new("fishing.arrive_at_river"))).Status);
+    var catchResult = await model.ExecuteAsync(new("fishing.cast_line"));
     Expect(catchResult.Status);
     Console.WriteLine($"[Case C] Stale={stale.Status}, Location={Read<RouteView>(model, "travel.get_route_status").Location}, " +
         $"Health={Read<HealthReport>(audit, "health.inspect").HealthValue:F1}, Paused={Read<WorkReport>(model, "work.get_status").IsPaused}, " +
-        $"Catch={catchResult.Result?.FishCaught}");
+        $"Catch={catchResult.Result.GetProperty("fishCaught").GetInt32()}");
 }
 
 await using (var app = await LifeScenarios.HealthAsync(fast: true))
@@ -86,7 +86,7 @@ await using (var app = await LifeScenarios.HealthAsync(fast: true))
     var model = app.Client("llm");
     var tool = model.Discover().Single(c => c.Name == "work.write_novel");
     var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-    async Task<CallStatus> ThinkAsync() => (await model.ExecuteAsync(await response.Task)).Status;
+    async Task<CallStatus> ThinkAsync() => (await model.ExecuteAsync(new(await response.Task))).Status;
     var pending = ThinkAsync();
     Expect((await app.Client("events").ScheduleAsync("work.checkpoint", start + TimeSpan.FromMinutes(1))).Status, CallStatus.Accepted);
     var advance = await app.AdvanceToAsync(start + TimeSpan.FromMinutes(2));

@@ -63,7 +63,7 @@ internal sealed partial class DependencyProvider(string? problem) : IAvlsPlugin
     [Transaction("apply", Description = "申请", Modes = Access.Invoke), Export]
     private int Apply(PluginTransactionContext ctx,
         [Description("数值"), Range(0, 10), Unit("米")] int item, [Description("备注")] string? note) =>
-        item + ctx.Query<int>("receiver.verify");
+        item + ctx.Query(new("receiver.verify")).Result.GetInt32();
 
     [Transaction("predicted", Description = "仅支持所有者必达预测", Modes = Access.Predict, Consumable = false), Export]
     private void Predict(PluginTransactionContext ctx) { }
@@ -137,9 +137,9 @@ internal sealed partial class DependencyConsumer(string? problem) : IAvlsPlugin,
     private int Run(PluginTransactionContext ctx)
     {
         var request = new ConsumerInput(null, 4);
-        int before = ctx.Query<int>("policy.source.read", request);
-        ctx.Invoke("policy.source.update");
-        int applied = ctx.Invoke<int>("policy.source.apply", request);
+        int before = ctx.Query(new("policy.source.read", "1.2"), request).Result.GetInt32();
+        ctx.Invoke(new("policy.source.update", "1.2"));
+        int applied = ctx.Invoke(new("policy.source.apply", "1.2"), request).Result.GetInt32();
         return before + applied + ctx.States.Get<int>("policy.source.count");
     }
 }
@@ -167,9 +167,9 @@ public sealed class DependencyPolicyTests
         Assert.Equal(0, consumer.Starts);
         await app.StartAsync();
         Assert.Equal(1, consumer.Starts);
-        var committed = await app.Client("operator").ExecuteAsync<int>("receiver.run");
+        var committed = await app.Client("operator").ExecuteAsync(new("receiver.run"));
         Assert.Equal(CallStatus.Committed, committed.Status);
-        Assert.Equal(25, committed.Result); // 旧值加参数为 7，反向查询后为 14，更新后的状态值为 4。
+        Assert.Equal(25, committed.Result.GetInt32()); // 旧值加参数为 7，反向查询后为 14，更新后的状态值为 4。
     }
 
     /// <summary>单项差异要报告两端、全名、预期和实际，不能等到执行路径才首次发现。</summary>
@@ -181,7 +181,7 @@ public sealed class DependencyPolicyTests
     [InlineData("missing", "missing", "未注册")]
     [InlineData("version", "read", "版本 1.1")]
     [InlineData("kind", "update", "查询")]
-    [InlineData("result", "read", "结果类型")]
+    [InlineData("result", "read", "结果.")]
     [InlineData("private", "private", "私有能力")]
     [InlineData("no_args", "read", "无参对象")]
     [InlineData("width", "read", "item.x-number-type")]
@@ -200,7 +200,7 @@ public sealed class DependencyPolicyTests
     [InlineData("query_grant", "read", "可用模式")]
     [InlineData("schedule_grant", "update", "Schedule")]
     [InlineData("command_mode", "apply", "可用模式")]
-    [InlineData("command_result", "apply", "结果类型")]
+    [InlineData("command_result", "apply", "结果.")]
     [InlineData("command_input", "apply", "item.x-number-type")]
     [InlineData("prediction", "predicted", "跨插件预测")]
     public void Mismatches_AreActionableBeforeStartup(string problem, string target, string detail)

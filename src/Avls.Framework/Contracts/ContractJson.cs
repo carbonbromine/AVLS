@@ -26,7 +26,20 @@ internal static class ContractJson
 
     // 无参动作使用空对象；成功的空返回值使用 JSON null，二者绝不混淆。
     internal static EncodedValue EncodeArguments(object? args) =>
-        args is null ? EncodedValue.CopyFrom("{}"u8) : Encode(args);
+        args switch
+        {
+            null => EncodedValue.CopyFrom("{}"u8),
+            JsonArguments raw => EncodeJson(raw.Text),
+            JsonElement element => EncodeJson(element.GetRawText()),
+            _ => Encode(args)
+        };
+
+    // 仅接收经过提供方输出验证的字节。分离数据生命周期，避免泄漏文档和事务上下文。
+    internal static JsonElement ReadResult(EncodedValue bytes)
+    {
+        using var document = JsonDocument.Parse(bytes.ToArray(), new JsonDocumentOptions { MaxDepth = MaxDepth });
+        return document.RootElement.Clone();
+    }
 
     internal static EncodedValue EncodeJson(string json)
     {
@@ -71,6 +84,12 @@ internal static class ContractJson
         switch (value)
         {
             case null or VoidResult: writer.WriteNullValue(); return;
+            case JsonElement element:
+                // 保留嵌套原始 JSON 的重复键和数值词法，随后仍由完整契约复核深度和字段。
+                var raw = element.GetRawText();
+                if (raw.Length > MaxBytes) throw new JsonException("JSON 超过最大字节数。");
+                writer.WriteRawValue(raw);
+                return;
             case bool b: writer.WriteBooleanValue(b); return;
             case int i: writer.WriteNumberValue(i); return;
             case long l: writer.WriteNumberValue(l); return;

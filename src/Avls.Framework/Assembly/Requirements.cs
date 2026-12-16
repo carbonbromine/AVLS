@@ -8,17 +8,32 @@ using System.Text.Json.Nodes;
 namespace Avls.Framework;
 
 /// <summary>声明消费端依赖。仅在所有插件登记成功后检查，不调用处理器或动态谓词。</summary>
-/// <remarks>输入比较线上字段、可空性和具体限制，结果及状态还须与 SDK 读取类型完全匹配。</remarks>
+/// <remarks>输入比较线上字段、可空性和具体限制，结果也按结构比较，状态仍校验实际类型。</remarks>
 public sealed partial class PluginBuilder
 {
     // 只保存校验所需的声明，不向消费者发放句柄。没有输入工厂特指无参对象，不能据此跳过字段检查。
-    private sealed record Requirement(string Provider, string Target, string Version, Access Modes, Type BoundType,
+    private sealed record Requirement(string Provider, string Target, string Version, Access Modes, Type? StateType,
         Func<JsonObject>? Input, Func<JsonObject>? Output);
     private readonly List<Requirement> _requirements = [];
 
+    /// <summary>只检查命令是否导出、版本与授权模式，不要求重复声明参数或结果结构。</summary>
+    public void RequireCommand(string target, Access modes = Access.Invoke, string version = "1.0") =>
+        RequireCapability(target, version, CommandModes(modes));
+
+    /// <summary>只检查查询是否导出、版本与查询授权。</summary>
+    public void RequireQuery(string target, string version = "1.0") =>
+        RequireCapability(target, version, Access.Query);
+
+    private void RequireCapability(string target, string version, Access modes)
+    {
+        Open();
+        ArgumentException.ThrowIfNullOrWhiteSpace(version);
+        _requirements.Add(new(ProviderOf(target), target, version, modes, null, null, null));
+    }
+
     /// <summary>声明需要同步调用、排期或预测指定事务。构建时比较生成参数记录与消费端输入的线上结构。</summary>
     /// <typeparam name="TArgs">消费端的传输对象，字段名与约束必须匹配。</typeparam>
-    /// <typeparam name="TResult">处理器实际结果类型，空返回用 <see cref="VoidResult"/>。</typeparam>
+    /// <typeparam name="TResult">消费方期望的结果结构，空返回用 <see cref="VoidResult"/>。</typeparam>
     /// <param name="target">提供者和局部事务组成的完整名称。</param>
     /// <param name="modes">非空插件操作组合，默认 Invoke。</param>
     /// <param name="version">提供者精确版本。</param>
@@ -32,7 +47,7 @@ public sealed partial class PluginBuilder
             static () => new ContractCodec<TArgs>().BindingSchema(), nullableResult, resultNullability);
 
     /// <summary>声明需要参数对象为空的事务，仍核对授权、结果及版本。</summary>
-    /// <typeparam name="TResult">提供方的真实结果类型。</typeparam>
+    /// <typeparam name="TResult">消费方期望的结果结构。</typeparam>
     /// <param name="target">事务的全限定名称。</param>
     /// <param name="modes">所需的 Invoke、Schedule 或 Predict 组合。</param>
     /// <param name="version">提供者精确版本。</param>
@@ -46,7 +61,7 @@ public sealed partial class PluginBuilder
 
     /// <summary>声明必须能读取的带参查询。查询是否在某一时刻可用仍由内核动态复核。</summary>
     /// <typeparam name="TArgs">消费端查询输入记录，允许与生成器参数记录的 CLR 类型不同。</typeparam>
-    /// <typeparam name="TResult">SDK 读取的真实结果类型。</typeparam>
+    /// <typeparam name="TResult">消费方期望的结果结构。</typeparam>
     /// <param name="target">查询的全限定名称。</param>
     /// <param name="version">提供者精确版本。</param>
     /// <param name="nullableResult">是否接受空结果。</param>
@@ -59,7 +74,7 @@ public sealed partial class PluginBuilder
             static () => new ContractCodec<TArgs>().BindingSchema(), nullableResult, resultNullability);
 
     /// <summary>声明必须可读取的无参查询，输入只接受空对象。</summary>
-    /// <typeparam name="TResult">提供方返回值的精确 CLR 类型。</typeparam>
+    /// <typeparam name="TResult">消费方期望的结果结构。</typeparam>
     /// <param name="target">查询的全限定名称。</param>
     /// <param name="version">提供者精确版本。</param>
     /// <param name="nullableResult">是否接受空结果。</param>
@@ -93,7 +108,7 @@ public sealed partial class PluginBuilder
     {
         Open();
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
-        _requirements.Add(new(ProviderOf(target), target, version, modes, typeof(TResult), input,
+        _requirements.Add(new(ProviderOf(target), target, version, modes, null, input,
             () => new ContractCodec<TResult>(nullableResult, collectionNullability: resultNullability).BindingSchema()));
     }
 
@@ -123,7 +138,7 @@ public sealed partial class PluginBuilder
             {
                 var state = table.State(need.Target) ?? throw Mismatch("状态", "未注册");
                 var bound = state.Symbol.GetType();
-                if (bound != need.BoundType) throw Mismatch($"状态类型 {need.BoundType}", bound.ToString());
+                if (bound != need.StateType) throw Mismatch($"状态类型 {need.StateType}", bound.ToString());
                 if (!own && !provider._readers.Any(grant => grant.Reader == Id && grant.Symbol == state.Symbol))
                     throw Mismatch("状态读授权", "未获授权");
                 continue;
@@ -150,7 +165,9 @@ public sealed partial class PluginBuilder
             if (!own && need.Modes.HasFlag(Access.Predict) && policy.Consumable != true)
                 throw Mismatch("跨插件预测可消费", "必达命令");
 
-            // 3. 生成器的私有参数类型不可能与消费方 DTO 相同。只比较输入结构；结果沿用 SDK 精确类型判断。
+            // 3. 输入和结果都按结构比较，消费端不依赖提供方的 CLR 类型。
+            // 未声明本地结构时仅要求操作、版本和授权，运行时仍使用提供方完整校验器。
+            if (need.Output is null) continue;
             var supplied = policy.Input();
             if (need.Input is null)
             {
@@ -160,9 +177,7 @@ public sealed partial class PluginBuilder
             }
             else if (Difference(ExpectedShape(need.Input), supplied, "输入") is { } input)
                 throw Mismatch(input.Expected, input.Actual);
-            if (op.ResultType != need.BoundType)
-                throw Mismatch($"结果类型 {need.BoundType}", op.ResultType.ToString());
-            if (Difference(ExpectedShape(need.Output!), policy.Output(), "结果") is { } output)
+            if (Difference(ExpectedShape(need.Output), policy.Output(), "结果") is { } output)
                 throw Mismatch(output.Expected, output.Actual);
         }
     }

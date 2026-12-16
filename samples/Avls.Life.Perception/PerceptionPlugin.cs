@@ -40,7 +40,7 @@ public sealed partial class PerceptionPlugin(bool journey = false) : IAvlsPlugin
         if (list.Count == 32) list.RemoveAt(0);
         list.Add(string.Concat(summary.EnumerateRunes().Take(64)));
         ctx.States.Set(Signals, list);
-        if (journey) ctx.Invoke("cognition.create_request", new { reason = summary });
+        if (journey) ctx.Invoke(new("cognition.create_request"), new { reason = summary });
     }
 
     [Query("latest", Description = "返回最近一次信号，无信号时返回 none。")]

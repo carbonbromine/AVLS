@@ -11,12 +11,7 @@ using Avls.Kernel.Runtime.Execution;
 namespace Avls.Framework;
 
 internal sealed record StateSlot(StateHandle Handle, StateContract Contract, object Symbol);
-internal sealed record Operation(CapabilityContract Contract, TransactionHandle? Transaction, QueryHandle? Query,
-    Type ResultType, Func<EncodedValue, object?> Decode)
-{
-    internal T DecodeAs<T>(EncodedValue value, bool json = false) =>
-        json ? (T)(object)ContractJson.StrictUtf8.GetString(value.ToArray()) : (T)Decode(value)!;
-}
+internal sealed record Operation(CapabilityContract Contract, TransactionHandle? Transaction, QueryHandle? Query);
 
 // 对外不可枚举的目录。每种操作各有一个槽，同名命令和查询靠种类区分，版本由单次安装固定。
 internal sealed class Bindings
@@ -51,8 +46,10 @@ internal sealed class Bindings
     internal void Freeze() => _frozen = true;
     internal IEnumerable<StateSlot> States => _states.Values;
     internal StateSlot? State(string name) => _states.GetValueOrDefault(name);
-    internal Operation? Find(string name, bool query, string? version = null) =>
-        _operations.TryGetValue((name, query), out var op) && (version is null || version == op.Contract.Version) ? op : null;
+    internal Operation? Find(string name, bool query, string version) =>
+        Find(name, query) is { } op && op.Contract.Version == version ? op : null;
+    internal Operation? Find(string name, bool query) =>
+        _operations.TryGetValue((name, query), out var op) ? op : null;
 
     internal static string Full(string plugin, string name) => name.Contains('.') ? name : $"{plugin}.{name}";
 
@@ -216,7 +213,7 @@ public sealed partial class PluginBuilder
                 (TransactionPermissions)modes, new(consumable == true ? RejectionPolicy.Consumable : RejectionPolicy.MustSucceed,
                     input.Validate, output.Validate));
             table.Add(new Operation(new(full, description, input.Schema, output.Schema, _version, modes, 0, default),
-                handle, null, typeof(TResult), bytes => output.Decode(bytes)));
+                handle, null));
         });
         Expose(full, false, exported, available);
     }
@@ -248,7 +245,7 @@ public sealed partial class PluginBuilder
                 (ctx, bytes) => output.Encode(handler(new(table, Id, ctx), input.Decode(bytes))),
                 new(input.Validate, output.Validate));
             table.Add(new Operation(new(full, description, input.Schema, output.Schema, _version, Access.Query, 0, default),
-                null, handle, typeof(TResult), bytes => output.Decode(bytes)));
+                null, handle));
         });
         Expose(full, true, exported, available);
     }

@@ -57,7 +57,7 @@ public sealed partial class DailyPlacePlugin(int waitMinutes, bool extended) : I
     {
         var p = ctx.States.Get(_place);
         if (p.Location != "home") ctx.Reject("LOCATION", "已经离家。");
-        ctx.Invoke("agenda.start", new { activity = "walk" });
+        ctx.Invoke(new("agenda.start"), new { activity = "walk" });
         ctx.States.Set(_place, p with { Location = "walking" });
         ctx.Schedule("arrive", ctx.Now + TimeSpan.FromMinutes(5));
     }
@@ -65,9 +65,9 @@ public sealed partial class DailyPlacePlugin(int waitMinutes, bool extended) : I
     [Transaction("arrive", Modes = Access.Schedule)]
     private void Arrive(PluginTransactionContext ctx)
     {
-        ctx.Invoke("agenda.release", new { activity = "walk" });
+        ctx.Invoke(new("agenda.release"), new { activity = "walk" });
         ctx.States.Set(_place, ctx.States.Get(_place) with { Location = "clinic" });
-        ctx.Invoke("mind.notice", new { target = "waiting", evidence = "已到诊所，等待报告", version = 1L });
+        ctx.Invoke(new("mind.notice"), new { target = "waiting", evidence = "已到诊所，等待报告", version = 1L });
         ctx.Schedule("issue", ctx.Now + TimeSpan.FromMinutes(waitMinutes));
     }
 
@@ -90,9 +90,9 @@ public sealed partial class DailyPlacePlugin(int waitMinutes, bool extended) : I
     {
         var p = ctx.States.Get(_place);
         if (p.Location == "home")
-            ctx.Invoke("mind.notice", new { target = "desk", evidence = "桌上的稿件", version = 1L });
+            ctx.Invoke(new("mind.notice"), new { target = "desk", evidence = "桌上的稿件", version = 1L });
         else if (p.Location == "clinic" && p.Ready && !p.Read)
-            ctx.Invoke("mind.notice", new { target = "report", evidence = "可领取报告", version = p.Version });
+            ctx.Invoke(new("mind.notice"), new { target = "report", evidence = "可领取报告", version = p.Version });
         else ctx.Reject("NO_EVIDENCE", "当前没有可更新的证据。");
     }
 
@@ -112,14 +112,14 @@ public sealed partial class DailyPlacePlugin(int waitMinutes, bool extended) : I
         var p = ctx.States.Get(_place);
         if (p.Location != "clinic" || !p.Ready || p.Read || p.Version != version)
             ctx.Reject("STALE", "请重新查看现场。");
-        ctx.Invoke("agenda.start", new { activity = "read" });
+        ctx.Invoke(new("agenda.start"), new { activity = "read" });
         ctx.Schedule("finish", ctx.Now + TimeSpan.FromMinutes(2), new { version });
     }
 
     [Transaction("finish", Modes = Access.Schedule)]
     private void Finish(PluginTransactionContext ctx, [Description("感知证据记录的版本")] long version)
     {
-        ctx.Invoke("agenda.release", new { activity = "read" });
+        ctx.Invoke(new("agenda.release"), new { activity = "read" });
         var p = ctx.States.Get(_place);
         if (p.Version != version)
         {
@@ -127,8 +127,8 @@ public sealed partial class DailyPlacePlugin(int waitMinutes, bool extended) : I
             return;
         }
         ctx.States.Set(_place, p with { Read = true });
-        ctx.Invoke("mind.notice", new { target = "result", evidence = p.Extended ? "延长观察" : "短时观察", version });
-        ctx.Invoke("routine.treat", new { extended = p.Extended });
+        ctx.Invoke(new("mind.notice"), new { target = "result", evidence = p.Extended ? "延长观察" : "短时观察", version });
+        ctx.Invoke(new("routine.treat"), new { extended = p.Extended });
     }
 
     // 对照路线。受信行程只能发起移动，不能绕过在途时间或直接设置到达结果。
@@ -138,19 +138,19 @@ public sealed partial class DailyPlacePlugin(int waitMinutes, bool extended) : I
     {
         var p = ctx.States.Get(_place);
         if (p.Location != "clinic" || !p.Read) ctx.Reject("LOCATION", "先在诊所领取并阅读报告。");
-        ctx.Invoke("agenda.start", new { activity = "walk" });
+        ctx.Invoke(new("agenda.start"), new { activity = "walk" });
         ctx.States.Set(_place, p with { Location = "walking" });
-        ctx.Invoke("mind.notice", new { target = "waiting", evidence = "正在去河边", version = p.Version });
+        ctx.Invoke(new("mind.notice"), new { target = "waiting", evidence = "正在去河边", version = p.Version });
         ctx.Schedule("reach_river", ctx.Now + TimeSpan.FromMinutes(5));
     }
 
     [Transaction("reach_river", Modes = Access.Schedule)]
     private void ReachRiver(PluginTransactionContext ctx)
     {
-        ctx.Invoke("agenda.release", new { activity = "walk" });
+        ctx.Invoke(new("agenda.release"), new { activity = "walk" });
         var p = ctx.States.Get(_place);
         ctx.States.Set(_place, p with { Location = "river" });
-        ctx.Invoke("mind.notice", new { target = "river", evidence = "已到达河边", version = p.Version });
+        ctx.Invoke(new("mind.notice"), new { target = "river", evidence = "已到达河边", version = p.Version });
     }
 
     [Transaction("fish", Modes = Access.Invoke | Access.Execute, Description = "尝试在河边取得一条鱼。", Consumable = true)]

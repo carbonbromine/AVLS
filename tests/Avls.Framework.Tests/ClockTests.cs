@@ -201,7 +201,7 @@ public sealed class ClockTests
         var boundaries = result.Commits.Where(c => c.Source == "TimeBoundary").Select(c => c.Now).ToArray();
         Assert.Equal(new[] { S(3), S(5), S(5) + TimeSpan.FromTicks(1) }
             .Concat(Enumerable.Range(2, 9).Select(i => S(i * 5))).Append(S(60)), boundaries);
-        Assert.Equal("pabc" + new string('a', 9), client.Query<string>("clock.history").Result);
+        Assert.Equal("pabc" + new string('a', 9), client.Query(new("clock.history")).Result.GetString()!);
         Assert.Equal(0, (await app.AdvanceToAsync(S(60))).Steps);
     }
 
@@ -219,10 +219,10 @@ public sealed class ClockTests
         await Barrier(probe, app, 60);
         Assert.Equal(5, app.AutomaticBudgetExhaustions);
         var client = app.Client("observer");
-        Assert.Equal("abc" + new string('a', 9), client.Query<string>("clock.history").Result);
+        Assert.Equal("abc" + new string('a', 9), client.Query(new("clock.history")).Result.GetString()!);
         app.Pause();
         clock.Elapse(600, false);
-        Assert.Equal(CallStatus.Committed, (await client.ExecuteAsync("clock.planned")).Status);
+        Assert.Equal(CallStatus.Committed, (await client.ExecuteAsync(new("clock.planned"))).Status);
         Assert.Equal(S(60), app.Now);
         app.Resume();
         clock.Elapse(10, false);
@@ -232,7 +232,7 @@ public sealed class ClockTests
         Assert.Throws<ArgumentOutOfRangeException>(() => app.SetSpeed(double.PositiveInfinity));
         await Task.WhenAll(app.StopAsync(), app.StopAsync());
         Assert.True(app.ClockCompletion.IsCompletedSuccessfully);
-        Assert.Equal(CallStatus.Closed, (await client.ExecuteAsync("clock.planned")).Status);
+        Assert.Equal(CallStatus.Closed, (await client.ExecuteAsync(new("clock.planned"))).Status);
         await Assert.ThrowsAsync<InvalidOperationException>(() => app.StartAsync());
     }
 

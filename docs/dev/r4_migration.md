@@ -12,7 +12,7 @@
 |`RegisterTool`、手写 Args/Schema 与导出编号|`RegisterTransaction / RegisterQuery` 后对同一 Handle 执行 `Export` 和 `GrantAccess`。插件使用 [Transaction]、[Query]、[Export]、[AvailableWhen]|公开须有说明及公开参数描述。触发模式各自授权，持有句柄不会授权。|
 |ExecuteExport、ScheduleExport、InvokeExport、QueryExport|`Execute / Schedule / Invoke / Query` 统一使用句柄和编码值|同所有者也检查动态可用性。原先有意豁免的逻辑应显式拆为私有动作。|
 |双提交、双等待者和双结果|`SubmitExecuteAsync / SubmitScheduleAsync`，单个 ExecuteReceipt 和 QueryReceipt|先读状态，检查 HasResult。接纳工作号与实际结算分开，嵌套结果暂定。|
-|依赖发现时的公共工具名称|应用只分发 `CapabilityClient`，`Discover` 返回带版本与模式的协议。`ExecuteJsonAsync / QueryJson` 由绑定客户端调用|发现后可用性可变化，模型不能指定身份。参数是 JSON 对象，无参传 `{}`，成功 void 的结果是 JSON null。|
+|依赖发现时的公共工具名称|应用只分发 `CapabilityClient`，`Discover` 返回带版本与模式的协议。`ExecuteAsync / Query` 由绑定客户端调用|发现后可用性可变化，模型不能指定身份。参数是 JSON 对象，无参传 `{}`，成功 void 的结果是 JSON null。|
 |自行驱动每分钟采样|应用选择手动、实时、加速时钟，插件声明 `Linear / Model / Predict`|求解首个交叉 tick，演化从 Before 读取，离散写入在事务内主动协调。|
 
 原始二进制接入见 [DeviceWire](../../samples/Avls.DeviceSimulation/DeviceWire.cs) 和 [Execution](execution_dev_doc.md)。业务插件参见 [SDK](framework_dev_doc.md)、[生成器诊断](framework_generators_dev_doc.md) 与 [生命原型](life_examples.md)。

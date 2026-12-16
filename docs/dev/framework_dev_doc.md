@@ -27,7 +27,7 @@ flowchart TD
 |---|---|
 |`IAvlsPlugin`|生成器实现 Declare，业务 Configure 只补充依赖、模型或授权。普通事务参数由生成器归并。|
 |`StateRef<T>`|本地名、说明、初值字节和受控契约。Define 立即封存初值，不绑定运行时。不得把业务可变字段当作权威状态。|
-|`CapabilityRef<TArgs,TResult>`|名称与版本的静态契约，调用者也可按全名提交匿名参数对象。没有权限位。|
+|`CapabilityRef`|名称与版本的静态契约，调用者也可按全名提交匿名参数对象。没有权限位。|
 |`Bindings`|本实例私有的名字、种类、版本、契约和句柄映射。冻结后只读，能力发现只投影本次内核发现结果。|
 |`PluginReadContext / PluginQueryContext`|受限状态和当前时刻，查询可嵌套只读调用。只在本次同步回调的当前线程有效。|
 |`PluginTransactionContext`|读 Before、写本地符号、Invoke、Schedule、Reject、Discover。Origin 是最初来源，Caller 是本帧直接调用者，Owner 是当前插件。|
@@ -56,15 +56,22 @@ flowchart TD
 4. 每次 Get 都产生独立业务值，Set 立即编码。内部查询读当前草稿，外部查询读已提交根。嵌套调用的成功只代表当前帧结束。上下文内编解码错误会通过 FailProtocol 标记违规，即使业务捕获异常也不能发布半成品。
 5. 外部宿主调用 Client 时固定身份，仅交付该客户端。严格模型经 [受限适配器](life_r41.md) 获得固定工具和已感知事实。受信适配器保管客户端，禁止向模型转交原始 Discover 元数据和执行回执。每次由内核复核授权、动态条件及实际状态。不得向模型传递应用对象、句柄、调用者选择器或未过滤异常。
 
+### 跨插件调用迁移
+
+- 调用方使用 `ctx.Invoke(new("clinic.register", "1.0"), new { session = "am" })`。动态发现时使用 `new CapabilityRef(tool.Name, tool.Version)`。同一套参数编码支持匿名对象、受支持的 DTO、JsonElement 或显式包装的原始文本 `new JsonArguments(text)`。普通字符串保持字符串含义。
+- 直接读取 `receipt.Result.GetProperty("number").GetInt32()`。也可用 `receipt.Result.ReadAs<LocalReceipt>()` 在本地严格检查并构造副本。无需引用对方类型。先检查回执与空值，局部映射不产生新的调用，外部映射失败不能撤销已提交的执行。
+- 原有泛型调用、Try 系列调用和 JSON 专用入口合并。必要 Invoke 前置失败拒绝根，必要 Query 失败抛异常。显式选择 `failure: FailureMode.Optional` 只改变前置失败处理。子处理器 Reject 和协议故障仍向外传播。业务返回 false 仍属于成功调用。
+- `RequireCommand("clinic.register")` 与 `RequireQuery("clinic.status")` 核对存在、版本、模式与授权。需要提前锁定结构时使用泛型依赖声明，输入和输出均按规范化契约比较。状态读取维持原有类型检查。
+
 ## 4. 接口与失败矩阵
 
 |入口|语义|失败处理|
 |---|---|---|
 |`AddPlugin / AddPrincipal / Build`|按安装顺序固定身份，默认版本 1.0，跨主体操作先标记 [Export] 再 Grant|重名、重复状态、非法授权、缺必需依赖、已安装但版本不符，拒绝装配|
-|`Require / Optional / Grant / GrantRead`|精确版本、最小操作集，状态只授予插件读取|未装的可选依赖在 TryInvoke 时返回 NotAvailable。未知外部主体不能签发客户端|
+|`Require / Optional / Grant / GrantRead`|精确版本、最小操作集，状态只授予插件读取|未装的可选依赖在可选调用时返回 NotAvailable。未知外部主体不能签发客户端|
 |`States.Get / GetBefore / Set`|本地 StateRef 或只读全名，Set 只接收 StateRef|无权限、失效帧、错误类型或非法写入使当前回调失败|
-|`TryInvoke / Invoke / Query`|按名字或支持的静态引用同步访问|必要 Invoke 无结果时 Reject。对可选公开操作检查 TryInvoke 状态，处理 Unauthorized、InvalidInput、NotAvailable|
-|`ExecuteAsync / Query / ExecuteJsonAsync / QueryJson`|检查 Status 和 HasResult，再读 Result。JSON 返回原始结果文本|未知名字、私有能力不泄露目录。编码失败 InvalidInput，接纳失败可返回 Rejected，回调错误 Faulted|
+|`Invoke / Query`|按名称和版本引用同步访问|必要 Invoke 无结果时 Reject。对可选公开操作显式传入 FailureMode.Optional 并检查状态，处理 Unauthorized、InvalidInput、NotAvailable|
+|`ExecuteAsync / Query`|检查 Status 和 HasResult，再读 Result。返回独立 JsonElement|未知名字、私有能力不泄露目录。编码失败 InvalidInput，接纳失败可返回 Rejected，回调错误 Faulted|
 |`ScheduleAsync`|绝对时刻，仅确认接纳，回执工作号只作关联|过去时间拒绝，执行时重新检查，不能把接纳当作完成|
 |`StartAsync / AdvanceToAsync / StopAsync`|手动推进返回本次提交。关闭停止新请求，释放租约后逆序清理|手动步数或提交数耗尽可再次推进同一目标。同刻限制须先解除。自动故障由 ClockCompletion 暴露。停止收集清理异常，已停止不可重启|
 
@@ -96,8 +103,8 @@ using Avls.Framework;
 await using var app = AvlsApplication.CreateBuilder().UseManualClock()
     .AddPrincipal("console").AddPlugin<CounterPlugin>().Build();
 await app.StartAsync();
-var reply = await app.Client("console").ExecuteAsync<int>("counter.add", new { delta = 2 });
-if (!reply.HasResult || reply.Result != 2) throw new InvalidOperationException();
+var reply = await app.Client("console").ExecuteAsync(new("counter.add"), new { delta = 2 });
+if (!reply.HasResult || reply.Result.GetInt32() != 2) throw new InvalidOperationException();
 
 /// <summary>通过授权入口累加私有状态。</summary>
 [Plugin("counter")]
@@ -129,8 +136,8 @@ await using var limited = AvlsApplication.CreateBuilder().UseManualClock()
     .WithRuntimeLimits(maxSameInstantWork: 1).AddPrincipal("console").AddPlugin<CounterPlugin>().Build();
 await limited.StartAsync();
 var client = limited.Client("console");
-await client.ExecuteAsync<int>("counter.add", new { delta = 1 });
-var second = await client.ExecuteAsync<int>("counter.add", new { delta = 1 });
+await client.ExecuteAsync(new("counter.add"), new { delta = 1 });
+var second = await client.ExecuteAsync(new("counter.add"), new { delta = 1 });
 if (limited.Blocked is not { } blocked || second.Work is not { } work ||
     client.Inspect(work) != WorkState.Pending) throw new InvalidOperationException();
 var resumed = await limited.RecoverAsync(blocked, 1);

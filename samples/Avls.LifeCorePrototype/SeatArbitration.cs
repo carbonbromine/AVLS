@@ -104,7 +104,7 @@ public sealed partial class AlicePlugin : IAvlsPlugin
     public void Configure(PluginBuilder builder) => Appointment.Register(builder);
 
     [Transaction("arrive", Modes = Access.Predict)]
-    private void Arrive(PluginTransactionContext ctx) => ctx.Invoke("seat.claim");
+    private void Arrive(PluginTransactionContext ctx) => ctx.Invoke(new("seat.claim"));
 }
 
 /// <summary>第二位独立客人。</summary>
@@ -116,5 +116,5 @@ public sealed partial class BobPlugin : IAvlsPlugin
     public void Configure(PluginBuilder builder) => Appointment.Register(builder);
 
     [Transaction("arrive", Modes = Access.Predict)]
-    private void Arrive(PluginTransactionContext ctx) => ctx.Invoke("seat.claim");
+    private void Arrive(PluginTransactionContext ctx) => ctx.Invoke(new("seat.claim"));
 }

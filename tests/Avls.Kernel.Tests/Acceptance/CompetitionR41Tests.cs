@@ -110,12 +110,12 @@ public sealed class CompetitionR41Tests
         await using var app = AvlsApplication.CreateBuilder().UseManualClock()
             .AddPrincipal("events").AddPrincipal("audit").AddPlugin(new Broken(kind)).Build();
         await app.StartAsync();
-        var receipt = await app.Client("events").ExecuteAsync("fault.step");
+        var receipt = await app.Client("events").ExecuteAsync(new("fault.step"));
         Assert.Equal(CallStatus.Faulted, receipt.Status);
         Assert.Equal(CallStatus.Faulted, (await app.AdvanceToAsync(TimeSpan.FromMinutes(1))).Status);
         Assert.Equal(TimeSpan.Zero, app.Now);
-        var read = app.Client("audit").Query<int>("fault.read");
+        var read = app.Client("audit").Query(new("fault.read"));
         Assert.Equal(CallStatus.Succeeded, read.Status);
-        Assert.Equal(0, read.Result);
+        Assert.Equal(0, read.Result.GetInt32());
     }
 }

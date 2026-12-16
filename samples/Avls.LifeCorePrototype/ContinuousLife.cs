@@ -105,7 +105,7 @@ internal sealed class WriterSession(CapabilityClient writer, Func<TimeSpan> nowI
     public IReadOnlyList<string> Tools { get; } = Array.AsReadOnly<string>(["mind.observe", "mind.submit"]);
 
     /// <inheritdoc/>
-    public SubjectiveView? Observe() => writer.Query<SubjectiveView>("mind.observe").Result;
+    public SubjectiveView? Observe() => writer.Query(new("mind.observe")).Result.ReadAs<SubjectiveView>();
 
     private bool Settled(Attempt item) => item.Answer.Task.IsCompleted &&
         (item.Work is null || writer.Inspect(item.Work) is WorkState.Committed or WorkState.Rejected or WorkState.Cancelled);
@@ -167,7 +167,7 @@ internal sealed class WriterSession(CapabilityClient writer, Func<TimeSpan> nowI
         try
         {
             Interlocked.Increment(ref _forwarded);
-            var result = await writer.ExecuteAsync("mind.submit",
+            var result = await writer.ExecuteAsync(new("mind.submit"),
                 new { turn = intent.Turn, key = intent.Key, action = intent.Action, target = intent.Target });
             // 已回送明确终态时可安全进入有限保留期。其余有工作号的请求若证据过期，保持封闭。
             if (result.Status is not (CallStatus.Committed or CallStatus.Rejected))

@@ -64,7 +64,7 @@ public enum CallStatus
     Accepted,
     /// <summary>调用或业务被拒绝。</summary>
     Rejected,
-    /// <summary>输入格式或结果类型不匹配。</summary>
+    /// <summary>输入不符合契约。</summary>
     InvalidInput,
     /// <summary>动态条件不成立。</summary>
     NotAvailable,
@@ -86,7 +86,7 @@ public enum CallStatus
 /// <param name="Revision">结算、读取或拟提交版本。</param>
 /// <param name="Now">逻辑时刻。</param>
 /// <param name="HasResult">区分成功空值和缺失结果。</param>
-/// <param name="Result">解码后的独立对象，或原始接口的 JSON 文本。</param>
+/// <param name="Result">调用和查询返回独立的只读 JSON 值，成功空值为 JSON null。</param>
 /// <param name="WorkId">已签发的工作序号。</param>
 /// <param name="Code">可公开的业务拒绝码。</param>
 /// <param name="AdmissionRevision">已接纳工作所在的版本。</param>
@@ -117,11 +117,22 @@ public sealed record CapabilityContract(string Name, string Description, string 
     string OutputSchema, string Version, Access Modes, long Revision, TimeSpan Now);
 
 /// <summary>不含运行身份的静态能力符号。</summary>
-/// <typeparam name="TArgs">可编码为入参对象的调用端记录。</typeparam>
-/// <typeparam name="TResult">目标结果类型。</typeparam>
 /// <param name="Name">全限定或本地名称。</param>
 /// <param name="Version">要求匹配的提供者版本。</param>
-public sealed record CapabilityRef<TArgs, TResult>(string Name, string Version = "1.0");
+public sealed record CapabilityRef(string Name, string Version = "1.0");
+
+/// <summary>嵌套调用的前置失败策略。子处理器拒绝和协议故障始终向外传播。</summary>
+public enum FailureMode
+{
+    /// <summary>事务前置失败拒绝根，查询前置失败抛出异常。</summary>
+    Required,
+    /// <summary>让调用者检查公开的前置失败回执。</summary>
+    Optional
+}
+
+/// <summary>明确标记尚未解析的 JSON 参数文本，普通字符串始终作为字符串值编码。</summary>
+/// <param name="Text">保留原始字段和数字词法以供严格验证。</param>
+public sealed record JsonArguments(string Text);
 
 /// <summary>只向已获读取授权的插件投影的状态描述。</summary>
 /// <param name="Name">状态全名。</param>

@@ -115,7 +115,7 @@ public sealed partial class VectorAttentionPlugin : IAvlsPlugin
                 (executive < need.Executive && (entry.Minimum <= 0 || executive < entry.Minimum)))
             {
                 // 2. 不能安全执行时同步停止 Work。恢复容量不能越过显式暂停锁。
-                if (entry.Id == "work") ctx.Invoke("work.pause");
+                if (entry.Id == "work") ctx.Invoke(new("work.pause"));
                 next.Add(entry with { Allocated = default, Mode = ActivityMode.Paused, Locked = entry.Id == "work" });
                 continue;
             }
@@ -162,7 +162,7 @@ public sealed partial class WorldPlugin : IAvlsPlugin
     private void CloseRoad(PluginTransactionContext ctx)
     {
         ctx.States.Set(State, ctx.States.Get(State) with { RoadClosed = true });
-        ctx.Invoke("travel.detour", new { remaining = 12d, speed = 0.5 });
+        ctx.Invoke(new("travel.detour"), new { remaining = 12d, speed = 0.5 });
     }
 
     [Transaction("close_stop", Modes = Access.Schedule, Description = "关闭甲站并切换下一站。")]
@@ -170,7 +170,7 @@ public sealed partial class WorldPlugin : IAvlsPlugin
     private void CloseStop(PluginTransactionContext ctx)
     {
         ctx.States.Set(State, ctx.States.Get(State) with { StopAClosed = true });
-        ctx.Invoke("travel.close_stop");
+        ctx.Invoke(new("travel.close_stop"));
     }
 
     [Transaction("weather", Modes = Access.Execute, Description = "登记不影响路线的天气事件。")]
@@ -348,8 +348,8 @@ public sealed partial class TravelPlugin : IAvlsPlugin
             Route = trip.Route with { Location = "Clinic", Phase = TravelPhase.ArrivedAtClinic, RemainingKm = 0, SpeedKmPerMin = 0 },
             ClinicArrivedAt = ctx.Now.Ticks
         });
-        ctx.Invoke("attention.enter_clinic");
-        ctx.Invoke("health.begin_recovery");
+        ctx.Invoke(new("attention.enter_clinic"));
+        ctx.Invoke(new("health.begin_recovery"));
     }
 
     [Query("get_route_status", Description = "检查当前路线代次与可用站点。")]

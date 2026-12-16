@@ -97,6 +97,6 @@ public static class SevenDaySimulation
         var result = await app.AdvanceToAsync(TimeSpan.FromDays(7));
         if (result.Status != CallStatus.Succeeded || app.Now != TimeSpan.FromDays(7))
             throw new InvalidOperationException("七天仿真没有抵达预期终点。");
-        return client.Query<EventCounts>("week.read").Result ?? throw new InvalidOperationException("查询七天结果失败。");
+        return client.Query(new("week.read")).Result.ReadAs<EventCounts>() ?? throw new InvalidOperationException("查询七天结果失败。");
     }
 }

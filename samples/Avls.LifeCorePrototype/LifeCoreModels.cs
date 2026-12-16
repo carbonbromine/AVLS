@@ -149,7 +149,7 @@ public sealed partial class PlannerPlugin(List<ActivityEntry> initial, double ca
             EffectiveCapacity = Math.Max(0, capacity + plan.Effects.Sum(e => e.Capacity)),
             EffectiveCognition = Math.Max(0, cognitive + plan.Effects.Sum(e => e.Cognition))
         });
-        ctx.Invoke("replan");
+        ctx.Invoke(new("replan"));
     }
 
     [Transaction("replan", Description = "重算所有活动可行份额。")]
@@ -159,7 +159,7 @@ public sealed partial class PlannerPlugin(List<ActivityEntry> initial, double ca
         var plan = ctx.States.Get(_plan);
         var entries = AllocationRules.Allocate(ctx.States.Get<List<ActivityEntry>>("behavior.activities"), plan.EffectiveCapacity);
         ctx.States.Set(_plan, plan with { Allocations = AllocationRules.Shares(entries) });
-        ctx.Invoke("behavior.apply_plan", new { entries });
+        ctx.Invoke(new("behavior.apply_plan"), new { entries });
     }
 
     [Query("inspect", Description = "核对容量与活动承诺。")]
@@ -247,7 +247,7 @@ public sealed partial class BehaviorPlugin(List<ActivityEntry> initial, bool spo
     private void SaveAndReplan(PluginTransactionContext ctx, List<ActivityEntry> entries)
     {
         ctx.States.Set(_activities, entries);
-        ctx.Invoke("attention.replan");
+        ctx.Invoke(new("attention.replan"));
     }
 
     [Transaction("apply_plan", Description = "接收注意力模块给出的新计划。")]
@@ -312,7 +312,7 @@ public sealed partial class SportsPlugin : IAvlsPlugin
     [Export]
     private void Fatigue(PluginTransactionContext ctx)
     {
-        ctx.Invoke("behavior.register", new { definition = new ActivityDefinition("sports", 2, 25, 15) });
-        ctx.Invoke("attention.apply", new { key = "sports.fatigue", delta = -15, cognition = 0 });
+        ctx.Invoke(new("behavior.register"), new { definition = new ActivityDefinition("sports", 2, 25, 15) });
+        ctx.Invoke(new("attention.apply"), new { key = "sports.fatigue", delta = -15, cognition = 0 });
     }
 }

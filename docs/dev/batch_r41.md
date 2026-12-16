@@ -7,7 +7,7 @@
 ```mermaid
 flowchart LR
     SDK[PluginTransactionContext] --> CTX[TransactionContext]
-    SDK --> QR[PluginQueryContext.TryQuery]
+    SDK --> QR[PluginQueryContext.Query]
     QR --> K1[DispatchExtensions / QueryContext]
     K1 --> REG[TransactionRegistry]
     CTX --> S[TransactionSession]
@@ -61,8 +61,8 @@ flowchart LR
 | 插件事务 `Cancel(WorkRef)` | 移除返回真，已完成、撤销或回滚返回假 | 跨实例引用或无权操作使根投毒 |
 | 插件事务 `BindReservation(WorkRef)` | 对有权取消的待处理工作签发凭据 | 无效引用、已离表或无权操作均为错误 |
 | 插件事务 `CancelReservation(string)` | 实际移除返回真 | 损坏、跨实例、已完成或重复凭据返回假。有效凭据未获权限仍投毒 |
-| 插件查询、事务 `TryQuery<T>(string, object?)` | `Succeeded` 带结果。显式可选插件缺失或动态关闭返回 `NotAvailable` | 未知名称、类型不符、无权访问统一 `Unauthorized`。参数与契约不匹配可得 `InvalidInput`。编码、处理器或视图协议失败仍向外传播 |
-| 原有 `Query<T>`、`TryInvoke<T>` | 必需查询成功才返回值。子处理器可正常返回领域失败并提交已发生的成本 | 必需查询不可用仍抛错。进入子处理器后的 `Reject` 拒绝整根，不能作为调用前不可用来降级 |
+| 插件查询、事务 `Query(target, failure: FailureMode.Optional)` | `Succeeded` 带结果。显式可选插件缺失或动态关闭返回 `NotAvailable` | 未知名称、无权访问统一 `Unauthorized`。参数与契约不匹配可得 `InvalidInput`。编码、处理器或视图协议失败仍向外传播 |
+| `Query`、`Invoke` | 必需查询成功才返回值。子处理器可正常返回领域失败并提交已发生的成本 | 必需查询不可用仍抛错。进入子处理器后的 `Reject` 拒绝整根，不能作为调用前不可用来降级 |
 
 容量对照使用默认 4096 槽位和两项批次。已有 4094 项时，父工作结算后观测 4096 项，两个子工作执行后恢复到 4094。已有 4095 项时父工作正常处理容量失败，结算后仍为 4095。已有 4096 项时外部父工作无法接纳，不会进入批量接口，也无工作号。
 
@@ -83,7 +83,7 @@ using Avls.Framework;
 await using var bookings = AvlsApplication.CreateBuilder().UseManualClock()
     .AddPrincipal("operator").AddPlugin(new BatchHandbook()).Build();
 await bookings.StartAsync();
-var booked = await bookings.Client("operator").ExecuteAsync("bookings.start");
+var booked = await bookings.Client("operator").ExecuteAsync(new("bookings.start"));
 if (booked.Status != CallStatus.Committed || bookings.PendingWorkCount != 1)
     throw new InvalidOperationException("预期只保留第一项工作。");
 

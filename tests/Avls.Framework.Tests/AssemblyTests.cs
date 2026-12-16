@@ -56,7 +56,7 @@ internal sealed partial class Provider : IAvlsPlugin
     [Transaction("bad", Modes = Access.Execute, Description = "返回违反数值协议的结果"), Export]
     private double Bad(PluginTransactionContext ctx)
     {
-        ctx.Invoke<int>("add", new { item = 4 });
+        ctx.Invoke(new("add"), new { item = 4 });
         ctx.Schedule("add", ctx.Now, new { item = 5 });
         return double.NaN;
     }
@@ -65,7 +65,7 @@ internal sealed partial class Provider : IAvlsPlugin
     private void InvalidArgs(PluginTransactionContext ctx)
     {
         ctx.States.Set(Visible, 4);
-        try { ctx.TryInvoke<int>("add", new { item = double.PositiveInfinity }); }
+        try { ctx.Invoke(new("add"), new { item = double.PositiveInfinity }, failure: FailureMode.Optional); }
         catch (Exception) { /* 验证即使吞掉异常也不发布此前的写入。 */ }
     }
 
@@ -105,8 +105,8 @@ internal sealed partial class Consumer(string version = "1.0", bool invalid = fa
     {
         Escaped = ctx;
         Assert.Equal("writer", ctx.Origin);
-        Assert.Equal(CallStatus.NotAvailable, ctx.TryInvoke<int>("absent.unknown").Status);
-        var count = ctx.Invoke(new CapabilityRef<AddReading, int>("provider.add"), new(6));
+        Assert.Equal(CallStatus.NotAvailable, ctx.Invoke(new("absent.unknown"), failure: FailureMode.Optional).Status);
+        var count = ctx.Invoke(new CapabilityRef("provider.add"), new AddReading(6)).Result.GetInt32();
         if (rollback) ctx.Reject("ROLLBACK", "事务主动撤回。");
         return count;
     }
@@ -149,24 +149,24 @@ public sealed class AssemblyTests
         var denied = app.Client("reader");
         Assert.Empty(denied.Discover());
         Assert.Throws<UnauthorizedAccessException>(() => app.Client("provider"));
-        Assert.Equal(denied.QueryJson("unknown", "{}").Status, denied.QueryJson("provider.read", "{}").Status);
-        Assert.Equal((await denied.ExecuteJsonAsync("unknown", "{}")).Status,
-            (await denied.ExecuteJsonAsync("provider.add", "{\"item\":3}")).Status);
-        Assert.Equal(3, writer.Query<int>("consumer.inspect").Result);
-        Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync<int>("consumer.invoke", new { rollback = true })).Status);
-        Assert.Equal([1], writer.Query<Basket>("provider.read").Result.Values);
-        Assert.Equal(2, (await writer.ExecuteAsync<int>("consumer.invoke", new { rollback = false })).Result);
-        var detached = writer.Query<Basket>("provider.read").Result;
+        Assert.Equal(denied.Query(new("unknown")).Status, denied.Query(new("provider.read")).Status);
+        Assert.Equal((await denied.ExecuteAsync(new("unknown"), new JsonArguments("{}"))).Status,
+            (await denied.ExecuteAsync(new("provider.add"), new JsonArguments("{\"item\":3}"))).Status);
+        Assert.Equal(3, writer.Query(new("consumer.inspect")).Result.GetInt32());
+        Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync(new("consumer.invoke"), new { rollback = true })).Status);
+        Assert.Equal([1], writer.Query(new("provider.read")).Result.ReadAs<Basket>().Values);
+        Assert.Equal(2, (await writer.ExecuteAsync(new("consumer.invoke"), new { rollback = false })).Result.GetInt32());
+        var detached = writer.Query(new("provider.read")).Result.ReadAs<Basket>();
         detached.Values.Add(999);
-        Assert.Equal([1, 6], writer.Query<Basket>("provider.read").Result.Values);
+        Assert.Equal([1, 6], writer.Query(new("provider.read")).Result.ReadAs<Basket>().Values);
         Assert.Throws<InvalidOperationException>(() => plugin.Escaped!.States.Discover());
-        var symbol = new CapabilityRef<AddReading, int>("provider.add");
-        Assert.Equal(3, (await writer.ExecuteAsync(symbol, new(8))).Result);
-        Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync(symbol with { Version = "2" }, new(9))).Status);
+        var symbol = new CapabilityRef("provider.add");
+        Assert.Equal(3, (await writer.ExecuteAsync(symbol, new AddReading(8))).Result.GetInt32());
+        Assert.Equal(CallStatus.Rejected, (await writer.ExecuteAsync(symbol with { Version = "2" }, new AddReading(9))).Status);
         Assert.Equal(CallStatus.Accepted, (await writer.ScheduleAsync("provider.add", TimeSpan.FromSeconds(1), new { item = 10 })).Status);
         await app.AdvanceToAsync(TimeSpan.FromSeconds(2));
-        Assert.Equal([1, 6, 8, 10], writer.Query<Basket>("provider.read").Result.Values);
-        Assert.Equal([1], other.Client("writer").Query<Basket>("provider.read").Result.Values);
+        Assert.Equal([1, 6, 8, 10], writer.Query(new("provider.read")).Result.ReadAs<Basket>().Values);
+        Assert.Equal([1], other.Client("writer").Query(new("provider.read")).Result.ReadAs<Basket>().Values);
         Assert.Equal(TimeSpan.Zero, other.Now);
         Assert.Equal(0, other.Revision);
     }
@@ -188,13 +188,13 @@ public sealed class AssemblyTests
             "{\"item\":1,\"$type\":\"System.String\"}", new string('[', 20) + new string(']', 20), new string(' ', 65537) };
         foreach (var json in invalid)
         {
-            var receipt = await client.ExecuteJsonAsync(contract.Name, json);
+            var receipt = await client.ExecuteAsync(new(contract.Name), new JsonArguments(json));
             Assert.True(receipt.Status is CallStatus.InvalidInput or CallStatus.Rejected);
             Assert.False(receipt.HasResult);
             Assert.Null(receipt.WorkId);
         }
         Assert.Equal(0, app.Revision);
-        Assert.Equal("1", (await client.ExecuteJsonAsync(contract.Name, "{\"item\":0}")).Result);
+        Assert.Equal(1, (await client.ExecuteAsync(new(contract.Name), new JsonArguments("{\"item\":0}"))).Result.GetInt32());
     }
 
     /// <summary>捕获非法状态写入或返回非法结果时，嵌套修改和衍生工作均不得发布。</summary>
@@ -208,12 +208,12 @@ public sealed class AssemblyTests
         await using var app = Create(new([1]), new());
         await app.StartAsync();
         var client = app.Client("writer");
-        var failed = await client.ExecuteJsonAsync("provider." + operation, "{}");
+        var failed = await client.ExecuteAsync(new("provider." + operation), new JsonArguments("{}"));
         Assert.Equal(CallStatus.Faulted, failed.Status);
         Assert.False(failed.HasResult);
         Assert.Equal(1, app.Revision);
         Assert.Equal(1, app.PendingWorkCount);
-        Assert.Equal([1], client.Query<Basket>("provider.read").Result.Values);
-        Assert.Equal(3, client.Query<int>("consumer.inspect").Result);
+        Assert.Equal([1], client.Query(new("provider.read")).Result.ReadAs<Basket>().Values);
+        Assert.Equal(3, client.Query(new("consumer.inspect")).Result.GetInt32());
     }
 }

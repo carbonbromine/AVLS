@@ -221,8 +221,8 @@ internal sealed class ContractNode
             ["type"] = _nullable && _kind != "null" ? new JsonArray(_kind, "null") : JsonValue.Create(_kind)
         };
         if (!forBinding && !string.IsNullOrWhiteSpace(_description)) schema["description"] = _description;
-        // 区间相同的 int 与 long 仍是不同的输入契约。数值宽度仅供受信装配检查，不改变公开 Schema。
-        if (forBinding && _kind is "integer" or "number") schema["x-number-type"] = _type.Name;
+        // 区间相同的 int 与 long 仍是不同的输入契约。公开描述与装配校验共用数值宽度。
+        if (_kind is "integer" or "number") schema["x-number-type"] = _type.Name;
         if (_unit is not null) schema["x-unit"] = _unit;
         switch (_kind)
         {

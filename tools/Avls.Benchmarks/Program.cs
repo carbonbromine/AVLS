@@ -163,16 +163,16 @@ internal static class Program
             {
                 if (i == 0) start = GC.GetTotalAllocatedBytes(precise: true);
                 long tick = Stopwatch.GetTimestamp();
-                var receipt = await client.ExecuteAsync<int>("meter_00.relay", request);
+                var receipt = await client.ExecuteAsync(new("meter_00.relay"), request);
                 if (i >= 0) samples.Add(Stopwatch.GetElapsedTime(tick).TotalMicroseconds);
                 Check(rollback ? receipt.Status == CallStatus.Rejected && receipt.Code == "ROLLBACK" :
-                    receipt.Status == CallStatus.Committed && receipt.Result == depth, "调用链结算异常");
+                    receipt.Status == CallStatus.Committed && receipt.Result.GetInt32() == depth, "调用链结算异常");
             }
             bytes += GC.GetTotalAllocatedBytes(precise: true) - start;
             for (int i = 0; i < depth; i++)
             {
-                var query = client.Query<long>($"meter_{i:D2}.inspect");
-                Check(query.HasResult && query.Result == (rollback ? 0 : Samples + Warmup), "调用链状态不原子");
+                var query = client.Query(new($"meter_{i:D2}.inspect"));
+                Check(query.HasResult && query.Result.GetInt64() == (rollback ? 0 : Samples + Warmup), "调用链状态不原子");
             }
         }
         Print($"chain depth={depth} rollback={rollback}", samples, bytes);

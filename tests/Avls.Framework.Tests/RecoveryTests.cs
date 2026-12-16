@@ -3,6 +3,7 @@
 // 文件职责：用受控脉冲和有限工作验证 A01–A06 的预算、恢复代次、关停、权限及历史截断。
 // ============================================================================
 
+using System.Text.Json;
 using System.ComponentModel;
 using Avls.Hosting;
 using Avls.Kernel.Runtime.Execution;
@@ -87,7 +88,7 @@ public sealed class RecoveryTests
             Assert.Equal(BudgetLimit.SameInstant, result.Limit);
             Assert.Equal(1, result.RemainingDue);
             Assert.Equal(target, result.Target);
-            Assert.Equal(256, client.Query<int>("meter.count").Result);
+            Assert.Equal(256, client.Query(new("meter.count")).Result.GetInt32());
             Assert.Equal(WorkState.Pending, client.Inspect(last));
             var block = Assert.IsType<WorkBlock>(app.Blocked);
             Assert.Equal(TimeSpan.FromSeconds(1), block.Instant);
@@ -96,7 +97,7 @@ public sealed class RecoveryTests
         }
         Assert.Equal(CallStatus.Succeeded, result.Status);
         Assert.Equal(target, app.Now);
-        Assert.Equal(count, client.Query<int>("meter.count").Result);
+        Assert.Equal(count, client.Query(new("meter.count")).Result.GetInt32());
         Assert.Equal(WorkState.Committed, client.Inspect(last));
         Assert.Equal(0, app.PendingWorkCount);
         Assert.Null(app.Blocked);
@@ -126,7 +127,7 @@ public sealed class RecoveryTests
         app.Resume();
         await Until(() => app.Now == block.Target);
         Assert.Equal(cancel ? WorkState.Cancelled : WorkState.Committed, client.Inspect(last));
-        Assert.Equal(cancel ? 256 : 257, client.Query<int>("meter.count").Result);
+        Assert.Equal(cancel ? 256 : 257, client.Query(new("meter.count")).Result.GetInt32());
         await app.StopAsync();
         Assert.True(app.ClockCompletion.IsCompletedSuccessfully);
     }
@@ -141,9 +142,9 @@ public sealed class RecoveryTests
         await using var app = Setup().Build();
         await app.StartAsync();
         var client = app.Client("owner");
-        Task<CallResult<VoidResult>> Run(int number) => decline
-            ? client.ExecuteAsync("meter.decline")
-            : client.ExecuteAsync("meter.hit", new { number });
+        Task<CallResult<JsonElement>> Run(int number) => decline
+            ? client.ExecuteAsync(new("meter.decline"))
+            : client.ExecuteAsync(new("meter.hit"), new { number });
         for (int i = 0; i < 256; i++)
             Assert.Equal(decline ? CallStatus.Rejected : CallStatus.Committed, (await Run(i)).Status);
         var task = Run(256);
@@ -203,7 +204,7 @@ public sealed class RecoveryTests
         await app.StartAsync();
         var c = app.Client("owner");
         var work = await Schedule(c, 1);
-        var full = await c.ExecuteAsync("meter.decline");
+        var full = await c.ExecuteAsync(new("meter.decline"));
         Assert.Null(full.Work);
         Assert.Equal(BudgetLimit.Pending, full.Limit);
         var result = await app.AdvanceToAsync(TimeSpan.FromSeconds(2));
@@ -238,7 +239,7 @@ public sealed class RecoveryTests
         var recovered = await app.RecoverAsync(app.Blocked!, 1);
         Assert.Equal(limit, recovered?.Limit);
         Assert.Equal(CallStatus.Succeeded, (await app.AdvanceToAsync(target)).Status);
-        Assert.Equal(2, c.Query<int>("meter.count").Result);
+        Assert.Equal(2, c.Query(new("meter.count")).Result.GetInt32());
         Assert.Equal(0, app.AutomaticBudgetExhaustions);
     }
 

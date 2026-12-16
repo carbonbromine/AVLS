@@ -103,7 +103,7 @@ public sealed class TransitionTests
         Assert.Equal(fault == 0 ? CallStatus.Succeeded : CallStatus.Faulted, result.Status);
         Assert.Equal(fault == 0 ? TimeSpan.FromSeconds(1) : TimeSpan.Zero, app.Now);
         Assert.Equal(fault == 0 ? 1 : 0, app.Revision);
-        if (fault == 0) Assert.Equal(1, app.Client("audit").Query<long>("production.read").Result);
+        if (fault == 0) Assert.Equal(1, app.Client("audit").Query(new("production.read")).Result.GetInt64());
         Assert.Throws<InvalidOperationException>(() => producer.Saved!.WrittenKeys);
         Assert.Throws<InvalidOperationException>(() => producer.Interval!.Duration);
     }

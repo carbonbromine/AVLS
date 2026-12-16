@@ -3,6 +3,7 @@
 // 文件职责：以独立应用实例验证 R4.1 C01–C03 的预约隔离和 E02 的可选查询、子事务语义。
 // ============================================================================
 
+using System.Text.Json;
 using System.ComponentModel;
 
 namespace Avls.Framework.Tests;
@@ -88,12 +89,11 @@ internal sealed partial class BatchProbe : IAvlsPlugin
     private bool Optional(PluginQueryContext ctx)
     {
         QueryFrame = ctx;
-        return ctx.TryQuery<int>("missing.value").Status == CallStatus.NotAvailable &&
-            ctx.TryQuery<int>("hidden").Status == CallStatus.NotAvailable &&
-            ctx.TryQuery<int>("unknown").Status == CallStatus.Unauthorized &&
-            ctx.TryQuery<int>("private.secret").Status == CallStatus.Unauthorized &&
-            ctx.TryQuery<string>("observe").Status == CallStatus.Unauthorized &&
-            ctx.TryQuery<int>("observe").HasResult;
+        return ctx.Query(new("missing.value"), failure: FailureMode.Optional).Status == CallStatus.NotAvailable &&
+            ctx.Query(new("hidden"), failure: FailureMode.Optional).Status == CallStatus.NotAvailable &&
+            ctx.Query(new("unknown"), failure: FailureMode.Optional).Status == CallStatus.Unauthorized &&
+            ctx.Query(new("private.secret"), failure: FailureMode.Optional).Status == CallStatus.Unauthorized &&
+            ctx.Query(new("observe"), failure: FailureMode.Optional).HasResult;
     }
 
     [Transaction("closed", Modes = Access.Invoke, Description = "动态不可用的子操作"), AvailableWhen(nameof(Closed)), Export]
@@ -110,12 +110,12 @@ internal sealed partial class BatchProbe : IAvlsPlugin
     [Transaction("attempt", Modes = Access.Execute, Consumable = true, Description = "观察可选调用与子事务拒绝"), Export]
     private bool Attempt(PluginTransactionContext ctx, [Description("是否拒绝整根")] bool reject)
     {
-        if (ctx.TryQuery<int>("missing.value").Status != CallStatus.NotAvailable ||
-            ctx.TryQuery<int>("hidden").Status != CallStatus.NotAvailable ||
-            ctx.TryInvoke<bool>("closed").Status != CallStatus.NotAvailable)
+        if (ctx.Query(new("missing.value"), failure: FailureMode.Optional).Status != CallStatus.NotAvailable ||
+            ctx.Query(new("hidden"), failure: FailureMode.Optional).Status != CallStatus.NotAvailable ||
+            ctx.Invoke(new("closed"), failure: FailureMode.Optional).Status != CallStatus.NotAvailable)
             ctx.Reject("unexpected", "未预期的分支");
         ctx.States.Set(Cost, ctx.States.Get(Cost) + 2);
-        return ctx.TryInvoke<bool>("child", new { reject }).Result;
+        return ctx.Invoke(new("child"), new { reject }, failure: FailureMode.Optional).Result.GetBoolean();
     }
 
     [Query("bad")]
@@ -127,8 +127,8 @@ internal sealed partial class BatchProbe : IAvlsPlugin
         ctx.States.Set(Cost, 500);
         try
         {
-            if (input) ctx.TryQuery<int>("observe", new { value = double.NaN });
-            else ctx.TryQuery<double>("bad");
+            if (input) ctx.Query(new("observe"), new { value = double.NaN }, failure: FailureMode.Optional);
+            else ctx.Query(new("bad"), failure: FailureMode.Optional);
         }
         catch (InvalidOperationException) { /* 即使插件主动吞掉异常，根也不得发布。 */ }
     }
@@ -154,9 +154,9 @@ public sealed class BatchSchedulingTests
     {
         await using var app = Create(new(), 1);
         await app.StartAsync();
-        var result = await app.Client("tester").ExecuteAsync<string>("batch.book");
+        var result = await app.Client("tester").ExecuteAsync(new("batch.book"));
         Assert.Equal(CallStatus.Committed, result.Status);
-        Assert.Equal(nameof(BatchStatus.CapacityExceeded), result.Result);
+        Assert.Equal(nameof(BatchStatus.CapacityExceeded), result.Result.GetString());
         Assert.Equal(0, app.PendingWorkCount);
     }
 
@@ -168,24 +168,24 @@ public sealed class BatchSchedulingTests
         await using var app = Create(plugin);
         await app.StartAsync();
         var client = app.Client("tester");
-        Assert.Equal(nameof(BatchStatus.Accepted), (await client.ExecuteAsync<string>("batch.book")).Result);
+        Assert.Equal(nameof(BatchStatus.Accepted), (await client.ExecuteAsync(new("batch.book"))).Result.GetString()!);
         Assert.Equal(1, app.PendingWorkCount);
         plugin.Replay = plugin.Captured;
-        async Task<CallResult<bool>> Cancel(int generation, bool rollback = false) =>
-            await client.ExecuteAsync<bool>("batch.cancel", new { generation, rollback });
+        async Task<CallResult<JsonElement>> Cancel(int generation, bool rollback = false) =>
+            await client.ExecuteAsync(new("batch.cancel"), new { generation, rollback });
         Assert.Equal(CallStatus.Rejected, (await Cancel(1, true)).Status);
         Assert.Equal(1, app.PendingWorkCount);
-        Assert.True((await Cancel(1)).Result);
-        Assert.False((await Cancel(1)).Result);
+        Assert.True((await Cancel(1)).Result.GetBoolean());
+        Assert.False((await Cancel(1)).Result.GetBoolean());
         Assert.Equal(0, app.PendingWorkCount);
 
-        Assert.Equal(nameof(BatchStatus.Accepted), (await client.ExecuteAsync<string>("batch.book")).Result);
-        Assert.False((await Cancel(1)).Result);
-        Assert.False((await client.ExecuteAsync<bool>("batch.replay")).Result);
+        Assert.Equal(nameof(BatchStatus.Accepted), (await client.ExecuteAsync(new("batch.book"))).Result.GetString()!);
+        Assert.False((await Cancel(1)).Result.GetBoolean());
+        Assert.False((await client.ExecuteAsync(new("batch.replay"))).Result.GetBoolean());
         Assert.Equal(1, app.PendingWorkCount);
         Assert.Equal(CallStatus.Succeeded, (await app.AdvanceToAsync(TimeSpan.FromSeconds(1))).Status);
-        Assert.Equal(1, client.Query<int>("batch.observe").Result);
-        Assert.False((await Cancel(2)).Result);
+        Assert.Equal(1, client.Query(new("batch.observe")).Result.GetInt32());
+        Assert.False((await Cancel(2)).Result.GetBoolean());
         Assert.Equal(0, app.PendingWorkCount);
     }
 
@@ -198,22 +198,22 @@ public sealed class BatchSchedulingTests
         await using var a = Create(first);
         await using var b = Create(second);
         await Task.WhenAll(a.StartAsync(), b.StartAsync());
-        Assert.Equal(nameof(BatchStatus.Accepted), (await a.Client("tester").ExecuteAsync<string>("batch.book")).Result);
+        Assert.Equal(nameof(BatchStatus.Accepted), (await a.Client("tester").ExecuteAsync(new("batch.book"))).Result.GetString()!);
         var client = b.Client("tester");
-        Assert.Equal(nameof(BatchStatus.Accepted), (await client.ExecuteAsync<string>("batch.book")).Result);
+        Assert.Equal(nameof(BatchStatus.Accepted), (await client.ExecuteAsync(new("batch.book"))).Result.GetString()!);
         Assert.Equal(first.Escaped!.Serial, second.Escaped!.Serial);
         Assert.NotEqual(first.Captured, second.Captured);
         string altered = (second.Captured[0] == '0' ? "1" : "0") + second.Captured[1..];
         foreach (var invalid in new[] { first.Captured, altered, second.Escaped.Serial.ToString(), "" })
         {
             second.Replay = invalid;
-            var replay = await client.ExecuteAsync<bool>("batch.replay");
+            var replay = await client.ExecuteAsync(new("batch.replay"));
             Assert.Equal(CallStatus.Committed, replay.Status);
-            Assert.False(replay.Result);
+            Assert.False(replay.Result.GetBoolean());
             Assert.Equal(1, b.PendingWorkCount);
         }
         second.Escaped = first.Escaped;
-        Assert.Equal(CallStatus.Faulted, (await client.ExecuteAsync<bool>("batch.foreign")).Status);
+        Assert.Equal(CallStatus.Faulted, (await client.ExecuteAsync(new("batch.foreign"))).Status);
         Assert.Equal(1, a.PendingWorkCount);
         Assert.Equal(2, b.PendingWorkCount);
     }
@@ -226,16 +226,16 @@ public sealed class BatchSchedulingTests
         await using var app = Create(probe);
         await app.StartAsync();
         var client = app.Client("tester");
-        Assert.True(client.Query<bool>("batch.optional").Result);
-        Assert.Throws<InvalidOperationException>(() => probe.QueryFrame!.TryQuery<int>("missing.value"));
-        var rejected = await client.ExecuteAsync<bool>("batch.attempt", new { reject = true });
+        Assert.True(client.Query(new("batch.optional")).Result.GetBoolean());
+        Assert.Throws<InvalidOperationException>(() => probe.QueryFrame!.Query(new("missing.value"), failure: FailureMode.Optional));
+        var rejected = await client.ExecuteAsync(new("batch.attempt"), new { reject = true });
         Assert.Equal(CallStatus.Rejected, rejected.Status);
-        Assert.Equal(0, client.Query<int>("batch.observe").Result);
-        var failed = await client.ExecuteAsync<bool>("batch.attempt", new { reject = false });
+        Assert.Equal(0, client.Query(new("batch.observe")).Result.GetInt32());
+        var failed = await client.ExecuteAsync(new("batch.attempt"), new { reject = false });
         Assert.Equal(CallStatus.Committed, failed.Status);
         Assert.True(failed.HasResult);
-        Assert.False(failed.Result);
-        Assert.Equal(3, client.Query<int>("batch.observe").Result);
+        Assert.False(failed.Result.GetBoolean());
+        Assert.Equal(3, client.Query(new("batch.observe")).Result.GetInt32());
     }
 
     /// <summary>查询序列化异常不能被当作可选依赖缺失，外层吞异常后事务仍回滚。</summary>
@@ -248,8 +248,8 @@ public sealed class BatchSchedulingTests
         await using var app = Create(new());
         await app.StartAsync();
         var client = app.Client("tester");
-        var result = await client.ExecuteAsync("batch.invalid", new { input });
+        var result = await client.ExecuteAsync(new("batch.invalid"), new { input });
         Assert.Equal(CallStatus.Faulted, result.Status);
-        Assert.Equal(0, client.Query<int>("batch.observe").Result);
+        Assert.Equal(0, client.Query(new("batch.observe")).Result.GetInt32());
     }
 }

@@ -3,6 +3,7 @@
 // 文件职责：处理到期与异步回包，约束可转发动作，避免模型借用认知插件的其他授权。
 // ============================================================================
 
+using System.Text.Json;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using Avls.Life.Work;
@@ -58,7 +59,7 @@ public sealed partial class AdvicePlugin : IAvlsPlugin
         int id = checked(ctx.States.Get(LastId) + 1);
         ctx.States.Set(LastId, id);
         var expiry = ctx.Now + TimeSpan.FromMinutes(5);
-        var route = ctx.Query<RouteView>("travel.get_route_status");
+        var route = ctx.Query(new("travel.get_route_status")).Result.ReadAs<RouteView>();
         ledger.Requests.Add(new(id, route.RouteGeneration, Retention.Summary(reason), ctx.Now.Ticks, expiry.Ticks, CognitiveRequestStatus.Pending, null));
         ctx.States.Set(Ledger, ledger);
         ctx.Schedule("timeout", expiry, new { id });
@@ -73,7 +74,7 @@ public sealed partial class AdvicePlugin : IAvlsPlugin
         if (index < 0) return;
         var request = ledger.Requests[index];
         if (request.Status != CognitiveRequestStatus.Pending) return;
-        var route = ctx.Query<RouteView>("travel.get_route_status");
+        var route = ctx.Query(new("travel.get_route_status")).Result.ReadAs<RouteView>();
         bool atStop = route.Phase == TravelPhase.AtStopB;
         ledger.Requests[index] = request with
         {
@@ -86,8 +87,8 @@ public sealed partial class AdvicePlugin : IAvlsPlugin
         // 2. 只在已抵达乙站的严重事件中安排后续行程，普通复查超时不得重复请求重症照护。
         if (atStop && request.Reason == "acute-severe-illness-on-bus")
         {
-            ctx.Invoke("health.request_icu");
-            ctx.Invoke("travel.start_clinic");
+            ctx.Invoke(new("health.request_icu"));
+            ctx.Invoke(new("travel.start_clinic"));
         }
     }
 
@@ -109,14 +110,14 @@ public sealed partial class AdvicePlugin : IAvlsPlugin
         if (request.Status == CognitiveRequestStatus.TimedOutFallback || ctx.Now.Ticks > request.ExpiresAt)
             ctx.Reject("REQUEST_EXPIRED", "已到期。");
         if (request.Status != CognitiveRequestStatus.Pending) return "already-settled-idempotent";
-        if (ctx.Query<RouteView>("travel.get_route_status").RouteGeneration != expectedRouteGeneration)
+        if (ctx.Query(new("travel.get_route_status")).Result.ReadAs<RouteView>().RouteGeneration != expectedRouteGeneration)
             ctx.Reject("STALE_ROUTE_GENERATION", "路线已切换。");
 
         // 2. 显式限定能从模型转发的动作，再由目标插件在当前草稿上检查站点。
         if (actionName == "travel.request_exit_at")
         {
             if (string.IsNullOrWhiteSpace(targetStop)) ctx.Reject("MISSING_TARGET_STOP", "缺少下车站点。");
-            ctx.Invoke("travel.request_exit_at", new { stop = targetStop });
+            ctx.Invoke(new("travel.request_exit_at"), new { stop = targetStop });
         }
         else if (actionName != "ack")
         {
@@ -157,7 +158,7 @@ public sealed class ScriptedLlmAdapter(CapabilityClient client)
             Read<WorkReport>("work.get_status"));
 
     private T Read<T>(string name) where T : class =>
-        client.Query<T>(name).Result ?? throw new InvalidOperationException("模型查询被拒绝。");
+        client.Query(new(name)).Result.ReadAs<T>() ?? throw new InvalidOperationException("模型查询被拒绝。");
 
     /// <summary>提交真实的异步决策请求，返回实际结算回执。</summary>
     /// <param name="requestId">目标请求编号。</param>
@@ -166,7 +167,7 @@ public sealed class ScriptedLlmAdapter(CapabilityClient client)
     /// <param name="actionName">提交的动作名。</param>
     /// <param name="targetStop">下车站点，确认时为空。</param>
     /// <returns>成功、拒绝或故障的结构化结果。</returns>
-    public Task<CallResult<string>> DecideAsync(int requestId, int expectedRouteGeneration, string responseKey,
+    public Task<CallResult<JsonElement>> DecideAsync(int requestId, int expectedRouteGeneration, string responseKey,
         string actionName, string? targetStop = null) =>
-        client.ExecuteAsync<string>("cognition.submit_decision", new { requestId, expectedRouteGeneration, responseKey, actionName, targetStop });
+        client.ExecuteAsync(new("cognition.submit_decision"), new { requestId, expectedRouteGeneration, responseKey, actionName, targetStop });
 }
