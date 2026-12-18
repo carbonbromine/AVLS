@@ -1,6 +1,6 @@
 // ============================================================================
 // 模块分层：Test - Activity（Avls.Life.Activity.Tests）
-// 文件职责：为 T02、T06–T10 提供真实 Work 和 Drink 会话，业务方只积分起点已经获得的投入。
+// 文件职责：为 T02、T06–T10 和 R02–R03 提供工作及饮水会话，业务方只积分起点已经获得的投入。
 // ============================================================================
 
 using System.ComponentModel;
@@ -14,8 +14,9 @@ internal sealed record Started(string Status, string? SessionId);
 internal sealed record WorkStats(int Starts, long WeightedTicks, Grant[] Grants);
 
 /// <summary>工作产出只由本插件累计，阅读模式不增加编码量。</summary>
+/// <param name="exclusive">是否在首份会话建立后关闭重复启动入口。</param>
 [Plugin("work")]
-internal sealed partial class Work : IAvlsPlugin
+internal sealed partial class Work(bool exclusive = false) : IAvlsPlugin
 {
     private readonly StateRef<Evidence> _sessions = StateRef.Define<Evidence>("evidence", new([], []));
     private readonly StateRef<long> _ticks = StateRef.Define("ticks", 0L);
@@ -26,6 +27,11 @@ internal sealed partial class Work : IAvlsPlugin
             new("read", 30, 40, Awake: true, Screen: true)],
             [new("Started", Effect.Running)], Priority: 10, IdPath: "sessionId"));
 
+    /// <summary>固定最低与理想点数，隔离手部竞争和中断恢复对分配的影响。</summary>
+    internal static ActionBinding HandAction(string name, Hands hands, int priority, bool resume = true) =>
+        ActionBinding.For<StartInput, Started>(new(name, "work.start", [new(name, 10, 10, hands, AutoResume: resume)],
+            [new("Started", Effect.Running)], priority, IdPath: "sessionId"));
+
     /// <summary>声明专属槽读依赖，积分阶段只读区间起点和本方进度。</summary>
     /// <param name="builder">工作提供方的有限声明作用域。</param>
     public void Configure(PluginBuilder builder)
@@ -34,6 +40,7 @@ internal sealed partial class Work : IAvlsPlugin
         builder.GrantRead(_sessions, "lc.activity");
         builder.Grant("start", "lc.activity", Access.Invoke);
         builder.Grant("stats", "tester", Access.Query);
+        if (exclusive) builder.Grant("invalidate", "tester", Access.Execute);
         builder.EvolveFromBefore(ctx =>
         {
             var sessions = ctx.Before.Get(_sessions).Sessions;
@@ -43,6 +50,11 @@ internal sealed partial class Work : IAvlsPlugin
         });
     }
 
+    /// <summary>独占工作在开工后拒绝再次启动，持续参与资格另由会话证据给出。</summary>
+    private bool CanStart(PluginReadContext ctx) =>
+        !exclusive || ctx.States.Get(_sessions).Sessions.All(s => s.Completed is not null);
+
+    [AvailableWhen(nameof(CanStart))]
     [Transaction("start", Description = "创建一份编码会话"), Export]
     private Started Start(PluginTransactionContext ctx, [Description("防重编号")] long operationKey)
     {
@@ -54,6 +66,16 @@ internal sealed partial class Work : IAvlsPlugin
         return new("Started", session.Id);
     }
 
+    [Transaction("invalidate", Modes = Access.Execute, Description = "撤销独占会话的参与资格"), Export]
+    private void Invalidate(PluginTransactionContext ctx)
+    {
+        var old = ctx.States.Get(_sessions);
+        var session = old.Sessions.Single();
+        var next = session with { Eligible = false, Version = checked(session.Version + 1) };
+        ctx.States.Set(_sessions, old with { Sessions = [next] });
+        ctx.Invoke(new("lc.activity.signal"), new { fact = "session", subject = next.Id, version = next.Version });
+    }
+
     [Query("stats", Description = "测试编码积分和当前资源"), Export]
     private WorkStats Stats(PluginQueryContext ctx) => new(ctx.States.Get(_sessions).Sessions.Length,
         ctx.States.Get(_ticks), ctx.States.Get<GrantView>(View).Items);
@@ -63,8 +85,10 @@ internal sealed partial class Work : IAvlsPlugin
 internal sealed record Water(int Cups, long Ticks, int Starts, bool OtherViewHidden);
 
 /// <summary>饮水在启动根先预订收尾，五秒后核对实际参与量再发布成功或中止。</summary>
+/// <param name="disable">是否在会话建立后同根失能。</param>
+/// <param name="collapseBeforeStart">是否在会话建立前同根失能并返回业务失败。</param>
 [Plugin("drink")]
-internal sealed partial class Drink(bool disable = false) : IAvlsPlugin
+internal sealed partial class Drink(bool disable = false, bool collapseBeforeStart = false) : IAvlsPlugin
 {
     private readonly StateRef<Evidence> _sessions = StateRef.Define<Evidence>("evidence", new([], []));
     private readonly StateRef<Water> _water = StateRef.Define<Water>("water", new(2, 0, 0, false));
@@ -98,6 +122,12 @@ internal sealed partial class Drink(bool disable = false) : IAvlsPlugin
         var current = ctx.States.Get(_sessions);
         if (current.Sessions.FirstOrDefault(s => s.OperationKey == operationKey) is { } existing)
             return new("Started", existing.Id);
+        if (collapseBeforeStart)
+        {
+            // 业务正常返回失败，健康方同根提交的失能仍然有效。
+            ctx.Invoke(new("health.disable"));
+            return new("Busy", null);
+        }
         if (current.Sessions.Any(s => s.Completed is null) ||
             ctx.TryScheduleBatch(new ScheduleItem("finish", ctx.Now + TimeSpan.FromSeconds(5),
                 new { operationKey })).Status != BatchStatus.Accepted) return new("Busy", null);

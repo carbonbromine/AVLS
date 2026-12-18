@@ -36,6 +36,10 @@ flowchart LR
 
 接纳根写入首个尝试键、预约、段和回执。每次 dispatch 只跑一步，依次校验代次、授权、能力、输入和资源，把执行令牌和临时分配放入草稿，调用决定方 claim 和一个业务命令。子帧返回后按键重读草稿。子业务 Reject 使整个执行草稿作废。原根在下一正时间边界通过起点仍到期的 Armed 识别遗失，独立查询原键。不能据工作消失推断成功。
 
+**补排时间。** 首次排入已承诺的后继工作失败后，Activity 记录 NeedsSchedule。对于立即执行的工作，连续失败时在第 1、3、7 秒各试一次。较晚才到期的工作不得提前。预测器合并补排时间和在用委托失效时间，只报告 `Now < due <= horizon` 内的最早时刻。没有主动投入时也预测补排。Coordinate 统一处理同刻到期项，只有实际补排失败才推进退避。之后内核才派发同刻的排期工作。因此唯一队列位置若恰在第 7 秒才由回调释放，第三次仍会失败并进入 Blocked。已预约的 Armed 由内核派发，Blocked 停止补排。
+
+**临时投入。** 在写令牌前记下本次调用的分配副本。占用授权失败、可选调用无结果、业务拒绝、待核对、瞬时完成或被动受理时，释放临时投入。重算仅沿用同一活动、提供方和会话原有的模式及手部偏好。有效主动会话可以接续同一尝试的临时投入。同根发生的失能、撤销、暂停、撤回和位置变化立即生效。分配版本与提供者投影始终比较最新草稿，不能用旧总账覆盖。只有已提交的投入确实中断时才触发非自动恢复模式的再次确认。
+
 模式按最低点数及完整手部一次落账，再按原序补至理想值。不可中断的在用模式受保护，其余按抢占资格、优先级、在用、接纳序号裁决。任意手先左。降级还要决定方许可。持续业务仅依据 Before 的专属投入和会话积分。普通事务更新容量后同根 rebalance。预测切在硬条件或委托失效时刻，Coordinate 读取当前值，ValidateTransition 只检查。切勿在协调后静默改容量。贪心可能导致饥饿，不能保证全局最优。
 
 设活动数 n、模式数 m。单次纯分配耗时 O(n log n + nm)，额外空间 O(n)。状态读取每次解码独立副本。试算多个等待者会重复扫描活动、授权、能力目录和会话，最多 n 次试算。所有运行数据经状态槽隔离，框架回调限原线程，禁止在回调内异步等待。
@@ -50,6 +54,7 @@ flowchart LR
 |signal(fact, subject, version)|仅登记发布者 Invoke。提示后核对同版本证据，旧信号和重复通知不启动新动作。|
 |rebalance()|容量和决定所有者 Invoke，不接收容量参数，不启动业务。|
 |dispatch(activityId, generation, purpose)|私有 Schedule，可消费拒绝。旧代次为空操作。|
+|boundary()|私有 Predict，仅切分逻辑时间。协调阶段补排并重算，不在预测器中调用业务。|
 |Conflict、Expired、Stale|同号异参、低于窗口或版本过时。完全相同的已接纳请求返回原回执。|
 |Busy、Capacity、NeedsSchedule、Blocked|初次排期失败无半条记录。队列或状态超限拒收。已承诺工作按 1、2、4 秒最短退避在后续正边界补排，三次失败后阻塞。|
 |InvalidInput、InvalidBinding、DecisionDenied、NotAvailable|拒绝非法输入、路径、授权或不可用命令。执行中必要前提失效时交还选择，操作失败不回退到其他命令。|
@@ -158,7 +163,7 @@ internal sealed partial class ActivityDesk : IAvlsPlugin
 ### 持续动作与动态段
 
 1. 业务命令返回包含状态码和会话编号的结果。用 Running 规则登记主动会话，Accepted 登记被动受理。先在提供者的 evidence 写入 Session，并 GrantRead 给 lc.activity。持续参与者声明 `RequireState<GrantView>("lc.activity.alloc_work", "1.0")`。在 EvolveFromBefore 中按会话和模式计算实际产出，查不到向量就停止主动产出。
-2. 提供方保证收尾可排后再承诺启动。业务结束写入新版本和 Completed，再 Invoke `lc.activity.signal`，参数为 fact = "session"、subject = 会话编号和 version = 最新版本。普通容量变更先写 capacity，再无参 Invoke `lc.activity.rebalance`。两者均须与原变化同根。
+2. 提供方保证收尾可排后再承诺启动。新申请、资源等待中的启动试算和执行前检查启动命令的 AvailableWhen，Framework 在调用时复核。有令牌的同根重算继续检查授权和硬条件。会话建立后可以关闭重复启动入口。持续投入要求控制者和委托有效、位置符合、同一提供方的 SessionId 和 OperationKey 匹配、Version 为正、Eligible 为真、Completed 为空且容量足够。撤销资格或结束时先更新证据并递增版本，再同根 Invoke `lc.activity.signal`，参数为 fact = "session"、subject = 会话编号和 version = 最新版本。普通容量变更先写 capacity，再同根 Invoke `lc.activity.rebalance`。
 3. 对主动步骤，允许的结果标量由 Outputs 声明，后继 Inputs 只指定允许注入的目标字段。绑定用 `new Binding("price", "quoteId", "quoteId")`。仅使用属性路径，不支持脚本、数组索引或隐式数值转换。完成后按步骤保存至多两个短标量。输出文本上限 128 字符，二次编码最多 192 字节。引用大对象应传业务编号。
 4. NeedDM 允许 Append。WaitFact 期间可以预接一段，旧门槛和提醒保留。等待对象可用 `$send.sessionId`。建立时读一次，之后只核对匹配来源、对象、正版本的通知。提醒只改变 Reminded。NeedDecision 要用新的决定引用 ReplacePending。替换保留进行中的会话，撤回也不代替业务方撤单。
 5. 每个活动累计至多 24 个已完成和已排步骤，每个新段至多八步。队列与停止条件的转义结果合计最多 24 KiB。同一逻辑时刻每活动最多处理八次私有回调，再有工作顺延一个 tick。重试耗尽后查询 Scheduling。原键核对使用同提供方 CheckQuery，参数为 long operationKey，返回原命令结果类型。无查询或无凭据时禁止自动重发。
@@ -172,6 +177,8 @@ internal sealed partial class ActivityDesk : IAvlsPlugin
 |JourneyTests|T11 BindingAndQuoteOnly、PriceAndExpiry。T12 FactOrderReminderAndAppend。T13 LeaveRideAndHospital。T14 OfflineAndBoarding。T15 WithdrawAndLateReceipt|
 |RecoveryTests|T16 RootRejectAndLostWake、PauseCannotReplayConsumedAttempt。T17 FirstBusyIsAtomic、BoundedReschedule。T18 UnknownUsesOriginalKey。T19 IndependentNestedProvider|
 |LimitTests|T02 ForeignProjectionFailsBuild。T03 CapacityAndSlotReuse。T05 BoundsAndSingleUse。T15 ReplaceKeepsCurrentSession。T17 JustDueIsNotLost。T20 AssemblyIsolation|
+|RecoveryTests|R01 RetryIsIndependentOfHostSteps、ExpiryAndRetriesShareBoundaries。R02 TemporaryGrantPreservesBothHands|
+|JourneyTests、ParticipationTests|R02 PassiveOrderReleasesTemporaryHand、DenialCannotRestoreDisabledHands。R03 StartAvailabilityOnlyGatesNewWork|
 |合入门禁|T20 运行 verify_boundaries.py、verify_examples.py、verify_activity.py、全量构建测试、两样例、生成器回归和 Release 基准。命令和结果见 [报告](activity_report.md)。|
 
 ## 8. 演进与兼容
@@ -179,3 +186,5 @@ internal sealed partial class ActivityDesk : IAvlsPlugin
 2026-12-18 首版交付基线为 `851389b`。该版 Framework 将命令和查询统一为版本化 JSON 契约。用 `ActionBinding.For<TArgs,TResult>` 声明同构参数和结果，字段顺序可不同，数值宽度、可空性和约束须一致。状态读取仍校验精确 CLR 类型。旧版泛型调用方应迁移到 CapabilityRef 和 ReadAs，编排方也可直接使用当前帧的 SubmitActivity、ControlActivity 和 ActivityStatus。生产 Activity 不引用业务程序集。
 
 首版编号为 long，活动查询限本人，授权次数在尝试时占用。完成或拒绝清理未来步骤，原订单由业务方保存。事实版号从 1 起，以已知正事实作为门槛，提醒通过控制者查询可见。若没有后续正时间推进，遗失检测和补排不会自动发生。预约凭据仅限当前运行实例。跨进程恢复、多角色、任意流程图、真实模型和危险交接不在本版范围。
+
+对 `15d0604` 的修正沿用 1.0 的公开契约和状态格式。Progress.ReceiptRef 可能保留较早步骤的可见引用。T13 中，挂号返回 Full 时仍可见行程单 T1，医院没有订单。控制者必须核对当前步骤、结果码及相应业务证据，禁止用非空引用判定本次成交。WaitFact 接受已存在的正事实。当前接口不能表达只等同一对象的下一版本。累计步数达到上限时返回 Capacity，不能丢弃旧输出后继续引用。

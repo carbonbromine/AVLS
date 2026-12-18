@@ -1,0 +1,115 @@
+2026-12-18  Activity R01–R03  .NET SDK 9.0.311  Release
+基线 15d060445d035a4dc0997bccbbaace21ae6a38c3 使用相同的测试源码。
+red 为独立基线，green 为修正后的工作区。对照取自本地 TRX，未重复计入单独重跑的套件。
+
+dotnet test TestResults/Activity/review15d0604/base/tests/Avls.Life.Activity.Tests -c Release --no-restore --logger trx --results-directory TestResults/Activity/review15d0604/red
+exit=1  基线反例复现
+red Counter({('Avls.Life.Activity', 'Passed'): 43, ('Avls.Life.Activity', 'Failed'): 11}) 54
+T13 09:30:00 A2 v9 book Closed/Completed key=6 ref=B6 result=Booked work=0 phone=40 seen=R17 approved=True ride=Arrived charge=3000
+T13 09:30:00 A2 v9 book Waiting/NeedDecision key=6 ref=T1 result=Full work=0 phone=40 seen=R17 approved=True ride=Arrived charge=3000
+green Counter({('Avls.Kernel', 'Passed'): 208, ('Avls.Framework', 'Passed'): 96, ('Avls.Life.Activity', 'Passed'): 54, ('Avls.Framework.Generators', 'Passed'): 26}) 384
+JourneyTests.R02_PassiveOrderReleasesTemporaryHand Failed Passed
+ParticipationTests.R02_DenialCannotRestoreDisabledHands Passed Passed
+ParticipationTests.R03_StartAvailabilityOnlyGatesNewWork Failed Passed
+RecoveryTests.R01_ExpiryAndRetriesShareBoundaries(seconds: 2) Failed Passed
+RecoveryTests.R01_ExpiryAndRetriesShareBoundaries(seconds: 3) Failed Passed
+RecoveryTests.R01_RetryIsIndependentOfHostSteps(hold: 2, sold: 2) Failed Passed
+RecoveryTests.R01_RetryIsIndependentOfHostSteps(hold: 60, sold: 1) Failed Passed
+RecoveryTests.R01_RetryIsIndependentOfHostSteps(hold: 7, sold: 1) Failed Passed
+RecoveryTests.R02_TemporaryGrantPreservesBothHands(ceiling: 100, resume: False, unknown: False) Failed Passed
+RecoveryTests.R02_TemporaryGrantPreservesBothHands(ceiling: 100, resume: True, unknown: False) Failed Passed
+RecoveryTests.R02_TemporaryGrantPreservesBothHands(ceiling: 800, resume: False, unknown: False) Failed Passed
+RecoveryTests.R02_TemporaryGrantPreservesBothHands(ceiling: 800, resume: False, unknown: True) Failed Passed
+
+dotnet restore Avls.sln
+exit=0
+
+dotnet build Avls.sln -c Release --no-restore -warnaserror
+exit=0
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:04.04
+
+dotnet test tests/Avls.Life.Activity.Tests -c Release --no-build --no-restore
+exit=0
+
+dotnet test Avls.sln -c Release --no-build --no-restore --logger "console;verbosity=normal" --logger trx --results-directory TestResults/Activity/review15d0604/green
+exit=0
+
+dotnet test tests/Avls.Framework.Generators.Tests -c Release --no-build --no-restore
+exit=0
+
+dotnet run --project samples/Avls.DeviceSimulation -c Release --no-build --no-restore -p:UseAppHost=false
+exit=0
+[Avls.DeviceSimulation:L06] Stop=Completed, Now=09:00:00, Rev=9, Commits=7, Temp=75.0C, Mode=Processing, Power=800/1000W, Processed=388.8, Maint=1, Wear=388.8 (Alerts=1)
+[Avls.DeviceSimulation:CaseD] OperatorExports(Run=3, Overheated=1, Recovered=3), ObserverExports=1, QueryStatus=Succeeded, RejectedScheduled=1
+
+dotnet run --project samples/Avls.LifeCorePrototype -c Release --no-build --no-restore -p:UseAppHost=false
+exit=0
+[L01-L05] Health=20.0, Capacity=40->25, Progress=50.0, Mode=Paused, Requests=1
+[Case A] Visible=False, Emergency=True, Confirmed=True, Recovered=False, Progress=5
+[Case B] Profession=Unemployed, Consumed=1
+[Case C] Stale=Rejected, Location=Clinic, Health=80.0, Paused=True, Catch=1
+[R4] Checkpoint=09:01:00, Severe=09:01:30, Progress=1.5, Paused=True, Now=09:02:00, LateTool=Rejected
+[L07] EventCounts { Seconds = 70, Minutes = 168, Hours = 161, Days = 7, Recharges = 62 }
+[R4.1] Decisions=4, Meals=24, Rests=24, Sleeps=8
+
+python tools/verify_boundaries.py TestResults/Activity/review15d0604/msbuild
+exit=0
+Avls.Life.Activity  Compile=13  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Dependency checks passed.
+
+python tools/verify_activity.py
+exit=0
+Avls.Life.Activity  handwritten=13
+Avls.Life.Activity  XML=262
+Avls.Life.Activity.Tests  handwritten=10
+Avls.Life.Activity.Tests  XML=97
+Chinese XML, source headers and handbook structure passed.
+
+python tools/verify_examples.py
+exit=0
+activity
+stamp completed S1
+README
+
+dotnet run --project tools/Avls.Benchmarks -c Release --no-build --no-restore -p:UseAppHost=false
+exit=0
+Microsoft Windows 10.0.22631 X64, .NET 9.0.13, CPU=16, timer=10000000Hz, GC.Server=False
+rounds=3 warmup=20 samples=100
+step plugins=10 n=300 p50_us=250.40 p95_us=487.10 ops_s=3553.1 alloc_B_op=71718
+step plugins=50 n=300 p50_us=1298.70 p95_us=2013.90 ops_s=723.2 alloc_B_op=357786
+step plugins=100 n=300 p50_us=2558.30 p95_us=3376.00 ops_s=376.5 alloc_B_op=725479
+thresholds models=3 levels=10 boundaries=15 candidates=245 actions=30
+threshold_advance n=3 p50_us=823.80 p95_us=948.40 ops_s=1155.7 alloc_B_op=406013
+chain depth=1 rollback=False n=300 p50_us=46.40 p95_us=83.90 ops_s=19784.6 alloc_B_op=9093
+chain depth=1 rollback=True n=300 p50_us=62.40 p95_us=126.30 ops_s=13880.5 alloc_B_op=8819
+probe depth=1 rollback=False encodes=3 validator_calls=3
+probe depth=1 rollback=True encodes=2 validator_calls=2
+chain depth=5 rollback=False n=300 p50_us=110.10 p95_us=220.10 ops_s=7954.5 alloc_B_op=30915
+chain depth=5 rollback=True n=300 p50_us=114.50 p95_us=197.40 ops_s=7751.4 alloc_B_op=30635
+probe depth=5 rollback=False encodes=15 validator_calls=15
+probe depth=5 rollback=True encodes=14 validator_calls=14
+chain depth=20 rollback=False n=300 p50_us=301.60 p95_us=653.40 ops_s=2886.0 alloc_B_op=114799
+chain depth=20 rollback=True n=300 p50_us=277.70 p95_us=490.00 ops_s=3169.8 alloc_B_op=114528
+probe depth=20 rollback=False encodes=60 validator_calls=60
+probe depth=20 rollback=True encodes=59 validator_calls=59
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=30 p50_us=246.70 p95_us=401.90 ops_s=3822.3 alloc_B_op=182455
+host_settlement_batch n=30 p50_us=262.40 p95_us=524.50 ops_s=3185.8 alloc_B_op=154914
+day minute_stride=1 round=1 ms=315.33 commits=1464 requests=1440 exhausted=0 alloc_B=102993336 peak_B=55992320
+day minute_stride=1 round=2 ms=264.50 commits=1464 requests=1440 exhausted=0 alloc_B=102992704 peak_B=56926208
+day minute_stride=1 round=3 ms=168.39 commits=1464 requests=1440 exhausted=0 alloc_B=102992800 peak_B=56954880
+day minute_stride=1440 round=1 ms=2.83 commits=48 requests=3 exhausted=2 alloc_B=1750344 peak_B=57667584
+day minute_stride=1440 round=2 ms=2.42 commits=48 requests=3 exhausted=2 alloc_B=1749224 peak_B=57667584
+day minute_stride=1440 round=3 ms=2.85 commits=48 requests=3 exhausted=2 alloc_B=1750272 peak_B=57671680
+automatic speed=1440 round=1 ms=2.62 commits=48 exhausted=2 alloc_B=1752088 peak_B=59256832
+automatic speed=1440 round=2 ms=2.45 commits=48 exhausted=2 alloc_B=1752312 peak_B=59256832
+automatic speed=1440 round=3 ms=2.48 commits=48 exhausted=2 alloc_B=1752096 peak_B=59256832
+recovery admit_pair n=100 p50_us=33.70 p95_us=52.60 ops_s=25821.8 alloc_B_op=6769
+recovery pending_full n=100 p50_us=14.90 p95_us=26.40 ops_s=63528.4 alloc_B_op=2472
+recovery block n=100 p50_us=26.00 p95_us=41.80 ops_s=34642.8 alloc_B_op=6176
+recovery grant_and_advance n=100 p50_us=29.60 p95_us=57.60 ops_s=30312.2 alloc_B_op=7144
+peak_working_set_bytes=59338752

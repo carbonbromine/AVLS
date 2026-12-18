@@ -1,6 +1,6 @@
 // ============================================================================
 // 模块分层：Domain / Plugin Layer - Activity（Avls.Life.Activity）
-// 文件职责：装配只读动作目录，限定可信读源和调用者，统一核对授权与请求高水位。
+// 文件职责：装配动作目录和可信读源，核对授权与请求高水位，预测补排及委托到期边界。
 // ============================================================================
 
 using System.Security.Cryptography;
@@ -62,21 +62,38 @@ internal sealed partial class Engine
             builder.Grant("signal", publisher, Access.Invoke);
         }
         builder.Coordinate(Coordinate);
-        builder.Predict(Expirations);
+        builder.Predict(NextBoundary);
         builder.ValidateTransition(ctx => Validate(ctx.Current));
     }
 
-    /// <summary>仅已投入的授权需要精确切段。失效前的产出由提供者按起点积分。</summary>
-    private IEnumerable<Prediction> Expirations(PluginReadContext ctx, TimeSpan horizon)
+    /// <summary>合并待补排时刻与在用委托失效时刻，只切分最近的正时间边界，重试由协调阶段执行。</summary>
+    /// <param name="ctx">当前已提交世界的只读视图。</param>
+    /// <param name="horizon">内核允许预测的最远时刻，包含该时刻。</param>
+    /// <returns>没有待处理变化时为空，否则只返回一项私有预测。</returns>
+    private IEnumerable<Prediction> NextBoundary(PluginReadContext ctx, TimeSpan horizon)
     {
+        long now = ctx.Now.Ticks;
+        long? next = null;
+        void Consider(long due)
+        {
+            if (now < due && due <= horizon.Ticks && (next is null || due < next.Value)) next = due;
+        }
+
+        // 1. 即使没有持续投入也要准时补排。Armed 已由内核排期，Blocked 不能自行重试。
+        var plans = _store.All(ctx.States);
+        foreach (var plan in plans)
+            if (plan.Wake.State == "NeedsSchedule") Consider(plan.Wake.Due);
+
+        // 2. 只有在用委托的到期会截断本段产出。同刻的多个变化由一次协调统一处理。
         var grants = ctx.States.Get(_store.Ledger).Allocations;
-        if (grants.Length == 0) yield break;
-        var active = _store.All(ctx.States).Where(p => grants.Any(g => g.Id == p.Id))
-            .Select(p => p.Queue[0].Decision).ToHashSet(StringComparer.Ordinal);
-        var next = ctx.States.Get<Decision[]>($"{_authority}.decisions")
-            .Where(d => active.Contains(d.Id) && ctx.Now.Ticks < d.ExpiresAtTicks && d.ExpiresAtTicks <= horizon.Ticks)
-            .Min(d => (long?)d.ExpiresAtTicks);
-        if (next.HasValue) yield return new(TimeSpan.FromTicks(next.Value), "expire");
+        if (grants.Length > 0)
+        {
+            var active = plans.Where(p => grants.Any(g => g.Id == p.Id))
+                .Select(p => p.Queue[0].Decision).ToHashSet(StringComparer.Ordinal);
+            foreach (var decision in ctx.States.Get<Decision[]>($"{_authority}.decisions"))
+                if (active.Contains(decision.Id)) Consider(decision.ExpiresAtTicks);
+        }
+        if (next is long at) yield return new(TimeSpan.FromTicks(at), "boundary");
     }
 
     internal Progress Status(PluginQueryContext ctx, long id) =>

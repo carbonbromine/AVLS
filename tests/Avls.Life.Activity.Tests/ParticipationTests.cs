@@ -1,6 +1,6 @@
 // ============================================================================
 // 模块分层：Test - Activity（Avls.Life.Activity.Tests）
-// 文件职责：用真实时间边界验收 T06–T10 的抢占、降级、恢复、预测与同根重入。
+// 文件职责：验收 T06–T10、R02 和 R03 的抢占、恢复、同根降容及会话资格。
 // ============================================================================
 
 using static Avls.Life.Activity.Tests.World;
@@ -26,6 +26,60 @@ public sealed class ParticipationTests
 
     private static WorkStats Stats(World w) => w.Read<WorkStats>("work.stats");
     private static Water DrinkStats(World w) => w.Read<Water>("drink.stats");
+
+    /// <summary>R03 关闭新启动入口后原会话仍可产出，撤销会话资格则同根清空投入。</summary>
+    /// <returns>核对启动次数、每分钟的积分及重复启动的真实拒绝结果。</returns>
+    [Fact]
+    public async Task R03_StartAvailabilityOnlyGatesNewWork()
+    {
+        await using var w = await Start([Allow("work", new Choice("code"))],
+            [Work.Action()], [new Work(exclusive: true)]);
+        // 两项先在入口开放时等待资源，恢复容量后同根排入，只有第一项能真正开工。
+        await w.Run("health.set", new { value = Disabled });
+        Assert.True((await w.Submit(Create(1, "work", Step("code")))).Accepted);
+        Assert.True((await w.Submit(Create(2, "work", Step("code")))).Accepted);
+        await w.At();
+        Assert.Equal("Resources", w.Status(1).Reason);
+        Assert.Equal("Resources", w.Status(2).Reason);
+        await w.Run("health.set", new { value = Full });
+        await w.At(1);
+        var first = Stats(w);
+        Assert.Equal(1, first.Starts);
+        Assert.Equal(Phase.Running, w.Status(1).Phase);
+        Assert.Equal(80, Assert.Single(first.Grants).Points);
+        Assert.Equal(80L * TimeSpan.TicksPerMinute, first.WeightedTicks);
+        Assert.Equal("NotAvailable", w.Status(2).ResultCode);
+        Assert.Equal("NotAvailable", (await w.Submit(Create(3, "work", Step("code")))).Code);
+
+        await w.Run("work.invalidate");
+        Assert.Empty(Stats(w).Grants);
+        Assert.Equal("Session", w.Status(1).ResourceBlock);
+        await w.At(2);
+        Assert.Equal(first.WeightedTicks, Stats(w).WeightedTicks);
+        Assert.Equal(1, Stats(w).Starts);
+        Assert.Equal(1, w.Read<int>("auth.count"));
+    }
+
+    /// <summary>R02 试占中发生失能且启动失败，旧向量即使曾经合法也不能覆盖新容量。</summary>
+    /// <returns>核对同根失能、业务拒绝和恢复容量后仍需确认的旧会话。</returns>
+    [Fact]
+    public async Task R02_DenialCannotRestoreDisabledHands()
+    {
+        await using var w = await Start([Allow("work", new Choice("code")),
+            Allow("drink", new Choice("sip")) with { MayInterrupt = true }],
+            [Work.Action(false), Drink.Action], [new Work(), new Drink(collapseBeforeStart: true)]);
+        await StartWork(w);
+        Assert.True((await w.Submit(Create(2, "drink", Step("sip")))).Accepted);
+        await w.At();
+        Assert.Equal("Busy", w.Status(2).ResultCode);
+        Assert.Equal(0, DrinkStats(w).Starts);
+        Assert.Empty(Stats(w).Grants);
+        Assert.Equal("ConfirmResume", w.Status(1).Reason);
+        await w.Run("health.set", new { value = Full });
+        await w.At(1);
+        Assert.Empty(Stats(w).Grants);
+        Assert.Equal(0, Stats(w).WeightedTicks);
+    }
 
     /// <summary>无许可时等待，有许可时中断五秒，恢复原会话且只扣一次水。</summary>
     /// <param name="interrupt">可信决定是否允许临时中断工作。</param>
@@ -204,11 +258,8 @@ public sealed class ParticipationTests
     [Fact]
     public async Task T10_EitherHandCannotStealOnRebalance()
     {
-        static ActionBinding Action(string name, Hands hands, int priority) =>
-            ActionBinding.For<StartInput, Started>(new(name, "work.start", [new(name, 10, 10, hands)],
-                [new("Started", Effect.Running)], priority, IdPath: "sessionId"));
         await using var w = await Start([Allow("hands", new Choice("left"), new Choice("either"))],
-            [Action("left", Hands.Left, 1), Action("either", Hands.Either, 2)], [new Work()]);
+            [Work.HandAction("left", Hands.Left, 1), Work.HandAction("either", Hands.Either, 2)], [new Work()]);
         await w.Submit(Create(1, "hands", Step("left")));
         await w.Submit(Create(2, "hands", Step("either")));
         await w.At(1);

@@ -9,8 +9,13 @@ namespace Avls.Life.Activity;
 
 internal sealed partial class Engine
 {
-    /// <summary>试算临时参与或既有会话，核对授权、位置、会话资格和动态能力。</summary>
-    private Distribution Compute(PluginTransactionContext ctx, Plan[] plans, Book book, long candidate = 0)
+    /// <summary>试算临时参与或既有会话。旧分配只提供偏好，硬条件与资格始终取自当前草稿。</summary>
+    /// <param name="ctx">提供当前帧内的权限、决定、容量与业务证据。</param>
+    /// <param name="plans">当前活动快照，包含正在执行的令牌。</param>
+    /// <param name="preferences">可沿用的会话模式和手部，用于保护仍合法的在用资源。</param>
+    /// <param name="candidate">额外试算的未启动活动编号，零表示只重算已参与者。</param>
+    /// <returns>完整分配及各未获准活动的原因，试算本身不写状态。</returns>
+    private Distribution Compute(PluginTransactionContext ctx, Plan[] plans, Allocation[] preferences, long candidate = 0)
     {
         var capacity = CapacityOf(ctx.States);
         List<Demand> demands = [];
@@ -28,16 +33,24 @@ internal sealed partial class Engine
                 excluded.Add(p.Id, "DecisionDenied");
                 continue;
             }
-            string? reason = choice.Location is { } where && where != capacity.Location ? "Location" :
-                a.SessionId is not null && SessionOf(ctx.States, p) is not { Eligible: true, Completed: null } ?
-                    "Session" : !Available(ctx, spec) ? "NotAvailable" : null;
+            // 启动入口可在开工后立即关闭。执行令牌仅覆盖本次调用，正式会话另按提供方证据复核。
+            string? reason = null;
+            if (choice.Location is { } where && where != capacity.Location) reason = "Location";
+            else if (a.SessionId is not null)
+            {
+                if (SessionOf(ctx.States, p) is not { Eligible: true, Completed: null }) reason = "Session";
+            }
+            else if (a.Token == 0 && !Available(ctx, spec)) reason = "NotAvailable";
             if (reason is not null)
             {
                 excluded.Add(p.Id, reason);
                 continue;
             }
-            var old = book.Allocations.FirstOrDefault(x => x.Id == p.Id);
-            demands.Add(new(p.Id, action.Provider, a.SessionId ?? $"#{a.Key}", spec.Priority,
+            // 只沿用同一提供方的同一会话。临时编号转正时，还须匹配创建该会话的唯一尝试键。
+            string session = a.SessionId ?? $"#{a.Key}";
+            var old = preferences.FirstOrDefault(x => x.Id == p.Id && x.Provider == action.Provider &&
+                (x.Grant.SessionId == session || x.Grant.SessionId == $"#{a.Key}"));
+            demands.Add(new(p.Id, action.Provider, session, spec.Priority,
                 decision.MayDegrade ? spec.Modes : [spec.Modes[0]],
                 spec.Modes.FirstOrDefault(m => m.Name == old?.Grant.Mode), old?.Grant, decision.MayInterrupt));
         }
@@ -47,15 +60,20 @@ internal sealed partial class Engine
     }
 
     private string? StartBlock(PluginTransactionContext ctx, Plan p) =>
-        Compute(ctx, _store.All(ctx.States), ctx.States.Get(_store.Ledger), p.Id).Blocked.GetValueOrDefault(p.Id);
+        Compute(ctx, _store.All(ctx.States), ctx.States.Get(_store.Ledger).Allocations, p.Id)
+            .Blocked.GetValueOrDefault(p.Id);
 
     /// <summary>只重算本地分配，不调用可拒绝的业务。恢复原会话仅改变投入，未启动者另排工作。</summary>
-    internal void Balance(PluginTransactionContext ctx)
+    internal void Balance(PluginTransactionContext ctx) => Balance(ctx, null);
+
+    /// <summary>一般重算沿用当前账本，只有试占收尾可以传入本次调用前的偏好副本。</summary>
+    private void Balance(PluginTransactionContext ctx, Allocation[]? preferences)
     {
         var states = ctx.States;
         var plans = _store.All(states);
         var book = states.Get(_store.Ledger);
-        var distribution = Compute(ctx, plans, book);
+        // 试占前的偏好只影响排序和资源保留。版本比较、投影和单调编号始终以当前草稿为准。
+        var distribution = Compute(ctx, plans, preferences ?? book.Allocations);
         var next = distribution.Granted;
         long version = book.GrantVersion;
         // 1. 复用没有变化的向量版本。临时占用在当前草稿可见，根回滚时不会泄露。

@@ -1,6 +1,6 @@
 // ============================================================================
 // 模块分层：Test - Activity（Avls.Life.Activity.Tests）
-// 文件职责：用独立票务插件和异常回执检验 T16–T19 的整根拒绝、补排、只读核对和异构接入。
+// 文件职责：用独立票务插件检验 T16–T19、R01 和 R02 的拒绝、补排、试占收尾与异构接入。
 // ============================================================================
 
 using System.ComponentModel;
@@ -130,6 +130,47 @@ public sealed class RecoveryTests
         Assert.Equal("W3", Assert.Single(w.Read<WorkStats>("work.stats").Grants).SessionId);
     }
 
+    /// <summary>R02 临时抢占结束后，固定左手和可用任意手的两份工作都应保留原来的合法投入。</summary>
+    /// <param name="ceiling">购票限额，低于票价时由业务方正常返回拒绝。</param>
+    /// <param name="resume">失去已提交的投入后能否自动恢复。</param>
+    /// <param name="unknown">出票后是否返回未知结果并且无法查证。</param>
+    /// <returns>检查试占前、收尾根发布后及下一分钟的投入和票款。</returns>
+    [Theory]
+    [InlineData(100, true, false)]
+    [InlineData(100, false, false)]
+    [InlineData(800, false, false)]
+    [InlineData(800, false, true)]
+    public async Task R02_TemporaryGrantPreservesBothHands(long ceiling, bool resume, bool unknown)
+    {
+        await using var w = await Start(
+            [Allow("hands", new Choice("left"), new Choice("either")),
+             Allow("permit", new Choice("buy", "hall", ceiling)) with { MayInterrupt = true }],
+            [Work.HandAction("left", Hands.Left, 1, resume), Work.HandAction("either", Hands.Either, 2, resume),
+             Tickets.Action], [new Work(), new Tickets(unknown: unknown, proof: false)]);
+        Assert.True((await w.Submit(Create(1, "hands", Step("left")))).Accepted);
+        Assert.True((await w.Submit(Create(2, "hands", Step("either")))).Accepted);
+        await w.At(1);
+        var before = w.Read<WorkStats>("work.stats").Grants;
+        Assert.True(before is [{ SessionId: "W3", Mode: "left", Left: true, Right: false },
+            { SessionId: "W4", Mode: "either", Left: false, Right: true }]);
+
+        Assert.True((await w.Submit(Create(3, "permit", Buy()))).Accepted);
+        await w.At(1);
+        if (unknown) Assert.Equal("Unconfirmed", w.Status(3).Reason);
+        else Assert.Equal(ceiling < 800 ? "Denied" : "Sold", w.Status(3).ResultCode);
+        Assert.Equal(ceiling < 800 ? 0L : 800L, w.Read<Sales>("tickets.sales").Charged);
+        var after = w.Read<WorkStats>("work.stats").Grants;
+        Assert.Equal(2, after.Length);
+        // 左手被临时替换，恢复时必须取得新版本。右手未变，不应无故换版本。
+        Assert.True(after[0].GrantVersion > before[1].GrantVersion);
+        Assert.Equal(before[0] with { GrantVersion = after[0].GrantVersion }, after[0]);
+        Assert.Equal(before[1], after[1]);
+        await w.At(2);
+        Assert.Equal(after, w.Read<WorkStats>("work.stats").Grants);
+        Assert.Equal(Phase.Running, w.Status(1).Phase);
+        Assert.Equal(Phase.Running, w.Status(2).Phase);
+    }
+
     /// <summary>首次排期无容量时不保存计划或高水位，正时间后可用原序号再次提交。</summary>
     /// <returns>等待测试占位到期及后续真实执行。</returns>
     [Fact]
@@ -165,6 +206,56 @@ public sealed class RecoveryTests
         Assert.Equal(blocked ? 1 : 2, w.Status(1).Cursor);
         await w.At(2);
         Assert.Equal(blocked ? 800 : 1600, w.Read<Sales>("tickets.sales").Charged);
+    }
+
+    /// <summary>R01 队列只有一个位置，推进分段不能改变第二笔交易、尝试键或补排结论。</summary>
+    /// <param name="hold">首笔出票回调占用队列的秒数，第七秒同刻仍先协调再派发。</param>
+    /// <param name="sold">预期成交张数。</param>
+    /// <returns>分别验证在每次退避处停留和一次直达两分钟后的真实业务账。</returns>
+    [Theory]
+    [InlineData(60, 1)]
+    [InlineData(2, 2)]
+    [InlineData(7, 1)]
+    public async Task R01_RetryIsIndependentOfHostSteps(int hold, int sold)
+    {
+        foreach (bool split in new[] { true, false })
+        {
+            await using var w = await Setup(new(hold: hold), 1);
+            Assert.True((await w.Submit(Create(1, "permit", Buy(), Buy("other")))).Accepted);
+            await w.At();
+            Assert.True(w.Status(1) is { Cursor: 1, Scheduling: "NeedsSchedule" });
+            if (split)
+                foreach (int second in new[] { 1, 3, 7 }) await w.At(0, second);
+            await w.At(2);
+            var bill = w.Read<Sales>("tickets.sales");
+            Assert.Equal(800L * sold, bill.Charged);
+            Assert.Equal(sold == 1 ? new long[] { 1 } : [1, 2], bill.Keys);
+            Assert.Equal(sold, bill.Callbacks);
+            Assert.Equal(sold, w.Status(1).Cursor);
+            Assert.Equal(sold == 1 ? "Blocked" : "None", w.Status(1).Scheduling);
+        }
+    }
+
+    /// <summary>R01 重试与授权过期共用边界，先后到期和同刻到期都不得多积分或漏补排。</summary>
+    /// <param name="seconds">工作授权的有效秒数。</param>
+    /// <returns>一次推进穿越所有重试和过期时刻。</returns>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task R01_ExpiryAndRetriesShareBoundaries(int seconds)
+    {
+        await using var w = await Start(
+            [Allow("work", new Choice("code")) with { ExpiresAtTicks = Nine.Ticks + seconds * TimeSpan.TicksPerSecond },
+             Allow("permit", new Choice("buy", "hall", 800)) with { MayInterrupt = true }],
+            [Work.Action(), Tickets.Action], [new Work(), new Tickets(hold: 60)], pending: 1);
+        Assert.True((await w.Submit(Create(1, "work", Step("code")))).Accepted);
+        await w.At();
+        Assert.True((await w.Submit(Create(2, "permit", Buy(), Buy("other")))).Accepted);
+        await w.At(2);
+        Assert.Equal(80L * seconds * TimeSpan.TicksPerSecond, w.Read<WorkStats>("work.stats").WeightedTicks);
+        Assert.Equal("DecisionDenied", w.Status(1).ResourceBlock);
+        Assert.Equal("Blocked", w.Status(2).Scheduling);
+        Assert.Equal(800L, w.Read<Sales>("tickets.sales").Charged);
     }
 
     /// <summary>未知回执只有同键证据才能推进，缺证据时保留键且不重扣。</summary>

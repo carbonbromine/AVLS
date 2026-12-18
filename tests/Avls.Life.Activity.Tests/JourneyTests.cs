@@ -1,6 +1,6 @@
 // ============================================================================
 // 模块分层：Test - Activity（Avls.Life.Activity.Tests）
-// 文件职责：以 T11–T15 和分支反例检验有限段、认知事实、代理离线与被动订单的独立生命周期。
+// 文件职责：以 T11–T15、R02 检验有限段、认知事实、代理离线与被动订单的独立生命周期。
 // ============================================================================
 
 using Xunit.Abstractions;
@@ -37,6 +37,33 @@ public sealed class JourneyTests(ITestOutputHelper output)
     private static TravelBook TravelOf(World w) => w.Read<TravelBook>("travel.book");
     private static Awareness MindOf(World w) => w.Read<Awareness>("mind.known");
     private static LeaveBook LeaveOf(World w) => w.Read<LeaveBook>("leave.book");
+
+    /// <summary>R02 高优先级叫车临时占手，订单受理后不应挤走任一工作会话。</summary>
+    /// <returns>等待真实报价、成交与上车回调，核对被动等待期间的投入。</returns>
+    [Fact]
+    public async Task R02_PassiveOrderReleasesTemporaryHand()
+    {
+        await using var w = await Start(
+            [Allow("hands", new Choice("left"), new Choice("either")),
+             Allow("trip", new Choice("quote", "hospital"), new Choice("ride", "hospital", 3000, "home"))
+                 with { MayInterrupt = true }],
+            [Work.HandAction("left", Hands.Left, -2, false), Work.HandAction("either", Hands.Either, -1, false),
+             Travel.QuoteAction, Travel.RideAction], [new Work(), new Travel()]);
+        Assert.True((await w.Submit(Create(1, "hands", Step("left")))).Accepted);
+        Assert.True((await w.Submit(Create(2, "hands", Step("either")))).Accepted);
+        await w.At();
+        var before = w.Read<WorkStats>("work.stats").Grants;
+        Assert.True(before is [{ Left: true }, { Right: true }]);
+        Assert.True((await w.Submit(Create(3, "trip", Ask, Ride))).Accepted);
+        await w.At();
+        Assert.True(w.Status(3) is { Reason: "Receipt", ReceiptRef: "T1" });
+        var after = w.Read<WorkStats>("work.stats").Grants;
+        Assert.True(after is [{ SessionId: "W3", Left: true }, { SessionId: "W4", Right: true }]);
+        Assert.True(after[0].GrantVersion > before[0].GrantVersion);
+        await w.At(4);
+        Assert.Equal("Aboard", TravelOf(w).Stage);
+        Assert.Equal(after, w.Read<WorkStats>("work.stats").Grants);
+    }
 
     /// <summary>只记录查询得到的可见字段。测试端额外核对工作投入、审批账和行程阶段。</summary>
     private void Trace(World w, long id)
@@ -149,7 +176,9 @@ public sealed class JourneyTests(ITestOutputHelper output)
         Assert.True((await w.Submit(Next(5, w.Status(2), Change.ReplacePending, "pay", Ride, StopKind.NeedDM))).Accepted);
         await w.At(6);
         Assert.True(TravelOf(w) is { Orders: 1, Charged: 3000 });
-        Assert.Equal("Receipt", w.Status(2).Reason);
+        var ride = w.Status(2);
+        Assert.True(ride is { Reason: "Receipt", ReceiptRef: "T1" });
+        Assert.Equal(TravelOf(w).Key, ride.OperationKey);
         Trace(w, 2);
         await w.At(11);
         Assert.True((await w.Submit(Create(6, "read", Step("messages")))).Accepted);
@@ -179,9 +208,22 @@ public sealed class JourneyTests(ITestOutputHelper output)
         Assert.Equal("NeedDM", w.Status(2).Reason);
         Assert.True((await w.Submit(Next(7, w.Status(2), Change.Append, "book", Book))).Accepted);
         await w.At(30);
-        Assert.Equal(full ? "Full" : "Booked", w.Status(2).ResultCode);
-        Assert.Equal(full ? "NeedDecision" : "Completed", w.Status(2).Reason);
-        Assert.Equal(full ? 0 : 1, w.Read<long[]>("hospital.orders").Length);
+        var booking = w.Status(2);
+        Assert.NotEqual(ride.OperationKey, booking.OperationKey);
+        Assert.Equal(full ? "Full" : "Booked", booking.ResultCode);
+        Assert.Equal(full ? "NeedDecision" : "Completed", booking.Reason);
+        // 1.0 的可见引用可能来自上一步。无号时车单仍属于行程，医院只按自己的尝试键记账。
+        var orders = w.Read<long[]>("hospital.orders");
+        if (full)
+        {
+            Assert.Equal(ride.ReceiptRef, booking.ReceiptRef);
+            Assert.Empty(orders);
+        }
+        else
+        {
+            Assert.Equal(booking.OperationKey, Assert.Single(orders));
+            Assert.Equal($"B{booking.OperationKey}", booking.ReceiptRef);
+        }
         Assert.Equal(1, LeaveOf(w).Requests);
         Trace(w, 2);
     }

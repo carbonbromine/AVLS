@@ -59,7 +59,7 @@ public sealed partial class ActivityPlugin : IAvlsPlugin
     private void Dispatch(PluginTransactionContext ctx, long activityId, long generation, string purpose) =>
         _engine.Dispatch(ctx, activityId, generation, purpose);
 
-    /// <summary>只切分委托失效时刻，当前边界的协调阶段统一重算。</summary>
-    [Transaction("expire", Modes = Access.Predict)]
-    private void Expire(PluginTransactionContext ctx) { }
+    /// <summary>只切分委托失效或补排到期时刻，协调阶段在同刻排期派发前统一处理。</summary>
+    [Transaction("boundary", Modes = Access.Predict)]
+    private void Boundary(PluginTransactionContext ctx) { }
 }
