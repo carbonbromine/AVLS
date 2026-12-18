@@ -11,12 +11,14 @@ SDK = "Avls.Framework"
 HOST = "Avls.Hosting"
 KERNEL = "Avls.Kernel"
 PLUGINS = ["Avls.Life." + x for x in ("Health", "Attention", "Work", "Perception")]
+ACTIVITY = "Avls.Life.Activity"
 LIFE = "Avls.LifeCorePrototype"
 EXPECTED = {
     KERNEL: [],
     HOST: [KERNEL],
     SDK: [KERNEL, HOST],
     GEN: [],
+    ACTIVITY: [SDK, GEN],
     "Avls.DeviceSimulation": [KERNEL],
     **{name: [SDK, GEN] for name in PLUGINS},
     LIFE: [SDK, GEN, *PLUGINS],
@@ -71,7 +73,7 @@ def verify(project, projects):
     for file in files:
         source = file.read_text(encoding="utf-8-sig")
         # 源码检查补充程序集门禁，例如未使用的 using 不会出现在 AssemblyRef 中。
-        if name in [*PLUGINS, LIFE]:
+        if name in [*PLUGINS, LIFE, ACTIVITY]:
             code = re.sub(r"//[^\n]*|/\*.*?\*/", "", source, flags=re.S)
             require(not re.search(r"\bAvls\s*\.\s*(Kernel|Hosting)\b", code), f"{file}: direct kernel or host use")
     print(f"{name}  Compile={len(files)}  PackageReference=0  Projects={','.join(EXPECTED[name]) or '-'}")

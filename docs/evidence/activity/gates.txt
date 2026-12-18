@@ -1,0 +1,158 @@
+2026-12-18  test-activity  base=851389bf30bdefb765b74a3cb53b2a23d445e44b  .NET SDK 9.0.311
+Windows x64  Release  .NET 9.0.13
+路径已去掉仓库根前缀。全量测试从四份 TRX 摘录，详细 Activity 用例见 tests.txt。
+
+dotnet restore Avls.sln
+exit=0
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+
+dotnet build Avls.sln -c Release --no-restore -warnaserror
+exit=0
+  Avls.Framework.Generators -> src\Avls.Framework.Generators\bin\Release\net9.0\Avls.Framework.Generators.dll
+  Avls.Kernel -> src\Avls.Kernel\bin\Release\net9.0\Avls.Kernel.dll
+  Avls.Hosting -> src\Avls.Hosting\bin\Release\net9.0\Avls.Hosting.dll
+  Avls.Framework -> src\Avls.Framework\bin\Release\net9.0\Avls.Framework.dll
+  Avls.Life.Activity -> src\Avls.Life.Activity\bin\Release\net9.0\Avls.Life.Activity.dll
+  Avls.Life.Activity.Tests -> tests\Avls.Life.Activity.Tests\bin\Release\net9.0\Avls.Life.Activity.Tests.dll
+  Avls.Life.Attention -> samples\Avls.Life.Attention\bin\Release\net9.0\Avls.Life.Attention.dll
+  Avls.Life.Perception -> samples\Avls.Life.Perception\bin\Release\net9.0\Avls.Life.Perception.dll
+  Avls.DeviceSimulation -> samples\Avls.DeviceSimulation\bin\Release\net9.0\Avls.DeviceSimulation.dll
+  Avls.Life.Work -> samples\Avls.Life.Work\bin\Release\net9.0\Avls.Life.Work.dll
+  Avls.Life.Health -> samples\Avls.Life.Health\bin\Release\net9.0\Avls.Life.Health.dll
+  Avls.Benchmarks -> tools\Avls.Benchmarks\bin\Release\net9.0\Avls.Benchmarks.dll
+  Avls.Framework.Generators.Tests -> tests\Avls.Framework.Generators.Tests\bin\Release\net9.0\Avls.Framework.Generators.Tests.dll
+  Avls.Framework.Tests -> tests\Avls.Framework.Tests\bin\Release\net9.0\Avls.Framework.Tests.dll
+  Avls.LifeCorePrototype -> samples\Avls.LifeCorePrototype\bin\Release\net9.0\Avls.LifeCorePrototype.dll
+  Avls.Kernel.Tests -> tests\Avls.Kernel.Tests\bin\Release\net9.0\Avls.Kernel.Tests.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:06.72
+
+dotnet test tests/Avls.Life.Activity.Tests -c Release --no-build --no-restore
+exit=0
+tests\Avls.Life.Activity.Tests\bin\Release\net9.0\Avls.Life.Activity.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
+VSTest 版本 17.14.1 (x64)
+
+正在启动测试执行，请稍候...
+总共 1 个测试文件与指定模式相匹配。
+
+已通过! - 失败:     0，通过:    42，已跳过:     0，总计:    42，持续时间: 2 s - Avls.Life.Activity.Tests.dll (net9.0)
+
+dotnet test Avls.sln -c Release --no-build --no-restore --logger "console;verbosity=normal" --logger trx --results-directory TestResults/Activity/release851389b
+exit=0
+Avls.Framework.Tests.dll total=96 passed=96 failed=0 notExecuted=0
+Avls.Kernel.Tests.dll total=208 passed=208 failed=0 notExecuted=0
+Avls.Framework.Generators.Tests.dll total=26 passed=26 failed=0 notExecuted=0
+Avls.Life.Activity.Tests.dll total=42 passed=42 failed=0 notExecuted=0
+
+dotnet run --project samples/Avls.DeviceSimulation -c Release --no-build --no-restore -p:UseAppHost=false
+exit=0
+[Avls.DeviceSimulation:L06] Stop=Completed, Now=09:00:00, Rev=9, Commits=7, Temp=75.0C, Mode=Processing, Power=800/1000W, Processed=388.8, Maint=1, Wear=388.8 (Alerts=1)
+[Avls.DeviceSimulation:CaseD] OperatorExports(Run=3, Overheated=1, Recovered=3), ObserverExports=1, QueryStatus=Succeeded, RejectedScheduled=1
+
+dotnet run --project samples/Avls.LifeCorePrototype -c Release --no-build --no-restore -p:UseAppHost=false
+exit=0
+[L01-L05] Health=20.0, Capacity=40->25, Progress=50.0, Mode=Paused, Requests=1
+[Case A] Visible=False, Emergency=True, Confirmed=True, Recovered=False, Progress=5
+[Case B] Profession=Unemployed, Consumed=1
+[Case C] Stale=Rejected, Location=Clinic, Health=80.0, Paused=True, Catch=1
+[R4] Checkpoint=09:01:00, Severe=09:01:30, Progress=1.5, Paused=True, Now=09:02:00, LateTool=Rejected
+[L07] EventCounts { Seconds = 70, Minutes = 168, Hours = 161, Days = 7, Recharges = 62 }
+[R4.1] Decisions=4, Meals=24, Rests=24, Sleeps=8
+
+python tools/verify_boundaries.py TestResults/Activity/msbuild
+exit=0
+Avls.Framework  Compile=17  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting
+Avls.Framework.Generators  Compile=2  PackageReference=0  Projects=-
+Avls.Hosting  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Kernel  Compile=45  PackageReference=0  Projects=-
+Avls.Life.Activity  Compile=13  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.DeviceSimulation  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Life.Attention  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Health  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Perception  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Work  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.LifeCorePrototype  Compile=14  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Health,Avls.Life.Attention,Avls.Life.Work,Avls.Life.Perception
+Avls.Benchmarks  Compile=3  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting,Avls.Framework
+Dependency checks passed.
+
+python tools/verify_examples.py
+exit=0
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+  Avls.Kernel -> src\Avls.Kernel\bin\Release\net9.0\Avls.Kernel.dll
+  Avls.Hosting -> src\Avls.Hosting\bin\Release\net9.0\Avls.Hosting.dll
+  Avls.Framework -> src\Avls.Framework\bin\Release\net9.0\Avls.Framework.dll
+  Avls.Framework.Generators -> src\Avls.Framework.Generators\bin\Release\net9.0\Avls.Framework.Generators.dll
+  Avls.Life.Activity -> src\Avls.Life.Activity\bin\Release\net9.0\Avls.Life.Activity.dll
+  Handbook -> TestResults\Handbook\bin\Release\net9.0\Handbook.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:01.31
+dispatch_dev_doc
+execution_dev_doc
+framework_dev_doc
+framework_dev_doc
+framework_generators_dev_doc
+hosting_dev_doc
+3
+primitives_dev_doc
+10
+scheduling_dev_doc
+state_dev_doc
+0 7
+transactions_dev_doc
+batch_r41
+policy_r41
+1
+Committed
+activity
+stamp completed S1
+README
+
+dotnet test tests/Avls.Framework.Generators.Tests -c Release --no-build --no-restore
+exit=0
+tests\Avls.Framework.Generators.Tests\bin\Release\net9.0\Avls.Framework.Generators.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
+VSTest 版本 17.14.1 (x64)
+
+正在启动测试执行，请稍候...
+总共 1 个测试文件与指定模式相匹配。
+
+已通过! - 失败:     0，通过:    26，已跳过:     0，总计:    26，持续时间: 1 s - Avls.Framework.Generators.Tests.dll (net9.0)
+
+dotnet run --project tools/Avls.Benchmarks -c Release --no-build --no-restore -p:UseAppHost=false
+exit=0
+见 benchmark.txt
+
+dotnet run --project TestResults/Activity/Standalone -c Release -p:UseAppHost=false
+exit=0
+stamp completed S1
+
+python tools/verify_activity.py
+exit=0
+Avls.Framework  XML=250
+Avls.Framework.Generators  XML=3
+Avls.Hosting  XML=39
+Avls.Kernel  XML=701
+Avls.Life.Activity  handwritten=13
+Avls.Life.Activity  XML=260
+Avls.DeviceSimulation  XML=108
+Avls.Life.Attention  XML=6
+Avls.Life.Health  XML=21
+Avls.Life.Perception  XML=3
+Avls.Life.Work  XML=11
+Avls.LifeCorePrototype  XML=289
+Avls.Benchmarks  XML=15
+Avls.Life.Activity.Tests  handwritten=10
+Avls.Life.Activity.Tests  XML=88
+Chinese XML, source headers and handbook structure passed.
+
+git diff --check
+exit=0

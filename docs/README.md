@@ -2,6 +2,8 @@
 
 ## 当前版本
 
+[Activity 插件接入手册](dev/activity.md) · [Activity 开发与验收报告](dev/activity_report.md)
+
 [基础设施修正与验收](dev/r41_infrastructure_report.md) · [K0 Primitives 入门](../src/Avls.Kernel/Foundation/Primitives/README.md)
 
 从 [v1.1 修正指导书](architecture/r41_guide.md) 开始，查看 [本轮开发报告](dev/r41_report.md)、[验收索引](dev/r41_acceptance.csv)、[批量排期与预约](dev/batch_r41.md)、[装配与授权](dev/policy_r41.md)、[连续生活](dev/life_r41.md)。

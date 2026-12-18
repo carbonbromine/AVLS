@@ -1,0 +1,58 @@
+Avls.Framework.Tests.dll total=96 passed=96 failed=0 notExecuted=0
+Avls.Kernel.Tests.dll total=208 passed=208 failed=0 notExecuted=0
+Avls.Framework.Generators.Tests.dll total=26 passed=26 failed=0 notExecuted=0
+Avls.Life.Activity.Tests.dll total=42 passed=42 failed=0 notExecuted=0
+Passed Avls.Life.Activity.Tests.BindingTests.T01_ResultWidthMismatchFailsAssembly 00:00:00.2970848
+Passed Avls.Life.Activity.Tests.BindingTests.T01_StructuralInputAndPrivateResult 00:00:00.7980125
+Passed Avls.Life.Activity.Tests.ContractTests.T01_WireSchemaAndAssembly 00:00:00.6345823
+Passed Avls.Life.Activity.Tests.ContractTests.T02_IdentityAndPrivateState 00:00:00.1896623
+Passed Avls.Life.Activity.Tests.ContractTests.T03_ReplayConflictStaleAndExpiry 00:00:00.4933750
+Passed Avls.Life.Activity.Tests.ContractTests.T04_FullIsACommittedChoice 00:00:00.8000448
+Passed Avls.Life.Activity.Tests.ContractTests.T05_RejectInvalidInputBeforeEffects 00:00:00.2464564
+Passed Avls.Life.Activity.Tests.JourneyTests.T11_BindingAndQuoteOnly 00:00:00.4918947
+Passed Avls.Life.Activity.Tests.JourneyTests.T11_PriceAndExpiry(expired: False) 00:00:00.3986171
+Passed Avls.Life.Activity.Tests.JourneyTests.T11_PriceAndExpiry(expired: True) 00:00:00.8138580
+Passed Avls.Life.Activity.Tests.JourneyTests.T12_FactOrderReminderAndAppend 00:00:00.6311717
+Passed Avls.Life.Activity.Tests.JourneyTests.T13_LeaveRideAndHospital(full: False) 00:00:00.1848113
+09:00:00 A2 v2 send Waiting/WaitFact key=2 ref=R17 result=Sent work=80 phone=0 seen= approved=False ride=Idle charge=0
+09:05:00 A2 v4 price Waiting/NeedDecision key=3 ref=Q8 result=Quoted work=0 phone=0 seen= approved=False ride=Idle charge=0
+09:06:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=0 seen= approved=False ride=Ordered charge=3000
+09:12:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=0 seen= approved=True ride=Aboard charge=3000
+09:15:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=40 seen=R17 approved=True ride=Aboard charge=3000
+09:30:00 A2 v9 book Closed/Completed key=6 ref=B6 result=Booked work=0 phone=40 seen=R17 approved=True ride=Arrived charge=3000
+Passed Avls.Life.Activity.Tests.JourneyTests.T13_LeaveRideAndHospital(full: True) 00:00:00.2949714
+09:00:00 A2 v2 send Waiting/WaitFact key=2 ref=R17 result=Sent work=80 phone=0 seen= approved=False ride=Idle charge=0
+09:05:00 A2 v4 price Waiting/NeedDecision key=3 ref=Q8 result=Quoted work=0 phone=0 seen= approved=False ride=Idle charge=0
+09:06:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=0 seen= approved=False ride=Ordered charge=3000
+09:12:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=0 seen= approved=True ride=Aboard charge=3000
+09:15:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=40 seen=R17 approved=True ride=Aboard charge=3000
+09:30:00 A2 v9 book Waiting/NeedDecision key=6 ref=T1 result=Full work=0 phone=40 seen=R17 approved=True ride=Arrived charge=3000
+Passed Avls.Life.Activity.Tests.JourneyTests.T14_OfflineAndBoarding(miss: False) 00:00:00.2646313
+Passed Avls.Life.Activity.Tests.JourneyTests.T14_OfflineAndBoarding(miss: True) 00:00:00.2146444
+Passed Avls.Life.Activity.Tests.JourneyTests.T15_WithdrawAndLateReceipt 00:00:00.1481235
+Passed Avls.Life.Activity.Tests.LimitTests.T02_ForeignProjectionFailsBuild 00:00:00.4241555
+Passed Avls.Life.Activity.Tests.LimitTests.T03_CapacityAndSlotReuse 00:00:00.7513699
+Passed Avls.Life.Activity.Tests.LimitTests.T05_BoundsAndSingleUse 00:00:00.2444613
+Passed Avls.Life.Activity.Tests.LimitTests.T15_ReplaceKeepsCurrentSession 00:00:00.3170992
+Passed Avls.Life.Activity.Tests.LimitTests.T17_JustDueIsNotLost 00:00:00.2398048
+Passed Avls.Life.Activity.Tests.LimitTests.T20_AssemblyIsolation 00:00:00.0076879
+Passed Avls.Life.Activity.Tests.ParticipationTests.T06_SipAndRestore(interrupt: False) 00:00:00.3715297
+Passed Avls.Life.Activity.Tests.ParticipationTests.T06_SipAndRestore(interrupt: True) 00:00:00.3114870
+Passed Avls.Life.Activity.Tests.ParticipationTests.T07_DegradeAndRevoke(degrade: False) 00:00:00.1804203
+Passed Avls.Life.Activity.Tests.ParticipationTests.T07_DegradeAndRevoke(degrade: True) 00:00:00.2804184
+Passed Avls.Life.Activity.Tests.ParticipationTests.T08_ExactFourMinutes(split: False) 00:00:00.1828950
+Passed Avls.Life.Activity.Tests.ParticipationTests.T08_ExactFourMinutes(split: True) 00:00:00.1698445
+Passed Avls.Life.Activity.Tests.ParticipationTests.T09_ExpiryAndManualResume 00:00:00.2318784
+Passed Avls.Life.Activity.Tests.ParticipationTests.T09_SameRootDisability(nested: False) 00:00:00.2524073
+Passed Avls.Life.Activity.Tests.ParticipationTests.T09_SameRootDisability(nested: True) 00:00:00.2504737
+Passed Avls.Life.Activity.Tests.ParticipationTests.T10_EitherHandCannotStealOnRebalance 00:00:00.1587447
+Passed Avls.Life.Activity.Tests.ParticipationTests.T10_StableHandsAndIsolation 00:00:00.8780487
+Passed Avls.Life.Activity.Tests.RecoveryTests.T06_FailedTemporaryGrantKeepsWork 00:00:00.1611595
+Passed Avls.Life.Activity.Tests.RecoveryTests.T16_PauseCannotReplayConsumedAttempt 00:00:00.2324996
+Passed Avls.Life.Activity.Tests.RecoveryTests.T16_RootRejectAndLostWake 00:00:00.2128355
+Passed Avls.Life.Activity.Tests.RecoveryTests.T17_BoundedReschedule(blocked: False) 00:00:00.2739354
+Passed Avls.Life.Activity.Tests.RecoveryTests.T17_BoundedReschedule(blocked: True) 00:00:00.2090350
+Passed Avls.Life.Activity.Tests.RecoveryTests.T17_FirstBusyIsAtomic 00:00:00.2731192
+Passed Avls.Life.Activity.Tests.RecoveryTests.T18_UnknownUsesOriginalKey(proof: False) 00:00:00.8122724
+Passed Avls.Life.Activity.Tests.RecoveryTests.T18_UnknownUsesOriginalKey(proof: True) 00:00:00.3841696
+Passed Avls.Life.Activity.Tests.RecoveryTests.T19_IndependentNestedProvider 00:00:00.3020098
