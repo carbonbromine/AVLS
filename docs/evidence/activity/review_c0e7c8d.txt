@@ -1,0 +1,340 @@
+2026-12-24  AVLS Activity  A01–A07  test-activity
+HEAD  c0e7c8d3af69e1eb00a6d3d2f5524398861aec66  工作区验证
+SDK 9.0.311  Windows x64  Release  本机 NuGet 全局包缓存可用
+项目源  nuget.org / Microsoft Visual Studio Offline Packages
+本机结果目录  TestResults/Activity/pack11-838feea6/
+命令逐项检查退出码。下列摘要省略重复的机器路径和换行符转换提示。
+
+dotnet restore Avls.sln --force  [exit 0]
+
+dotnet build Avls.sln -c Release --no-restore -warnaserror  [exit 0]
+已成功生成。
+    0 个警告
+    0 个错误
+已用时间 00:00:03.53
+
+dotnet test tests/Avls.Life.Activity.Tests -c Release --no-build --no-restore  [exit 0]
+已通过! - 失败:     0，通过:   122，已跳过:     0，总计:   122，持续时间: 4 s - Avls.Life.Activity.Tests.dll (net9.0)
+
+dotnet test Avls.sln -c Release --no-build --no-restore --logger trx --results-directory TestResults/Activity/pack11-838feea6/final  [exit 0]
+已通过! - 失败:     0，通过:    96，已跳过:     0，总计:    96，持续时间: 680 ms - Avls.Framework.Tests.dll (net9.0)
+已通过! - 失败:     0，通过:    26，已跳过:     0，总计:    26，持续时间: 2 s - Avls.Framework.Generators.Tests.dll (net9.0)
+已通过! - 失败:     0，通过:   208，已跳过:     0，总计:   208，持续时间: 3 s - Avls.Kernel.Tests.dll (net9.0)
+已通过! - 失败:     0，通过:   122，已跳过:     0，总计:   122，持续时间: 4 s - Avls.Life.Activity.Tests.dll (net9.0)
+
+python tools/verify_boundaries.py TestResults/Activity/pack11-838feea6/msbuild  [exit 0]
+Avls.Framework  Compile=17  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting
+Avls.Framework.Generators  Compile=2  PackageReference=0  Projects=-
+Avls.Hosting  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Kernel  Compile=45  PackageReference=0  Projects=-
+Avls.Life.Activity  Compile=16  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.DeviceSimulation  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Life.Attention  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Health  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Perception  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Work  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.LifeCorePrototype  Compile=14  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Health,Avls.Life.Attention,Avls.Life.Work,Avls.Life.Perception
+Avls.Benchmarks  Compile=3  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting,Avls.Framework
+Dependency checks passed.
+
+dotnet run --project samples/Avls.DeviceSimulation -c Release --no-build --no-restore -p:UseAppHost=false  [exit 0]
+[Avls.DeviceSimulation:L06] Stop=Completed, Now=09:00:00, Rev=9, Commits=7, Temp=75.0C, Mode=Processing, Power=800/1000W, Processed=388.8, Maint=1, Wear=388.8 (Alerts=1)
+[Avls.DeviceSimulation:CaseD] OperatorExports(Run=3, Overheated=1, Recovered=3), ObserverExports=1, QueryStatus=Succeeded, RejectedScheduled=1
+
+dotnet run --project samples/Avls.LifeCorePrototype -c Release --no-build --no-restore -p:UseAppHost=false  [exit 0]
+[L01-L05] Health=20.0, Capacity=40->25, Progress=50.0, Mode=Paused, Requests=1
+[Case A] Visible=False, Emergency=True, Confirmed=True, Recovered=False, Progress=5
+[Case B] Profession=Unemployed, Consumed=1
+[Case C] Stale=Rejected, Location=Clinic, Health=80.0, Paused=True, Catch=1
+[R4] Checkpoint=09:01:00, Severe=09:01:30, Progress=1.5, Paused=True, Now=09:02:00, LateTool=Rejected
+[L07] EventCounts { Seconds = 70, Minutes = 168, Hours = 161, Days = 7, Recharges = 62 }
+[R4.1] Decisions=4, Meals=24, Rests=24, Sleeps=8
+
+dotnet test tests/Avls.Framework.Generators.Tests -c Release --no-build --no-restore  [exit 0]
+已通过! - 失败:     0，通过:    26，已跳过:     0，总计:    26，持续时间: 881 ms - Avls.Framework.Generators.Tests.dll (net9.0)
+
+dotnet run --project tools/Avls.Benchmarks -c Release --no-build --no-restore -p:UseAppHost=false  [exit 0]
+Microsoft Windows 10.0.22631 X64, .NET 9.0.13, CPU=16, timer=10000000Hz, GC.Server=False
+rounds=3 warmup=20 samples=100
+step plugins=10 n=300 p50_us=246.30 p95_us=403.20 ops_s=3737.9 alloc_B_op=71724
+step plugins=50 n=300 p50_us=1345.20 p95_us=1839.20 ops_s=723.2 alloc_B_op=357782
+step plugins=100 n=300 p50_us=2432.80 p95_us=3118.40 ops_s=393.7 alloc_B_op=725479
+thresholds models=3 levels=10 boundaries=15 candidates=245 actions=30
+threshold_advance n=3 p50_us=844.30 p95_us=877.80 ops_s=1212.9 alloc_B_op=406024
+chain depth=1 rollback=False n=300 p50_us=44.20 p95_us=78.80 ops_s=21273.4 alloc_B_op=9094
+chain depth=1 rollback=True n=300 p50_us=52.10 p95_us=96.70 ops_s=17665.7 alloc_B_op=8808
+probe depth=1 rollback=False encodes=3 validator_calls=3
+probe depth=1 rollback=True encodes=2 validator_calls=2
+chain depth=5 rollback=False n=300 p50_us=94.70 p95_us=183.20 ops_s=9247.6 alloc_B_op=30915
+chain depth=5 rollback=True n=300 p50_us=103.70 p95_us=139.70 ops_s=9066.1 alloc_B_op=30635
+probe depth=5 rollback=False encodes=15 validator_calls=15
+probe depth=5 rollback=True encodes=14 validator_calls=14
+chain depth=20 rollback=False n=300 p50_us=257.60 p95_us=363.70 ops_s=3592.4 alloc_B_op=114799
+chain depth=20 rollback=True n=300 p50_us=264.50 p95_us=369.50 ops_s=3412.6 alloc_B_op=114528
+probe depth=20 rollback=False encodes=60 validator_calls=60
+probe depth=20 rollback=True encodes=59 validator_calls=59
+host peak_queue=64 rejected_capacity=8 cancelled=16 accepted=64 steps=65
+host_admission_batch n=30 p50_us=249.30 p95_us=327.40 ops_s=3896.3 alloc_B_op=182421
+host_settlement_batch n=30 p50_us=267.40 p95_us=305.40 ops_s=3463.1 alloc_B_op=154818
+day minute_stride=1 round=1 ms=252.15 commits=1464 requests=1440 exhausted=0 alloc_B=102992832 peak_B=56365056
+day minute_stride=1 round=2 ms=149.43 commits=1464 requests=1440 exhausted=0 alloc_B=102993240 peak_B=56442880
+day minute_stride=1 round=3 ms=135.37 commits=1464 requests=1440 exhausted=0 alloc_B=102993352 peak_B=56889344
+day minute_stride=1440 round=1 ms=1.72 commits=48 requests=3 exhausted=2 alloc_B=1749632 peak_B=56897536
+day minute_stride=1440 round=2 ms=1.68 commits=48 requests=3 exhausted=2 alloc_B=1749272 peak_B=56963072
+day minute_stride=1440 round=3 ms=2.14 commits=48 requests=3 exhausted=2 alloc_B=1750752 peak_B=56963072
+automatic speed=1440 round=1 ms=1.76 commits=48 exhausted=2 alloc_B=1752648 peak_B=58658816
+automatic speed=1440 round=2 ms=1.71 commits=48 exhausted=2 alloc_B=1752216 peak_B=58658816
+automatic speed=1440 round=3 ms=1.69 commits=48 exhausted=2 alloc_B=1752288 peak_B=58658816
+recovery admit_pair n=100 p50_us=26.80 p95_us=40.70 ops_s=34774.1 alloc_B_op=6768
+recovery pending_full n=100 p50_us=12.00 p95_us=18.10 ops_s=77609.6 alloc_B_op=2496
+recovery block n=100 p50_us=22.70 p95_us=34.50 ops_s=33664.4 alloc_B_op=6176
+recovery grant_and_advance n=100 p50_us=25.50 p95_us=36.50 ops_s=36204.3 alloc_B_op=7145
+peak_working_set_bytes=58724352
+
+python tools/verify_activity.py  [exit 0]
+Avls.Framework  XML=250
+Avls.Framework.Generators  XML=3
+Avls.Hosting  XML=39
+Avls.Kernel  XML=701
+Avls.Life.Activity  handwritten=16
+Avls.Life.Activity  XML=319
+Avls.DeviceSimulation  XML=108
+Avls.Life.Attention  XML=6
+Avls.Life.Health  XML=21
+Avls.Life.Perception  XML=3
+Avls.Life.Work  XML=11
+Avls.LifeCorePrototype  XML=289
+Avls.Benchmarks  XML=15
+Avls.Life.Activity.Tests  handwritten=20
+Avls.Life.Activity.Tests  XML=172
+Chinese XML, source headers and handbook structure passed.
+
+python tools/verify_examples.py  [exit 0]
+已成功生成。
+    0 个警告
+    0 个错误
+已用时间 00:00:01.36
+dispatch_dev_doc
+execution_dev_doc
+framework_dev_doc
+framework_dev_doc
+framework_generators_dev_doc
+hosting_dev_doc
+3
+primitives_dev_doc
+10
+scheduling_dev_doc
+state_dev_doc
+0 7
+transactions_dev_doc
+batch_r41
+policy_r41
+1
+Committed
+activity
+stamp completed S1
+README
+
+git diff --check  [exit 0]
+
+git diff --cached --check  [exit 0]
+
+TRX 对照  参数化测试按每行计数  不累计不同阶段与单跑结果
+old 为隔离基线上的历史观察。red2 使用原生产代码和本轮 A01 反例，a01 使用修正后的生产代码。
+最早未还原的独立目录没有有效测试结果，完成还原后以 red2 的 TRX 为准。
+A04 首跑，测试消费者主动拒绝时得到 Faulted。给消费测试事务声明 Consumable 后以 A04fixed 复验。
+行程夹具初次编译触发 AVLS007，改为共享私有核账逻辑。独立写入测量副本补齐计数器中文注释后复测。
+phone、q2、a07、writes2 是阶段子集。verifyA、verifyB 为逐步补充反例后的 Activity 回归。
+final 为未插入计数器的解决方案完整测试。下列结果由本机 TRX 汇总。
+
+验证前后同名的原有测试全部保留。新增的参数行按独立测试计数。
+
+old           total=  8  passed=  8  failed=0
+red2          total= 58  passed= 54  failed=4
+a01           total= 58  passed= 58  failed=0
+A03           total= 65  passed= 65  failed=0
+A04           total= 76  passed= 75  failed=1
+A04fixed      total= 76  passed= 76  failed=0
+phone         total=  8  passed=  8  failed=0
+q2            total= 21  passed= 21  failed=0
+a07           total=  7  passed=  7  failed=0
+writes2       total=  4  passed=  4  failed=0
+verifyA       total=118  passed=118  failed=0
+verifyB       total=122  passed=122  failed=0
+final         total=452  passed=452  failed=0
+
+ParticipationTests.A01_StartLosesHardCondition(resume: False, straw: False, degrade: False)  Failed -> Passed
+ParticipationTests.A01_StartLosesHardCondition(resume: False, straw: True, degrade: True)  Failed -> Passed
+ParticipationTests.A01_StartLosesHardCondition(resume: True, straw: False, degrade: False)  Failed -> Passed
+ParticipationTests.A01_StartLosesHardCondition(resume: True, straw: True, degrade: False)  Failed -> Passed
+Collection: [Grant { SessionId = W4, Mode = either, Points = 10, Left = True, Right = False, GrantVersion = 6 }]
+
+写入计数  仅对独立测量副本插入计数器
+intervals=False split=False previousWrites=1 windowWrites=1
+intervals=False split=True previousWrites=1 windowWrites=1
+intervals=True split=False previousWrites=3 windowWrites=3
+intervals=True split=True previousWrites=3 windowWrites=3
+
+FeedbackTests.BoundedWindowAndConsumption
+observer.maximum bytes=20751
+observer.outcome bytes=335
+
+FeedbackTests.WorkIntervals(interrupt: False, split: False)
+split=False weighted=192000000000 Started@324000000000/324600000000
+
+FeedbackTests.WorkIntervals(interrupt: False, split: True)
+split=True weighted=192000000000 Started@324000000000/324300000000
+
+FeedbackTests.WorkIntervals(interrupt: True, split: False)
+split=False weighted=96000000000 Started@324000000000/324600000000 Interrupted@324600000000/325800000000 Resumed@325800000000/326400000000
+
+FeedbackTests.WorkIntervals(interrupt: True, split: True)
+split=True weighted=96000000000 Started@324000000000/324300000000 Interrupted@324600000000/325200000000 Resumed@325800000000/326100000000
+
+JourneyTests.T13_LeaveRideAndHospital(full: False)
+09:00:00 A2 v2 send Waiting/WaitFact key=2 ref=R17 result=Sent work=80 phone=0 seen= approved=False ride=Idle charge=0
+09:05:00 A2 v4 price Waiting/NeedDecision key=3 ref=Q8 result=Quoted work=0 phone=0 seen= approved=False ride=Idle charge=0
+09:06:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=0 seen= approved=False ride=Ordered charge=3000
+09:12:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=0 seen= approved=True ride=Aboard charge=3000
+09:15:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=40 seen=R17 approved=True ride=Aboard charge=3000
+09:30:00 A2 v9 book Closed/Completed key=6 ref=B6 result=Booked work=0 phone=40 seen=R17 approved=True ride=Arrived charge=3000
+
+JourneyTests.T13_LeaveRideAndHospital(full: True)
+09:00:00 A2 v2 send Waiting/WaitFact key=2 ref=R17 result=Sent work=80 phone=0 seen= approved=False ride=Idle charge=0
+09:05:00 A2 v4 price Waiting/NeedDecision key=3 ref=Q8 result=Quoted work=0 phone=0 seen= approved=False ride=Idle charge=0
+09:06:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=0 seen= approved=False ride=Ordered charge=3000
+09:12:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=0 seen= approved=True ride=Aboard charge=3000
+09:15:00 A2 v6 car Waiting/Receipt key=4 ref=T1 result=Ordered work=0 phone=40 seen=R17 approved=True ride=Aboard charge=3000
+09:30:00 A2 v9 book Waiting/NeedDecision key=6 ref=T1 result=Full work=0 phone=40 seen=R17 approved=True ride=Arrived charge=3000
+
+ParticipationJourneyTests.A05_MissedPickup(predicted: False)
+09:00:00 home Idle charge=0 step= last=Sent next=Wait alert= body= booked=0
+09:05:00 home Idle charge=0 step= last=Shown next=ReviewChoice alert= body= booked=0
+09:06:00 home Ordered charge=3000 step=pick last=Ordered next=Wait alert= body= booked=0
+09:10:00 home DriverHere charge=3000 step=board last=Completed next=Wait alert= body= booked=0
+09:11:00 home Missed charge=3000 step=board last=Completed next=Wait alert= body= booked=0
+09:30:00 home Missed charge=3000 step= last=Missed next=ReviewChoice alert=有新消息 body= booked=0
+
+ParticipationJourneyTests.A05_MissedPickup(predicted: True)
+09:00:00 home Idle charge=0 step= last=Sent next=Wait alert= body= booked=0
+09:05:00 home Idle charge=0 step= last=Shown next=ReviewChoice alert= body= booked=0
+09:06:00 home Ordered charge=3000 step=pick last=Ordered next=Wait alert= body= booked=0
+09:10:00 home DriverHere charge=3000 step=board last=Completed next=Wait alert= body= booked=0
+09:11:00 home Missed charge=3000 step=board last=Completed next=Wait alert= body= booked=0
+09:30:00 home Missed charge=3000 step= last=Missed next=ReviewChoice alert=有新消息 body= booked=0
+
+ParticipationJourneyTests.A07_SameNoticeDifferentAnswer(full: False)
+09:00:00 home Idle charge=0 step= last=Sent next=Wait alert= body= booked=0
+09:05:00 home Idle charge=0 step= last=Shown next=ReviewChoice alert= body= booked=0
+09:06:00 home Ordered charge=3000 step=pick last=Ordered next=Wait alert= body= booked=0
+09:00:00 home Idle charge=0 step= last=Sent next=Wait alert= body= booked=0
+09:05:00 home Idle charge=0 step= last=Shown next=ReviewChoice alert= body= booked=0
+09:06:00 home Ordered charge=3000 step=pick last=Ordered next=Wait alert= body= booked=0
+09:10:00 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert= body= booked=0
+09:12:00 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert=有新消息 body= booked=0
+09:15:05 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert=有新消息 body=批准 booked=0
+09:30:00 hospital Exited charge=3000 step= last=Booked next=Closed alert=有新消息 body=批准 booked=1
+09:10:00 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert= body= booked=0
+09:12:00 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert=有新消息 body= booked=0
+09:15:05 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert=有新消息 body=拒绝 booked=0
+09:30:00 hospital Exited charge=3000 step= last=Booked next=Closed alert=有新消息 body=拒绝 booked=1
+
+ParticipationJourneyTests.A07_SameNoticeDifferentAnswer(full: True)
+09:00:00 home Idle charge=0 step= last=Sent next=Wait alert= body= booked=0
+09:05:00 home Idle charge=0 step= last=Shown next=ReviewChoice alert= body= booked=0
+09:06:00 home Ordered charge=3000 step=pick last=Ordered next=Wait alert= body= booked=0
+09:00:00 home Idle charge=0 step= last=Sent next=Wait alert= body= booked=0
+09:05:00 home Idle charge=0 step= last=Shown next=ReviewChoice alert= body= booked=0
+09:06:00 home Ordered charge=3000 step=pick last=Ordered next=Wait alert= body= booked=0
+09:10:00 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert= body= booked=0
+09:12:00 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert=有新消息 body= booked=0
+09:15:05 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert=有新消息 body=批准 booked=0
+09:30:00 hospital Exited charge=3000 step= last=Full next=ReviewChoice alert=有新消息 body=批准 booked=0
+09:10:00 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert= body= booked=0
+09:12:00 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert=有新消息 body= booked=0
+09:15:05 cabin Aboard charge=3000 step=wait_arrival last=Waiting next=Wait alert=有新消息 body=拒绝 booked=0
+09:30:00 hospital Exited charge=3000 step= last=Full next=ReviewChoice alert=有新消息 body=拒绝 booked=0
+
+Activity 全部通过  各测试类条数
+BindingTests  2
+ConsentTests  22
+ContractTests  5
+FactVersionTests  5
+FeedbackTests  15
+JourneyTests  10
+LimitTests  7
+OutcomeTests  4
+ParticipationJourneyTests  8
+ParticipationTests  17
+PhoneTests  9
+RecoveryTests  18
+
+新增测试清单  含基线红测  不含历史观察用例
+ConsentTests.A07_OfflineWithoutAuthorization
+ConsentTests.Q01_NoConsent(answer: "不叫了")
+ConsentTests.Q01_NoConsent(answer: "再看看")
+ConsentTests.Q01_NoConsent(answer: "大概吧")
+ConsentTests.Q01_NumberAloneIsNotAnObservation
+ConsentTests.Q02_Q07_OneExactOrder(unknown: False)
+ConsentTests.Q02_Q07_OneExactOrder(unknown: True)
+ConsentTests.Q03_ProtectedTargetAmountAndKey
+ConsentTests.Q04_DispatchRechecks(change: "异地")
+ConsentTests.Q04_DispatchRechecks(change: "撤销")
+ConsentTests.Q04_DispatchRechecks(change: "过期")
+ConsentTests.Q04_DispatchRechecks(change: "降价")
+ConsentTests.Q05_OldReplyCannotAuthorizeReplacement(change: "另询")
+ConsentTests.Q05_OldReplyCannotAuthorizeReplacement(change: "撤回")
+ConsentTests.Q05_OldReplyCannotAuthorizeReplacement(change: "转问")
+ConsentTests.Q05_OldReplyCannotAuthorizeReplacement(change: "过期")
+ConsentTests.Q06_CapIsNotAnExactQuote(amount: 3900, vehicle: "deluxe", pricing: "fixed", destination: "hospital", paid: 0)
+ConsentTests.Q06_CapIsNotAnExactQuote(amount: 3900, vehicle: "standard", pricing: "estimate", destination: "hospital", paid: 0)
+ConsentTests.Q06_CapIsNotAnExactQuote(amount: 3900, vehicle: "standard", pricing: "fixed", destination: "hospital", paid: 3900)
+ConsentTests.Q06_CapIsNotAnExactQuote(amount: 3900, vehicle: "standard", pricing: "fixed", destination: "park", paid: 0)
+ConsentTests.Q06_CapIsNotAnExactQuote(amount: 4001, vehicle: "standard", pricing: "fixed", destination: "hospital", paid: 0)
+ConsentTests.Q07_RejectedOrderDoesNotSurvive
+FactVersionTests.IndependentGates(early: False)
+FactVersionTests.IndependentGates(early: True)
+FactVersionTests.RejectBeforeCancel(withdraw: False)
+FactVersionTests.RejectBeforeCancel(withdraw: True)
+FactVersionTests.VersionsAndReplay
+FeedbackTests.BoundedWindowAndConsumption
+FeedbackTests.ConfirmedOnlyWithProof(proof: False)
+FeedbackTests.ConfirmedOnlyWithProof(proof: True)
+FeedbackTests.FeedbackIsOptIn
+FeedbackTests.NestedAppend(reject: False)
+FeedbackTests.NestedAppend(reject: True)
+FeedbackTests.RealInterruptionOnly(swallow: False)
+FeedbackTests.RealInterruptionOnly(swallow: True)
+FeedbackTests.ReminderOrigin(early: False)
+FeedbackTests.ReminderOrigin(early: True)
+FeedbackTests.WorkIntervals(interrupt: False, split: False)
+FeedbackTests.WorkIntervals(interrupt: False, split: True)
+FeedbackTests.WorkIntervals(interrupt: True, split: False)
+FeedbackTests.WorkIntervals(interrupt: True, split: True)
+FeedbackTests.ZeroPointGrantsAndPausedSessions
+LimitTests.T15_KeepBoundedHistory
+OutcomeTests.A02_InvalidBindingNeedsRepair(gate: False)
+OutcomeTests.A02_InvalidBindingNeedsRepair(gate: True)
+OutcomeTests.A02_ResultIsNotTheNewHead
+OutcomeTests.A02_SessionAndAuthority
+ParticipationJourneyTests.A05_InterruptedReadingDoesNotStopVehicle
+ParticipationJourneyTests.A05_MissedPickup(predicted: False)
+ParticipationJourneyTests.A05_MissedPickup(predicted: True)
+ParticipationJourneyTests.A05_WrongRideOrWithdraw(wrongRide: False)
+ParticipationJourneyTests.A05_WrongRideOrWithdraw(wrongRide: True)
+ParticipationJourneyTests.A07_OfflineWithAuthorization
+ParticipationJourneyTests.A07_SameNoticeDifferentAnswer(full: False)
+ParticipationJourneyTests.A07_SameNoticeDifferentAnswer(full: True)
+ParticipationTests.A01_StartLosesHardCondition(resume: False, straw: False, degrade: False)
+ParticipationTests.A01_StartLosesHardCondition(resume: False, straw: True, degrade: True)
+ParticipationTests.A01_StartLosesHardCondition(resume: True, straw: False, degrade: False)
+ParticipationTests.A01_StartLosesHardCondition(resume: True, straw: True, degrade: False)
+PhoneTests.ApprovalDoesNotRevealContent(fact: "ApprovalSeen")
+PhoneTests.ApprovalDoesNotRevealContent(fact: "ReplySeen")
+PhoneTests.F07_RereadingReplacesOnlyKnownContent
+PhoneTests.VisualConditions(points: 19, screen: True, hand: True)
+PhoneTests.VisualConditions(points: 20, screen: False, hand: True)
+PhoneTests.VisualConditions(points: 20, screen: True, hand: False)
+PhoneTests.WindowIsBoundToSessionAndContent(cause: "other")
+PhoneTests.WindowIsBoundToSessionAndContent(cause: "screen")
+PhoneTests.WindowIsBoundToSessionAndContent(cause: "version")

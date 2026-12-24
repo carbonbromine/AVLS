@@ -11,10 +11,12 @@ namespace Avls.Life.Activity;
 internal sealed partial class Engine
 {
     /// <summary>提交只接纳安排。所有可预见的拒绝都在撤旧工作或写入新记录之前完成。</summary>
-    internal Receipt Submit(PluginTransactionContext ctx, SubmitRequest request)
+    internal Receipt Submit(PluginTransactionContext ctx, SubmitRequest request, long? minimumVersion = null)
     {
         long no = request.RequestNo;
-        if (Replay(ctx, no, request, out var digest) is { } replay) return replay;
+        if (Replay(ctx, no, request, out var digest, minimumVersion) is { } replay) return replay;
+        if (minimumVersion.HasValue && (minimumVersion <= 0 || request.Stop.Kind != StopKind.WaitFact))
+            return Denied("InvalidStop", no);
         // 1. 只允许创建空身份，或修改本控制者且版本仍匹配的活动。
         bool create = request.Change == Change.Create;
         var old = request.ActivityId is long id ? _store.Find(ctx.States, id) : null;
@@ -45,7 +47,9 @@ internal sealed partial class Engine
         // 3. 初次排不进时不落账。替换先作废旧代次，若队列满则保留明确补排义务。
         var book = ctx.States.Get(_store.Ledger);
         var plan = old ?? new Plan(checked(book.LastId + 1), ctx.Caller, 0, Phase.Ready, "", [], request.Stop, [], new());
-        plan = plan with { Revision = checked(plan.Revision + 1), Queue = queue, Stop = request.Stop };
+        // 追加只更新未来段末条件，当前门槛仍持有建立时的版本与原提醒。
+        plan = plan with { Revision = checked(plan.Revision + 1), Queue = queue, Stop = request.Stop,
+            StopMinimumVersion = minimumVersion ?? 1 };
         bool keepGate = request.Change == Change.Append && plan.Gate is not null;
         if (!keepSession && !keepGate)
         {

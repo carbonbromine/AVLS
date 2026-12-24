@@ -10,11 +10,15 @@ namespace Avls.Life.Activity.Tests;
 
 /// <summary>越权声明他人分配视图的反例，必须在装配时失败。</summary>
 [Plugin("outsider")]
-internal sealed partial class Outsider : IAvlsPlugin
+internal sealed partial class Outsider(bool feedback = false) : IAvlsPlugin
 {
     /// <summary>故意声明未获授权的读取依赖。</summary>
     /// <param name="builder">只持有本消费者的声明权。</param>
-    public void Configure(PluginBuilder builder) => builder.RequireState<GrantView>("lc.activity.alloc_work");
+    public void Configure(PluginBuilder builder)
+    {
+        if (feedback) builder.RequireState<FeedbackWindow>("lc.activity.feedback");
+        else builder.RequireState<GrantView>("lc.activity.alloc_work");
+    }
 }
 
 /// <summary>约束验证覆盖运行程序集、有限队列和终态槽复用。</summary>
@@ -105,6 +109,28 @@ public sealed class LimitTests
         Assert.Equal(CallStatus.Succeeded, (await w.App.AdvanceToAsync(Nine + TimeSpan.FromTicks(1))).Status);
         Assert.True(w.Status(1) is { Cursor: 9, Reason: "Completed" });
         Assert.Equal(9, w.Read<long[]>("hospital.orders").Length);
+    }
+
+    /// <summary>三段完成后，第二十五步必须原子拒收，不能回收旧步骤或改变最后回执。</summary>
+    /// <returns>核对接续上限与真实挂号次数。</returns>
+    [Fact]
+    public async Task T15_KeepBoundedHistory()
+    {
+        await using var w = await Setup();
+        for (int i = 0; i < 3; i++)
+        {
+            var steps = Enumerable.Range(i * 8 + 1, 8).Select(n => Visit($"s{n}")).ToArray();
+            Assert.True((await w.Submit(new(i + 1, i == 0 ? null : 1, i == 0 ? 0 : w.Status(1).Revision,
+                i == 0 ? Change.Create : Change.Append, "C", steps, new(StopKind.NeedDM)))).Accepted);
+            await w.At(i + 1);
+        }
+        var before = w.Handoff(1);
+        Assert.Equal("s24", before.Last!.StepId);
+        Assert.Equal("Capacity", (await w.Submit(new(4, 1, before.Revision, Change.Append, "C",
+            [Visit("s25")], new(StopKind.Complete)))).Code);
+        Assert.Equal(before, w.Handoff(1));
+        Assert.Equal(24, w.Read<long[]>("hospital.orders").Distinct().Count());
+        Assert.Equal(24, w.Read<int>("auth.count"));
     }
 
     /// <summary>编译后的产品运行引用中只有 Framework 属于 AVLS，生成器也不得成为运行依赖。</summary>

@@ -125,6 +125,27 @@ public sealed record Progress(long ActivityId, long Revision, Phase? Phase, stri
     string? StepId, long OperationKey, string? ReceiptRef, string Scheduling, bool Reminded,
     string? ResultCode = null, string? ResourceBlock = null);
 
+/// <summary>某个尝试最近一次可核实的判定，不包含原始响应或其他步骤的单据。</summary>
+/// <param name="StepId">判定时的步骤标识。</param>
+/// <param name="ActionKey">已装配的动作键。</param>
+/// <param name="OperationKey">与该结果直接关联的尝试键。</param>
+/// <param name="Stage">判定阶段，区分技术错误、业务选择、受理、开工及终结。</param>
+/// <param name="Code">该阶段的公开业务码或程序分类。</param>
+/// <param name="ReceiptRef">本次有证据的引用，未取得则为空。</param>
+/// <param name="AtTicks">获得判定的逻辑时刻。事后核对时只表示确认时间。</param>
+public sealed record OutcomeView(string StepId, string ActionKey, long OperationKey, string Stage,
+    string Code, string? ReceiptRef, long AtTicks);
+
+/// <summary>控制者的只读交接视图。下一步建议不授予重试、扣款或读取其他活动的权限。</summary>
+/// <param name="ActivityId">活动编号。隐藏时为零。</param>
+/// <param name="Revision">当前进展版本，资源变化不一定改变此值。</param>
+/// <param name="Next">处理建议，未知编号或非所属控制者为 Hidden。</param>
+/// <param name="CurrentStepId">当前队首，队列为空时缺省。</param>
+/// <param name="CurrentKey">当前尝试的原键，尚未发放或已结算时缺省。</param>
+/// <param name="Last">最近已判定的结果，未决尝试不覆盖它。</param>
+public sealed record HandoffView(long ActivityId, long Revision, string Next,
+    string? CurrentStepId, long? CurrentKey, OutcomeView? Last);
+
 /// <summary>已授权插件的调用便捷入口，始终沿用当前执行帧。</summary>
 /// <remarks>必要调用缺权限时按 Framework 拒绝整根，正常业务拒绝见 <see cref="Receipt"/>。</remarks>
 public static class ActivityCalls
@@ -135,6 +156,22 @@ public static class ActivityCalls
     /// <returns>随根结算的接纳结果。</returns>
     public static Receipt SubmitActivity(this PluginTransactionContext ctx, SubmitRequest request) =>
         Read<Receipt>(ctx.Invoke(new("lc.activity.submit"), new { request }));
+
+    /// <summary>提交以指定版本的可见事实为段末条件的安排，与普通提交共享请求序号。</summary>
+    /// <param name="ctx">有提交权的事务帧。</param>
+    /// <param name="request">必须以 WaitFact 收尾的有限段。</param>
+    /// <param name="minimumVersion">正版本下限，包含该版本。允许建门前已经获知。</param>
+    /// <returns>本根的接纳结果，版本或策略不合法时返回 InvalidStop。</returns>
+    public static Receipt SubmitActivitySince(this PluginTransactionContext ctx, SubmitRequest request, long minimumVersion) =>
+        Read<Receipt>(ctx.Invoke(new("lc.activity.submit_since"), new { request, minimumVersion }));
+
+    /// <summary>独立读取活动的当前尝试及可归属的最近判定。</summary>
+    /// <param name="ctx">所属控制者的查询帧。</param>
+    /// <param name="activityId">活动编号。</param>
+    /// <returns>受限交接结果或统一隐藏视图。</returns>
+    /// <exception cref="InvalidOperationException">查询不可用或未返回有效值。</exception>
+    public static HandoffView ActivityHandoff(this PluginQueryContext ctx, long activityId) =>
+        Read<HandoffView>(ctx.Query(new("lc.activity.handoff"), new { activityId }));
 
     /// <summary>向所属活动发出控制请求。</summary>
     /// <param name="ctx">控制者事务帧。</param>

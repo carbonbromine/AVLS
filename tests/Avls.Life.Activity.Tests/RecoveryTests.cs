@@ -94,6 +94,8 @@ public sealed class RecoveryTests
         Assert.Equal(80, Assert.Single(w.Read<WorkStats>("work.stats").Grants).Points);
         await w.At(0, 1);
         Assert.True(w.Status(2) is { Reason: "Unconfirmed", Cursor: 0, Scheduling: "None" });
+        Assert.True(w.Handoff(2) is { Next: "Reconcile", Last: null });
+        Assert.Equal(before.OperationKey, w.Handoff(2).CurrentKey);
         Assert.Equal(before.OperationKey, w.Status(2).OperationKey);
         await w.At(1);
         Assert.True(w.Read<Sales>("tickets.sales") is { Keys.Length: 0, Charged: 0, Callbacks: 0 });
@@ -233,6 +235,7 @@ public sealed class RecoveryTests
             Assert.Equal(sold, bill.Callbacks);
             Assert.Equal(sold, w.Status(1).Cursor);
             Assert.Equal(sold == 1 ? "Blocked" : "None", w.Status(1).Scheduling);
+            Assert.Equal(sold == 1 ? "OperatorReview" : "Closed", w.Handoff(1).Next);
         }
     }
 
@@ -255,6 +258,7 @@ public sealed class RecoveryTests
         Assert.Equal(80L * seconds * TimeSpan.TicksPerSecond, w.Read<WorkStats>("work.stats").WeightedTicks);
         Assert.Equal("DecisionDenied", w.Status(1).ResourceBlock);
         Assert.Equal("Blocked", w.Status(2).Scheduling);
+        Assert.Equal("OperatorReview", w.Handoff(2).Next);
         Assert.Equal(800L, w.Read<Sales>("tickets.sales").Charged);
     }
 
@@ -272,6 +276,9 @@ public sealed class RecoveryTests
         await w.At();
         var p = w.Status(1);
         Assert.Equal(proof ? "Completed" : "Unconfirmed", p.Reason);
+        Assert.Equal(proof ? "Closed" : "Reconcile", w.Handoff(1).Next);
+        if (proof) Assert.Equal(p.OperationKey, w.Handoff(1).Last?.OperationKey);
+        else Assert.Null(w.Handoff(1).Last);
         Assert.Equal(accepted, await w.Submit(request));
         Assert.False((await w.Command(2, 1, Control.Resume)).Accepted);
         await w.At(30);

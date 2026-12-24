@@ -212,6 +212,11 @@ public sealed class JourneyTests(ITestOutputHelper output)
         Assert.NotEqual(ride.OperationKey, booking.OperationKey);
         Assert.Equal(full ? "Full" : "Booked", booking.ResultCode);
         Assert.Equal(full ? "NeedDecision" : "Completed", booking.Reason);
+        var handoff = w.Handoff(2);
+        Assert.Equal(full ? "ReviewChoice" : "Closed", handoff.Next);
+        Assert.Null(handoff.CurrentKey);
+        Assert.Equal(new OutcomeView("book", "register", booking.OperationKey, full ? "Choice" : "Done",
+            full ? "Full" : "Booked", full ? null : $"B{booking.OperationKey}", w.App.Now.Ticks), handoff.Last);
         // 1.0 的可见引用可能来自上一步。无号时车单仍属于行程，医院只按自己的尝试键记账。
         var orders = w.Read<long[]>("hospital.orders");
         if (full)

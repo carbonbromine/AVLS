@@ -27,6 +27,58 @@ public sealed class ParticipationTests
     private static WorkStats Stats(World w) => w.Read<WorkStats>("work.stats");
     private static Water DrinkStats(World w) => w.Read<Water>("drink.stats");
 
+    /// <summary>在饮水回调内改变一项硬条件。旧工作的两只手都仍合法，未跨过任何中断区间。</summary>
+    /// <param name="resume">旧工作是否允许自动恢复。</param>
+    /// <param name="straw">改用带屏幕的水机，屏幕失效时仍可使用固定吸管。</param>
+    /// <param name="degrade">授权是否允许使用免手模式。</param>
+    /// <returns>核对会话、原手部和五秒后的真实耗水量。</returns>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    public async Task A01_StartLosesHardCondition(bool resume, bool straw, bool degrade)
+    {
+        var action = straw ? ActionBinding.For<StartInput, Started>(new("sip", "drink.start",
+            [new("machine", 5, 5, Hands.Left, Swallow: true, Screen: true),
+             new("straw", 5, 5, Swallow: true)], [new("Started", Effect.Running)], 20, IdPath: "sessionId"))
+            : Drink.Action;
+        await using var w = await Start(
+            [Allow("hands", new Choice("left"), new Choice("either")),
+             Allow("drink", new Choice("sip")) with { MayInterrupt = true, MayDegrade = degrade }],
+            [Work.HandAction("left", Hands.Left, -2, resume), Work.HandAction("either", Hands.Either, -1, resume), action],
+            [new Work(), new Drink(disable: true)], onDisable: Full with { Screen = !straw, Swallow = straw });
+        void CheckWork()
+        {
+            Assert.Collection(Stats(w).Grants,
+                g => Assert.True(g is { SessionId: "W3", Points: 10, Left: true, Right: false }),
+                g => Assert.True(g is { SessionId: "W4", Points: 10, Left: false, Right: true }));
+            Assert.Equal(Phase.Running, w.Status(1).Phase);
+            Assert.Equal(Phase.Running, w.Status(2).Phase);
+            Assert.Equal(2, Stats(w).Starts);
+        }
+        Assert.True((await w.Submit(Create(1, "hands", Step("left")))).Accepted);
+        Assert.True((await w.Submit(Create(2, "hands", Step("either")))).Accepted);
+        await w.At();
+        CheckWork();
+        Assert.True((await w.Submit(Create(3, "drink", Step("sip")))).Accepted);
+        await w.At();
+        Assert.Equal(1, DrinkStats(w).Starts);
+        var current = w.Read<Grant[]>("drink.grants");
+        if (degrade) Assert.True(current is [{ Mode: "straw", Left: false, Right: false }]);
+        else
+        {
+            Assert.Empty(current);
+            Assert.Equal("HardCondition", w.Status(3).ResourceBlock);
+        }
+        CheckWork();
+        await w.At(1);
+        if (degrade) Assert.Equal("Completed", w.Status(3).Reason);
+        else Assert.Equal("SessionFailed", w.Status(3).ResultCode);
+        Assert.Equal(degrade ? 1 : 2, DrinkStats(w).Cups);
+        CheckWork();
+    }
+
     /// <summary>R03 关闭新启动入口后原会话仍可产出，撤销会话资格则同根清空投入。</summary>
     /// <returns>核对启动次数、每分钟的积分及重复启动的真实拒绝结果。</returns>
     [Fact]
@@ -49,6 +101,7 @@ public sealed class ParticipationTests
         Assert.Equal(80, Assert.Single(first.Grants).Points);
         Assert.Equal(80L * TimeSpan.TicksPerMinute, first.WeightedTicks);
         Assert.Equal("NotAvailable", w.Status(2).ResultCode);
+        Assert.True(w.Handoff(2) is { Next: "RepairOrRecheck", Last.Stage: "Technical", Last.ReceiptRef: null });
         Assert.Equal("NotAvailable", (await w.Submit(Create(3, "work", Step("code")))).Code);
 
         await w.Run("work.invalidate");

@@ -18,6 +18,11 @@ internal sealed partial class Engine
         EvidenceOf(states, gate.Source).Facts.Any(f => f.Name == gate.Fact &&
             f.Subject == gate.Subject && f.Version >= gate.MinimumVersion);
 
+    /// <summary>早到证据和后续信号共用一次终结，清理会话前保留原键及其业务引用。</summary>
+    private Plan EndSession(PluginTransactionContext ctx, Plan p, bool success, bool checking = false) => success
+        ? Finish(ctx, Record(ctx, p, "Completed", "Completed", p.Attempt!.SessionId, checking), p.Attempt.Values ?? [])
+        : Failed(ctx, p, "SessionFailed", "SessionFailed");
+
     /// <summary>完成才保存前缀，段末等待建立时重读现有事实，避免信号早到导致永久睡眠。</summary>
     private Plan Finish(PluginTransactionContext ctx, Plan p, Output[] values)
     {
@@ -40,7 +45,7 @@ internal sealed partial class Engine
             subject = Arguments.Text(JsonNode.Parse(value.Json));
         }
         if (!Arguments.Name(subject)) return p with { Reason = "NeedDecision", ResultCode = "InvalidSubject" };
-        var gate = new Gate(stop.Source!, stop.Fact!, subject!, 1);
+        var gate = new Gate(stop.Source!, stop.Fact!, subject!, p.StopMinimumVersion);
         if (Known(ctx.States, gate)) return p with { Reason = "NeedDM" };
         p = p with { Gate = gate };
         return stop.RemindAtTicks is long due ? Arm(ctx, p, "Reminder", due) : p;
@@ -74,7 +79,7 @@ internal sealed partial class Engine
                 SessionOf(ctx.States, p) is not { } session || session.Version != version) continue;
             if (session.Completed is bool success)
             {
-                var next = success ? Finish(ctx, p, a.Values ?? []) : Failed(p, "SessionFailed");
+                var next = EndSession(ctx, p, success);
                 if (p.Phase == Phase.Paused && next.Phase == Phase.Ready)
                     next = Cancel(ctx, next) with { Phase = Phase.Paused, Reason = "Paused" };
                 _store.Put(ctx.States, next);

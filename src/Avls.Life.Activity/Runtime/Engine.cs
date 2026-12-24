@@ -9,7 +9,7 @@ using Avls.Framework;
 
 namespace Avls.Life.Activity;
 
-/// <summary>所有实例字段均为装配期固定配置，跨帧数据只能经 Store 写入。</summary>
+/// <summary>所有实例字段均为装配期固定配置，跨帧数据只能写入框架托管的状态。</summary>
 internal sealed partial class Engine
 {
     private readonly Store _store;
@@ -17,8 +17,10 @@ internal sealed partial class Engine
     private readonly string _health;
     private readonly Dictionary<string, ActionBinding> _actions;
     private readonly Dictionary<string, string[]> _facts;
+    private readonly Feedback? _feedback;
 
-    internal Engine(string[] controllers, string authority, string health, ActionBinding[] actions, FactSource[] sources)
+    internal Engine(string[] controllers, string authority, string health, ActionBinding[] actions, FactSource[] sources,
+        FeedbackAccess? feedback = null)
     {
         if (controllers.Length == 0 || controllers.Any(x => x.Length > 64))
             throw new ArgumentException("必须提供合法控制者。", nameof(controllers));
@@ -29,6 +31,12 @@ internal sealed partial class Engine
         _actions = actions.ToDictionary(a => a.Spec.Key, StringComparer.Ordinal);
         _facts = sources.ToDictionary(s => s.Provider, s => s.Facts.ToArray(), StringComparer.Ordinal);
         _store = new(controllers, actions);
+        if (feedback is not null)
+        {
+            if (controllers.Contains(feedback.Reader))
+                throw new ArgumentException("反馈读者不能兼任控制者。", nameof(feedback));
+            _feedback = new(feedback, _store, _actions);
+        }
     }
 
     /// <summary>消费方按同构参数声明决定占用命令，装配时同时核对布尔结果。</summary>
@@ -37,12 +45,15 @@ internal sealed partial class Engine
     internal void Configure(PluginBuilder builder)
     {
         _store.Register(builder);
+        _feedback?.Register(builder);
         builder.RequireState<Decision[]>($"{_authority}.decisions");
         builder.RequireCommand<Claim, bool>($"{_authority}.claim");
         builder.RequireState<Capacity>($"{_health}.capacity");
         foreach (var controller in _store.Windows.Keys)
         {
             builder.Grant("submit", controller, Access.Invoke);
+            builder.Grant("submit_since", controller, Access.Invoke);
+            builder.Grant("handoff", controller, Access.Query);
             builder.Grant("control", controller, Access.Invoke);
             builder.Grant("status", controller, Access.Query);
         }
@@ -122,7 +133,8 @@ internal sealed partial class Engine
     private static Receipt Denied(string code, long number) => new(false, code, 0, 0, number);
 
     /// <summary>身份优先，同号先于版本核对。摘要涵盖命令种类、版本、完整参数与顺序。</summary>
-    private Receipt? Replay<T>(PluginTransactionContext ctx, long number, T request, out string digest)
+    private Receipt? Replay<T>(PluginTransactionContext ctx, long number, T request, out string digest,
+        long? minimumVersion = null)
     {
         digest = "";
         if (!_store.Windows.TryGetValue(ctx.Caller, out var symbol)) return Denied("Hidden", number);
@@ -133,6 +145,8 @@ internal sealed partial class Engine
             Steps = submit.Steps.Select(s => s with
                 { ArgsJson = Arguments.Parse(s.ArgsJson)?.ToJsonString() ?? s.ArgsJson }).ToArray()
         } : request ?? throw new ArgumentNullException(nameof(request));
+        // 新入口连同版本下限进入摘要。保持普通提交的既有字节序列，即使显式下限为一也区分入口。
+        if (minimumVersion.HasValue) payload = new { entry = "submit_since", minimumVersion, request = payload };
         digest = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(payload, Arguments.Json)));
         // 2. 只有接纳根会移动高水位，已被淘汰的请求不能复用活动槽位。
         var window = ctx.States.Get(symbol);

@@ -22,18 +22,18 @@ internal sealed partial class Engine
             Match(decision, item) is not { } choice ||
             choice.Location is { } location && CapacityOf(ctx.States).Location != location)
         {
-            Settle(ctx, Failed(p, "DecisionDenied"));
+            Settle(ctx, Failed(ctx, p, "DecisionDenied", "Authority"));
             return;
         }
         if (!Available(ctx, action.Spec))
         {
-            Settle(ctx, Failed(p, "NotAvailable"));
+            Settle(ctx, Failed(ctx, p, "NotAvailable"));
             return;
         }
         var args = Arguments.Compose(action, item, p.Done, choice, attempt.Key, false);
         if (args is null)
         {
-            Settle(ctx, Failed(p, "InvalidInput"));
+            Settle(ctx, Failed(ctx, p, "InvalidInput"));
             return;
         }
         // 2. 试算成功后才开放临时投入。令牌随根回滚，拒绝后原预约仍可用于遗失检测。
@@ -52,7 +52,8 @@ internal sealed partial class Engine
         if (!claim.HasResult || !claim.Result.GetBoolean() ||
             !ctx.States.Get(_store.Ledger).Allocations.Any(x => x.Id == p.Id))
         {
-            Settle(ctx, Failed(current, claim.HasResult ? "DecisionDenied" : claim.Status.ToString()), incumbents);
+            Settle(ctx, claim.HasResult ? Failed(ctx, current, "DecisionDenied", "Authority")
+                : Failed(ctx, current, claim.Status.ToString()), incumbents);
             return;
         }
         // 3. 提供方可能在同根回调容量或事实入口。必须重读当前活动和最新总账。
@@ -60,7 +61,7 @@ internal sealed partial class Engine
         current = Active(ctx, p.Id, attempt.Key);
         var outcome = reply.HasResult
             ? Interpret(ctx, current, action, JsonNode.Parse(reply.Result.GetRawText()), false)
-            : Failed(current, reply.Status.ToString());
+            : Failed(ctx, current, reply.Status.ToString());
         Settle(ctx, outcome, incumbents);
     }
 
@@ -90,7 +91,7 @@ internal sealed partial class Engine
         var spec = action.Spec;
         var code = Arguments.Text(Arguments.Read(body, spec.StatusPath));
         var rule = spec.Rules.FirstOrDefault(r => r.Code == code);
-        if (rule?.Effect == Effect.Choose) return Failed(p, rule.Code);
+        if (rule?.Effect == Effect.Choose) return Failed(ctx, p, rule.Code, "Choice");
         // 1. 超出许可的结果按未知收束。收尾绝不把原始业务响应复制进有限状态。
         string? id = spec.IdPath is null ? null : Arguments.Text(Arguments.Read(body, spec.IdPath));
         List<Output> values = [];
@@ -110,28 +111,29 @@ internal sealed partial class Engine
         }
         // 2. 启动成功只绑定会话，后续完成信号仍须读取提供者证据。早到的结果也在此核对。
         p = p with { Attempt = attempt, ReceiptRef = id, ResultCode = rule.Code };
+        p = Record(ctx, p, rule.Effect.ToString(), rule.Code, id, checking);
         if (rule.Effect == Effect.Done) return Finish(ctx, p, [.. values]);
         bool passive = rule.Effect == Effect.Accepted;
         p = p with { Attempt = attempt with { SessionId = id, Passive = passive, Values = [.. values] },
             Phase = Phase.Waiting, Reason = passive ? "Receipt" : "Resources", Revision = checked(p.Revision + 1) };
         if (SessionOf(ctx.States, p) is not { Completed: bool success }) return p;
-        return success ? Finish(ctx, p, [.. values]) : Failed(p, "SessionFailed");
+        return EndSession(ctx, p, success, checking);
     }
 
-    /// <summary>统一收尾。仅有资格的主动会话可以接续试占，其余结果释放试占并重新核算同伴投入。</summary>
+    /// <summary>统一收尾。按试占前的偏好和最新资格重算，避免临时换手影响其他合法会话。</summary>
     /// <param name="ctx">当前执行根的可写帧，保留业务调用期间发生的同根变更。</param>
     /// <param name="outcome">已撤销执行令牌的最新尝试结果。</param>
     /// <param name="incumbents">本次试占前的分配副本。预检失败和独立核对没有试占，传空。</param>
     private void Settle(PluginTransactionContext ctx, Plan outcome, Allocation[]? incumbents = null)
     {
         _store.Put(ctx.States, outcome);
-        bool continuing = outcome.Attempt is { Passive: false, SessionId: not null } &&
-            SessionOf(ctx.States, outcome) is { Eligible: true, Completed: null };
-        Balance(ctx, continuing ? null : incumbents);
+        // 会话已建立时也可能失去硬条件或转入免手模式。只保护原有偏好，不恢复旧容量。
+        Balance(ctx, incumbents);
     }
 
     /// <summary>需要新选择时丢弃未执行尾部，保留原决定以阻止借同一授权再次启动。</summary>
-    private static Plan Failed(Plan p, string code) => p with
+    private Plan Failed(PluginTransactionContext ctx, Plan p, string code, string stage = "Technical") =>
+        Record(ctx, p, stage, code, p.Attempt?.SessionId) with
     {
         Phase = Phase.Waiting, Reason = "NeedDecision", Revision = checked(p.Revision + 1),
         LastStep = p.Queue[0].Step.StepId, LastDecision = p.Queue[0].Decision, LastKey = p.Attempt!.Key,

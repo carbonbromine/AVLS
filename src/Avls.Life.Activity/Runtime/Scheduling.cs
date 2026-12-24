@@ -91,8 +91,14 @@ internal sealed partial class Engine
             case "Run" when p.Phase == Phase.Ready: Start(ctx, p); break;
             case "Check" when p.Reason == "PendingCheck": Check(ctx, p); break;
             case "Reminder" when p.Gate is not null:
-                _store.Put(ctx.States, Known(ctx.States, p.Gate) ? OpenGate(ctx, p) :
-                    p with { Gate = p.Gate with { Reminded = true }, Revision = checked(p.Revision + 1) });
+                if (Known(ctx.States, p.Gate)) _store.Put(ctx.States, OpenGate(ctx, p));
+                else if (!p.Gate.Reminded)
+                {
+                    // 预接新段时队首可能已变，提醒仍归属于建门的最后一次成功判定。
+                    if (p.Last is { } origin) _feedback?.Publish(ctx, id, origin, "Reminder");
+                    _store.Put(ctx.States, p with { Gate = p.Gate with { Reminded = true },
+                        Revision = checked(p.Revision + 1) });
+                }
                 break;
         }
     }

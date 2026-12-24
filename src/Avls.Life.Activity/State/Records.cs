@@ -32,7 +32,7 @@ internal sealed record Plan(long Id, string Controller, long Revision, Phase Pha
     Planned[] Queue, StopSpec Stop, Completed[] Done, Wake Wake, Attempt? Attempt = null,
     Gate? Gate = null, string? LastStep = null, long LastKey = 0, string? ReceiptRef = null,
     string? LastDecision = null, string? ResultCode = null, long DispatchAt = -1, int DispatchCount = 0,
-    string? ResourceBlock = null)
+    string? ResourceBlock = null, OutcomeView? Last = null, long StopMinimumVersion = 1)
 {
     /// <summary>控制者只能得到进展副本，预约、受保护参数和令牌都不进入结果。</summary>
     internal Progress View() => new(Id, Revision, Phase, Reason, Done.Length,
@@ -89,6 +89,10 @@ internal sealed class Store
     internal Plan[] All(ReadStates states) => _slots.Select(s => states.Get(s).Value)
         .OfType<Plan>().OrderBy(p => p.Id).ToArray();
 
+    /// <summary>持续参与只看时间段起点，槽回收顺序不能改变同一边界的记录顺序。</summary>
+    internal IEnumerable<Plan> Before(TransactionStates states) => _slots.Select(s => states.GetBefore(s).Value)
+        .OfType<Plan>().OrderBy(p => p.Id);
+
     /// <summary>只回收最早的终态记录，跨圈查询必须同时匹配真实编号。</summary>
     internal int Free(ReadStates states)
     {
@@ -105,7 +109,7 @@ internal sealed class Store
 
     internal Plan? Find(ReadStates states, long id) => All(states).FirstOrDefault(p => p.Id == id);
 
-    /// <summary>仅遗失检测使用根起点，多次读取保证不混入当前帧新建的工作。</summary>
+    /// <summary>遗失检测按完整编号读取根起点，防止混入当前帧新建的工作。</summary>
     internal Plan? AllBefore(TransactionStates states, long id) =>
         _slots.Select(s => states.GetBefore(s).Value).FirstOrDefault(p => p?.Id == id);
 

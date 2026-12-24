@@ -14,21 +14,33 @@ internal sealed record LocalSubmit(long RequestNo, long? ActivityId, long Expect
 
 /// <summary>外层字段由生成器产生，装配依赖也须保留同一层。</summary>
 internal sealed record Envelope(LocalSubmit Request);
+internal sealed record SinceEnvelope(LocalSubmit Request, long MinimumVersion);
+internal sealed record ActivityKey(long ActivityId);
 
 /// <summary>唯一测试编排者。外部输入和业务调用分属不同的真实执行帧。</summary>
 [Plugin("dm")]
-internal sealed partial class Dm(string version = "1.0") : IAvlsPlugin
+internal sealed partial class Dm(string version = "1.0", bool hasTrip = false) : IAvlsPlugin
 {
     /// <summary>把测试主体限定在本地命令，活动授权另由提供方发放。</summary>
     /// <param name="builder">编排者自己的声明表。</param>
     public void Configure(PluginBuilder builder)
     {
         builder.RequireCommand<Envelope, Receipt>("lc.activity.submit", version: version);
+        builder.RequireCommand<SinceEnvelope, Receipt>("lc.activity.submit_since");
+        builder.RequireQuery<ActivityKey, HandoffView>("lc.activity.handoff");
+        builder.Grant("since", "tester", Access.Execute);
+        builder.Grant("handoff", "tester", Access.Query);
         builder.Grant("submit", "tester", Access.Execute);
         builder.Grant("control", "tester", Access.Execute);
         builder.Grant("status", "tester", Access.Query);
         builder.Grant("schema", "tester", Access.Execute);
         builder.Grant("filled", "tester", Access.Execute);
+        if (hasTrip)
+        {
+            builder.RequireState<ShownFare>("trip.shown");
+            builder.Grant("question", "tester", Access.Execute);
+            builder.Grant("answer", "tester", Access.Execute);
+        }
     }
 
     [Transaction("submit", Modes = Access.Execute, Description = "提交测试安排"), Export]
@@ -48,6 +60,14 @@ internal sealed partial class Dm(string version = "1.0") : IAvlsPlugin
 
     [Transaction("hold", Modes = Access.Schedule)]
     private void Hold(PluginTransactionContext ctx) { }
+
+    [Transaction("since", Modes = Access.Execute, Description = "指定等待的最低版本"), Export]
+    private Receipt Since(PluginTransactionContext ctx, [Description("待接纳安排")] SubmitRequest request,
+        [Description("最低版本")] long minimumVersion) => ctx.SubmitActivitySince(request, minimumVersion);
+
+    [Query("handoff", Description = "分开查询当前尝试和最近判定"), Export]
+    private HandoffView Handoff(PluginQueryContext ctx, [Description("活动编号")] long activityId) =>
+        ctx.ActivityHandoff(activityId);
 
     [Transaction("control", Modes = Access.Execute, Description = "提交测试控制"), Export]
     private Receipt Change(PluginTransactionContext ctx, [Description("版本控制")] ControlRequest request) =>
@@ -70,7 +90,7 @@ internal sealed partial class Dm(string version = "1.0") : IAvlsPlugin
 
 /// <summary>独立决定所有者。次数和幂等占用记录均写入同一根，业务拒绝时一并丢弃。</summary>
 [Plugin("auth")]
-internal sealed partial class Decisions(Decision[] initial) : IAvlsPlugin
+internal sealed partial class Decisions(Decision[] initial, bool hasTrip = false) : IAvlsPlugin
 {
     private readonly StateRef<Decision[]> _decisions = StateRef.Define("decisions", initial);
     private readonly StateRef<long[]> _claimed = StateRef.Define<long[]>("claimed", []);
@@ -83,6 +103,11 @@ internal sealed partial class Decisions(Decision[] initial) : IAvlsPlugin
         builder.Grant("claim", "lc.activity", Access.Invoke);
         builder.Grant("revoke", "tester", Access.Execute);
         builder.Grant("count", "tester", Access.Query);
+        if (hasTrip)
+        {
+            builder.Grant("sign", "dm", Access.Invoke);
+            builder.Grant("issued", "tester", Access.Query);
+        }
     }
 
     [Transaction("claim", Description = "按尝试键占用一次授权"), Export]
@@ -114,7 +139,8 @@ internal sealed partial class Decisions(Decision[] initial) : IAvlsPlugin
 
 /// <summary>容量和病程唯一所有者，在预测阶段切分失能时刻，普通写入同根通知重算。</summary>
 [Plugin("health")]
-internal sealed partial class Health(TimeSpan? collapseAt, bool hasDrink, bool hasTravel) : IAvlsPlugin
+internal sealed partial class Health(TimeSpan? collapseAt, bool hasDrink, bool hasTravel,
+    Capacity? onDisable = null, bool hasPhone = false, bool hasTrip = false) : IAvlsPlugin
 {
     private readonly StateRef<Capacity> _capacity = StateRef.Define("capacity", World.Full);
     private readonly StateRef<long> _illness = StateRef.Define("illness", 0L);
@@ -126,6 +152,13 @@ internal sealed partial class Health(TimeSpan? collapseAt, bool hasDrink, bool h
         builder.GrantRead(_capacity, "lc.activity");
         builder.Grant("set", "tester", Access.Execute);
         builder.Grant("illness", "tester", Access.Query);
+        if (hasPhone) builder.GrantRead(_capacity, "phone");
+        if (hasTrip)
+        {
+            builder.GrantRead(_capacity, "trip");
+            builder.Grant("arrive", "trip", Access.Invoke);
+            builder.Grant("location", "tester", Access.Query);
+        }
         if (hasDrink) builder.Grant("disable", "drink", Access.Invoke);
         if (hasTravel)
         {
@@ -157,12 +190,15 @@ internal sealed partial class Health(TimeSpan? collapseAt, bool hasDrink, bool h
     [Transaction("disable", Description = "业务中发生失能"), Export]
     private void Disable(PluginTransactionContext ctx)
     {
-        ctx.States.Set(_capacity, World.Disabled);
+        ctx.States.Set(_capacity, onDisable ?? World.Disabled);
         ctx.Invoke(new("lc.activity.rebalance"));
     }
 
     [Query("illness", Description = "读取客观病程时间"), Export]
     private long Illness(PluginQueryContext ctx) => ctx.States.Get(_illness);
+
+    [Query("location", Description = "测试角色真实位置"), Export]
+    private string Location(PluginQueryContext ctx) => ctx.States.Get(_capacity).Location;
 }
 
 /// <summary>测试宿主固定从九点开始，所有断言都在真实根结算后读取。</summary>
@@ -191,21 +227,28 @@ internal sealed class World : IAsyncDisposable
 
     /// <summary>构造同一角色的插件集合，不装载样例中的第二个分配者。</summary>
     internal static AvlsApplicationBuilder Builder(Decision[] decisions, ActionBinding[] actions, IAvlsPlugin[] providers,
-        FactSource[]? sources = null, TimeSpan? collapse = null, string dmVersion = "1.0", int pending = 4096)
+        FactSource[]? sources = null, TimeSpan? collapse = null, string dmVersion = "1.0", int pending = 4096,
+        Capacity? onDisable = null, FeedbackAccess? feedback = null)
     {
+        string[] controllers = providers.Any(x => x is Peer) ? ["dm", "peer"] : ["dm"];
+        bool hasTrip = providers.Any(x => x is Trip);
         var builder = AvlsApplication.CreateBuilder().UseManualClock().StartAt(Nine)
             .WithRuntimeLimits(maxPendingWork: pending).AddPrincipal("tester")
-            .AddPlugin(new Dm(dmVersion)).AddPlugin(new Decisions(decisions))
-            .AddPlugin(new Health(collapse, providers.Any(x => x is Drink), providers.Any(x => x is Travel)))
-            .AddPlugin(new ActivityPlugin(["dm"], "auth", "health", actions, sources));
+            .AddPlugin(new Dm(dmVersion, hasTrip)).AddPlugin(new Decisions(decisions, hasTrip))
+            .AddPlugin(new Health(collapse, providers.Any(x => x is Drink), providers.Any(x => x is Travel), onDisable,
+                providers.Any(x => x is Phone), hasTrip))
+            .AddPlugin(feedback is null ? new ActivityPlugin(controllers, "auth", "health", actions, sources)
+                : new ActivityPlugin(controllers, "auth", "health", actions, sources, feedback));
         foreach (var plugin in providers) builder.AddPlugin(plugin);
         return builder;
     }
 
     internal static async Task<World> Start(Decision[] decisions, ActionBinding[] actions, IAvlsPlugin[] providers,
-        FactSource[]? sources = null, TimeSpan? collapse = null, int pending = 4096)
+        FactSource[]? sources = null, TimeSpan? collapse = null, int pending = 4096, Capacity? onDisable = null,
+        FeedbackAccess? feedback = null)
     {
-        var app = Builder(decisions, actions, providers, sources, collapse, pending: pending).Build();
+        var app = Builder(decisions, actions, providers, sources, collapse, pending: pending,
+            onDisable: onDisable, feedback: feedback).Build();
         await app.StartAsync();
         return new(app);
     }
@@ -231,6 +274,9 @@ internal sealed class World : IAsyncDisposable
     }
 
     internal Progress Status(long activityId) => Read<Progress>("dm.status", new { activityId });
+    internal HandoffView Handoff(long activityId) => Read<HandoffView>("dm.handoff", new { activityId });
+    internal Task<Receipt> Since(SubmitRequest request, long minimumVersion) =>
+        Execute<Receipt>("dm.since", new { request, minimumVersion });
 
     internal async Task At(int minutes = 0, int seconds = 0)
     {

@@ -30,6 +30,18 @@ public sealed partial class ActivityPlugin : IAvlsPlugin
     public ActivityPlugin(string[] controllers, string authority, string health, ActionBinding[] actions,
         FactSource[]? sources = null) => _engine = new(controllers, authority, health, actions, sources ?? []);
 
+    /// <summary>装配一位受信观察者。旧构造器不注册反馈状态或演化回调。</summary>
+    /// <param name="controllers">拥有本角色编排权限的插件。</param>
+    /// <param name="authority">决定提供者。</param>
+    /// <param name="health">身体容量提供者。</param>
+    /// <param name="actions">已绑定的唯一动作清单。</param>
+    /// <param name="sources">可选的可见事实来源。</param>
+    /// <param name="feedback">受信读者与可观察动作的白名单。</param>
+    /// <exception cref="ArgumentException">装配清单、读者或动作键不合法。</exception>
+    public ActivityPlugin(string[] controllers, string authority, string health, ActionBinding[] actions,
+        FactSource[]? sources, FeedbackAccess feedback) =>
+        _engine = new(controllers, authority, health, actions, sources ?? [], feedback);
+
     /// <summary>绑定依赖和最小授权，安装实例内的状态、时间协调和最终约束。</summary>
     /// <param name="builder">框架授予当前插件的声明作用域。</param>
     /// <exception cref="InvalidOperationException">声明期已结束或契约不受支持。</exception>
@@ -38,6 +50,14 @@ public sealed partial class ActivityPlugin : IAvlsPlugin
     [Transaction("submit", Description = "提交一个已授权的有限段"), Export]
     private Receipt Submit(PluginTransactionContext ctx, [Description("含控制者序号的段")] SubmitRequest request) =>
         _engine.Submit(ctx, request);
+
+    [Transaction("submit_since", Description = "提交带最低事实版本的等待段"), Export]
+    private Receipt SubmitSince(PluginTransactionContext ctx, [Description("等待段")] SubmitRequest request,
+        [Description("最低事实版本")] long minimumVersion) => _engine.Submit(ctx, request, minimumVersion);
+
+    [Query("handoff", Description = "核对当前尝试和最近判定的来源"), Export]
+    private HandoffView Handoff(PluginQueryContext ctx, [Description("活动编号")] long activityId) =>
+        _engine.Handoff(ctx, activityId);
 
     [Transaction("control", Description = "控制自己的活动"), Export]
     private Receipt ControlPlan(PluginTransactionContext ctx, [Description("指定版本的控制操作")] ControlRequest request) =>
