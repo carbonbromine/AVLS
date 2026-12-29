@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+
+  <!-- 与 Activity 测试宿主一致，在受控 Windows 会话中让系统 dotnet 承载 testhost.dll。 -->
+  <Target Name="PreferDotnetHostForTestHost" AfterTargets="Build">
+    <Delete Files="$(OutputPath)testhost.exe" Condition="Exists('$(OutputPath)testhost.exe')" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Simulation/Simulation.csproj" />
+    <ProjectReference Include="../Integration/Integration.csproj" />
+  </ItemGroup>
+</Project>
