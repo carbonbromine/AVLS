@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>从收到草稿到重伤停工 · Mind 流程测试</title>
+<style>
+:root{--ink:#172d32;--muted:#52696d;--line:#dbe4e3;--paper:#f4f7f6;--green:#096955;--mint:#def3ea;--blue:#315c99;--orange:#a8411b;--amber:#fff0e6;--mono:Consolas,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 "Segoe UI","Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.32}h1{font-size:clamp(25px,2.6vw,36px);letter-spacing:-.04em}h2{font-size:23px;letter-spacing:-.025em}h3{font-size:16px}
+a{color:var(--green);text-underline-offset:4px}button,a,summary{touch-action:manipulation}button,summary{cursor:pointer}button{font:inherit;color:inherit;background:none;border:0}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #2694cb;outline-offset:2px}button:disabled{opacity:.42;cursor:default}button:active:not(:disabled){transform:translateY(1px)}
+code,time,.num{font: .94em var(--mono);font-variant-numeric:tabular-nums}small,.muted{color:var(--muted)}small{font-size:13px}
+.wrap{width:min(1192px,94%);margin:auto}.row{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}.wraprow{flex-wrap:wrap}
+.topbar{background:#102f32;color:#fff}.topbar .wrap{min-height:56px}.brand{font-size:18px;font-weight:700;letter-spacing:.01em}.brand svg{width:32px;color:#8ce2bd}.topbar a{color:#cce4de;font-size:14px;text-decoration:none}.topbar a:hover{text-decoration:underline}.topbar .links{gap:24px}
+.kicker{color:#c3dfd8;font-size:13px;border-left:1px solid #4b6466;padding-left:15px;font-weight:500}
+.intro{padding:26px 0 21px;gap:22px}.intro p{margin-top:6px;color:#466064}.tag{display:inline-flex;align-items:center;gap:6px;background:var(--mint);color:var(--green);border-radius:7px;font-size:13px;font-weight:650;padding:5px 12px;white-space:nowrap}
+#status{font-size:16px;padding:9px 16px;gap:9px}#status svg{width:20px}
+.box{border:1px solid var(--line);background:white;border-radius:16px;box-shadow:0 3px 5px #16404003}
+.stage{display:grid;grid-template-columns:268px minmax(0,1fr);align-items:start;gap:16px}
+aside{padding:18px 12px 14px}.rail-heading{padding:0 8px 11px;border-bottom:1px solid var(--line);margin-bottom:7px}
+.rail{display:grid;gap:2px}.step{display:flex;align-items:center;text-align:left;gap:11px;width:100%;min-height:49px;border-radius:9px;padding:9px 10px;position:relative;font-size:14px}
+.step b{font-weight:600}.step time{margin-left:auto;font-size:13px;color:#536d70;white-space:nowrap}
+.num{display:grid;place-items:center;width:26px;height:26px;flex:none;border:1px solid #d5e2df;background:white;color:#476769;border-radius:50%;font-size:12px}
+.step:not(:last-child) .num::after{content:"";position:absolute;border-left:1px solid #d5e2df;top:calc(50% + 13px);height:calc(100% - 24px)}
+.step:hover{background:#f4f8f7}.step[aria-current=step]{background:var(--mint);color:#075b4b}.step[aria-current=step] .num,.step[aria-current=step] .num::after{background:var(--green);color:white;border-color:var(--green)}
+.step[data-id=injury]{color:var(--orange)}.step[data-id=injury] .num{background:var(--amber);border-color:#f6c9b3;color:var(--orange)}.step[data-id=injury][aria-current=step]{background:var(--amber)}.step[data-id=injury][aria-current=step] .num{background:var(--orange);color:white}
+.stage article{min-width:0;overflow:hidden}
+.controls{background:#fcfdfd;padding:14px 22px;border-bottom:1px solid var(--line);gap:8px}
+.counter{gap:10px;font-size:13px}.clock{display:flex;align-items:center;gap:6px;font:600 16px var(--mono);color:var(--green)}.clock svg,.actions svg{width:17px;height:17px}
+.actions{gap:7px}.btn{background:white;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #cedbda;border-radius:8px;min-height:36px;padding:6px 12px;font-size:14px;font-weight:600}.btn:hover:not(:disabled){background:#ebf4f1;border-color:#42977d}
+.btn.play{min-width:94px;background:var(--green);border-color:var(--green);color:white}.btn.play:hover{background:#045143}
+.bar{height:3px;background:#e5eeeb}.bar div{height:100%;background:#119574;transition:width .22s ease-out}
+.content{padding:20px 23px 18px}.focus{display:flex;align-items:center;gap:10px}.focus .tag{padding:4px 9px}.desc{color:#395359;margin-top:8px;min-height:3.3em}
+.route{display:flex;align-items:stretch;gap:5px;margin:15px 0 17px}.node{flex:1;min-width:0;border-radius:9px;background:#f2f6f6;border:1px solid #e6eded;text-align:center;display:flex;flex-direction:column;justify-content:center;padding:11px 4px;gap:5px}
+.node b{font-size:15px;font-weight:650}.node code{font-size:12px;line-height:1.4;color:#3c5b63;overflow-wrap:anywhere}.node:last-child{background:#e2f4ec;border-color:#d0eadf;color:#08634e}.arrow{align-self:center;font:19px var(--mono);color:#719093}
+[data-scene=injury] .node:last-child,[data-scene=denied] .node:last-child,[data-scene=injury] .focus .tag,[data-scene=denied] .focus .tag{background:var(--amber);border-color:#f5dccc;color:var(--orange)}
+.reason{background:#f2f6fb;padding:12px 14px;border-left:3px solid #5281bd;border-radius:3px 8px 8px 3px;margin-bottom:14px;font-size:14px}.reason b{color:var(--blue);margin-right:8px}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0 15px}
+.metric{border:1px solid var(--line);border-radius:10px;padding:10px 11px;background:white;overflow-wrap:anywhere;min-height:88px}
+.metric span{font-size:13px;color:var(--muted)}.metric strong{display:block;font-size:19px;font-weight:650;line-height:1.5;font-variant-numeric:tabular-nums}.metric small{display:block;font-size:12px;line-height:1.5}
+.metric.chg{background:#eaf7f2;border-color:#cbe6dd;color:var(--green)}[data-scene=injury] .metric.chg{color:var(--orange);background:#fff7ef;border-color:#f0d7c7}
+.check{background:#f2f9f6;border-radius:9px;display:flex;gap:9px;align-items:baseline;padding:10px 13px;font-size:14px;color:#254e43}.check b{white-space:nowrap;color:#08654d}
+details{border-top:1px solid var(--line);margin-top:15px}summary{font-size:14px;color:var(--green);font-weight:600;padding-top:12px}.detailbody{padding-top:10px;font-size:14px}.trace{display:grid;gap:8px;margin:6px 0 8px;padding-left:21px;color:#39535a}.trace li::marker{font-weight:bold;color:var(--green)}
+.raw{display:grid;grid-template-columns:1fr 1fr;gap:10px}.raw>div{min-width:0}pre{background:#162f35;color:#d8eee8;font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;padding:15px;border-radius:9px;margin:6px 0}
+.more{margin-top:18px;padding:22px 24px;scroll-margin:12px}.more h2{font-size:21px}.more p{margin:7px 0 13px;font-size:14px;color:var(--muted)}
+.scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;font-size:14px;width:100%;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid #e0e9e7;padding:9px 12px}th{font-weight:600;font-size:13px;background:#f1f6f5;color:#445f65}td button{color:var(--green);text-decoration:underline;text-underline-offset:4px;padding:0}tr:last-child td{border-bottom:0}tr.hit{background:#fff4eb;color:#993815}
+#packages{display:grid;gap:6px;margin-top:12px}.pkg{display:grid;grid-template-columns:94px 1fr 26px 1fr 26px 1.3fr;align-items:center;gap:8px;padding:11px 14px;background:#f2f7f6;border-radius:9px}.pkg code{font-size:13px;color:#385b67;overflow-wrap:anywhere;line-height:1.4}.pkg strong{display:block}.pkg .arrow{text-align:center}.pkg em{font-size:13px;font-style:normal;color:var(--green);font-weight:700}
+.note{border-left:3px solid #8aad9f;padding-left:12px}.footer{padding:22px 0 35px;font-size:13px;color:var(--muted)}.footer a{white-space:nowrap}
+@media(max-width:980px){.stage{grid-template-columns:226px minmax(0,1fr);gap:12px}.step{padding:8px 5px;gap:7px}.content{padding:16px}.metrics{grid-template-columns:repeat(3,1fr)}.node b{font-size:14px}.node code{font-size:11px}.arrow{font-size:16px}.btn{padding:5px 9px}.intro{padding-top:18px}.topbar .links{gap:13px}.controls{padding:11px 16px}.pkg{grid-template-columns:72px 1fr 20px 1fr 20px 1.25fr}}
+@media(max-width:790px){.stage{display:flex;flex-direction:column;align-items:stretch}.wrap{width:94%}aside{padding:9px;overflow:hidden}.rail-heading{display:none}.rail{display:flex;overflow-x:auto;gap:3px}.step{flex:none;width:auto;padding:8px;min-height:39px;font-size:13px}.step time,.step .num::after{display:none}.num{width:22px;height:22px}.topbar .links{font-size:12px}.kicker{display:none}.intro{display:block;padding:17px 0 11px}.intro p{font-size:14px}#status{font-size:13px;padding:4px 10px;margin-top:8px}.route{gap:4px}.focus{align-items:flex-start}.focus .tag{flex:none}.more{padding:17px}.desc{min-height:0}h2{font-size:20px}.topbar .wrap{min-height:47px}.raw{grid-template-columns:1fr}.content{padding:15px}.controls{flex-wrap:wrap}.pkg{grid-template-columns:60px 1fr 10px 1fr 10px 1fr;font-size:13px}.pkg code{font-size:11px}.metric{min-height:78px}.counter{flex-wrap:wrap}}
+@media(max-width:540px){.links a:first-child{display:none}.controls{gap:8px}.actions{width:100%}.actions .btn{flex:1}.counter{width:100%;justify-content:space-between}.controls{padding:10px 13px}.btn{padding:5px;font-size:13px}.focus{display:grid;gap:6px;justify-items:start}.route{display:grid;grid-template-columns:1fr}.node{flex-direction:row;justify-content:space-between;align-items:center;padding:8px 10px;text-align:left}.arrow{display:none}.node:not(:last-child) b:before{content:"↓ ";color:#73918e}.node:last-child b:before{content:"✓ "}.node code{text-align:right}.check{display:block}.check b{display:block}.pkg{grid-template-columns:1fr;gap:4px}.pkg strong{display:inline;margin-left:8px}.pkg code{font-size:13px}.metric{padding:7px 8px}.metric span{font-size:12px}.metric strong{font-size:17px}.detailbody{font-size:13px}.more{padding:15px}h2,.more h2{font-size:18px}.footer{display:block}.footer a{display:inline-block;margin-top:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.topbar,.actions,aside,details,.footer,.bar{display:none}.stage{display:block}.box,.more{box-shadow:none;break-inside:avoid}.wrap{width:100%}.scroll{overflow:visible}td,th{font-size:10px;padding:5px}.more{padding:10px 12px}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap row between">
+<div class="row brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 24V9l7.5 7.5L16 6l6 10.5L29 9v15"/><path d="M8 22l3 3h10l3-3"/><circle cx="16" cy="17" r="2" fill="currentColor"/></svg>LC Mind<span class="kicker">认知流程测试</span></div>
+<div class="row links"><a href="#overview">全程对照</a><a href="#thinking">选包过程</a><a href="work-injury.json">原始记录 ↗</a></div>
+</div></div>
+<main class="wrap">
+<header class="intro row between">
+<div><h1>从收到草稿到重伤停工</h1><p id="verdict"></p></div>
+<div class="tag" id="status"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="9"/><path d="m6 11 3 3 7-7"/></svg><span id="pass"></span></div>
+</header>
+<div class="stage" id="stage">
+<aside class="box">
+<div class="rail-heading row between"><h3>事件顺序</h3><small>模拟时间</small></div>
+<nav class="rail" id="rail" aria-label="选择检查点"></nav>
+</aside>
+<article class="box" id="step">
+<div class="controls row between">
+<div class="counter row"><span class="clock"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="9"/><path d="M11 5v6l4 2"/></svg><span id="at"></span></span><small id="position"></small></div>
+<div class="actions row">
+<button type="button" id="prev" class="btn" aria-label="上一步" title="方向键 ←">← 上一步</button>
+<button type="button" id="play" class="btn play">▶ 自动播放</button>
+<button type="button" id="next" class="btn" aria-label="下一步" title="方向键 →">下一步 →</button>
+</div>
+</div>
+<div class="bar"><div id="progress"></div></div>
+<div class="content">
+<div class="focus" aria-live="polite"><span class="tag" id="layer"></span><h2 id="headline"></h2></div>
+<p class="desc" id="desc"></p>
+<div id="route" class="route" aria-label="依据源码说明本步顺序"></div>
+<div class="reason" id="reason"></div>
+<div class="row between wraprow"><h3>本步结束时</h3><small>高亮项与上一步不同</small></div>
+<div class="metrics" id="metrics"></div>
+<div class="check"><b>✓ 断言通过</b><div id="check"></div></div>
+<details id="details"><summary>查看调用顺序、输入输出和完整快照</summary>
+<div class="detailbody">
+<b>按源码展开</b><ol class="trace" id="trace"></ol>
+<p class="muted">同一操作中的函数调用按源码顺序说明。下面的快照取自操作完成后，内部调用没有单独提交。</p>
+<div class="raw"><div><b>输入</b><pre id="input"></pre><b>结果</b><pre id="output"></pre></div><div><b>读取到的 Mind、工作台和意图状态</b><pre id="state"></pre></div></div>
+</div></details>
+</div></article>
+</div>
+<section class="box more" id="overview">
+<div class="row between wraprow"><h2>全程对照</h2><small>选择任意一行回到该步</small></div>
+<p>同一秒内可以有多次操作。每一行都取自一次操作后的查询，按实际执行顺序排列。</p>
+<div class="scroll"><table><thead><tr><th>检查点</th><th>时间</th><th>待办</th><th>思考 / 调包</th><th>待审意图</th><th>活动阶段</th><th>会话</th><th>工作投入</th><th>累计工作</th><th>保护</th></tr></thead><tbody id="comparison"></tbody></table></div>
+<p id="cause" class="note"></p></section>
+<section class="box more" id="thinking">
+<div class="row between wraprow"><h2>一次思考，两个包如何接力</h2><button type="button" class="btn" id="jump">回到选包这一步 ↑</button></div>
+<p>本次目标是补全 <code>decision</code>。判断包依赖 <code>cue</code>，角色此时只有 <code>observation</code>。规划器先找出缺少的材料，再安排可以执行的包。下方是两个包实际收到和返回的内容。</p>
+<div id="packages"></div><p id="unused"></p>
+</section>
+<footer class="row between wraprow footer">
+<div>本地集成测试 · 使用真实 Framework、Mind 与 Activity，感知来源、认知包、决定方和工作台为测试实现。<br>浏览器只回放记录，播放速度与模拟时间无关。按 ← / → 切换步骤，按空格播放或暂停。</div>
+<a href="work-injury.json" download>下载完整 JSON ↓</a></footer>
+</main>
+<script id="data" type="application/json">__FLOW_DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const run=JSON.parse($('data').textContent), rows=run.Steps, [initial,sense,think,denied,approved,working,replay,injury,verify]=rows;
+const sec=t=>t/10000000;
+const phases={None:'未创建',Ready:'待派发',Running:'工作中',Waiting:'等待资源',Paused:'已暂停',Closed:'已结束'};
+const two=n=>String(n).padStart(2,'0');
+const esc=t=>String(t).replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[x]));
+const pretty=o=>JSON.stringify(o,null,2);
+const [read,judge]=run.Packages;
+const story=[
+{title:'初始化角色',layer:'测试宿主',headline:'先确认角色处于空闲状态',
+ desc:'假设一个角色准备撰写报告。测试宿主接好感知来源、Mind、决定方、Activity 和工作台，手动时钟停在第 0 秒。当前还没有任何任务。',
+ route:[['绑定来源','sensor · body'],['装配认知','MindPlugin'],['接入行为','ActivityPlugin'],['核对工作台','desk.stats']],
+ why:'谁能做什么？',note:'Mind 只能提出意图。决定方负责许可，Activity 负责安排和投入，工作台负责记录实际进度。',
+ trace:['WorkReasoner 登记判断、天气、读线索三个测试包。主题 observe 的目标是 decision。','UseManualClock 从零开始，在 Build 时核验调用契约和授权。StartAsync 启动应用。','测试主体只读 lc.mind.inspect、desk.stats、decider.inspect 三份视图，后续每一步都按同样方式读回。']},
+{title:'收到草稿信号',layer:'感知与排期',headline:'收到草稿，先预约一次思考',
+ desc:'感知插件把草稿信号送给 Mind。默认规则下这次评分为 80，达到门槛 60。Mind 把问题放进待办，在第 1 秒唤醒。',
+ route:[['投递草稿','sensor.push'],['核对来源','lc.mind.sense'],['评分并接纳','SenseGate · Admission'],['预约 1 秒','ReminderClock']],
+ why:'为什么还没思考？',note:'感知只完成了接纳和排期。当前待办为 '+sense.Mind.Pending+'，包调用仍为 '+sense.Mind.Calls+'。本例的 1 秒延迟由草稿通道配置。',
+ trace:['Sensor.Push 通过受限调用投递 draft。MindPlugin.Sense 先用直接调用者和通道查找绑定。','SenseGate.Apply 校验版本和时效。Level 输入为 '+sense.Input.Input.Value+'，没有额外评分特征。','Admission.Apply 调用 Scheduler.Enqueue。ReminderClock.Update 把最近的唤醒时间交给内核。']},
+{title:'选包并形成意图',layer:'Mind 认知',headline:'缺少一条线索，先读草稿再判断',
+ desc:'目标是决定是否开始撰写。判断包需要 cue，但目前只有 observation。规划器先调读线索的包，拿到结果后再调判断包。同一次思考在第 1 秒内完成。',
+ route:[['收到观测',read.Inputs.observation],[read.Value,read.Id],[judge.Value,judge.Id],['待审意图 #'+think.Intent.TurnId,'Handoff.Replace']],
+ why:'为什么只调两个包？',note:'天气包也能读取观测，却无法补出本题需要的材料。实际调用 '+think.Mind.Calls+' 次，消耗 '+think.Mind.Spent+' 个认知成本单位。此时还没有工作会话。',
+ trace:['内核派发私有 step，ReminderClock.Take 校验代次并取出到期问题。','PlanningReasoner.Think 按目标反向查找能力。第一轮 '+read.Id+' 将 '+read.Inputs.observation+' 转成 '+read.Output+'。','第二轮 '+judge.Id+' 只看到 '+judge.Inputs.cue+'，返回 '+judge.Output+' = '+judge.Value+'。','MindPlugin.Step 复核结论、版本与动作映射。Handoff.Replace 生成意图，截止时刻是第 '+sec(think.Intent.ExpiresAt)+' 秒。']},
+{title:'拒绝错误许可',layer:'许可校验',headline:'意图已经产生，错误许可仍不能开工',
+ desc:'决定方先用不存在的许可编号 '+denied.Input.DecisionRef+' 提交意图 #'+denied.Input.TurnId+'。Activity 校验未通过，返回 '+denied.Output.Code+'。本步故意制造错误，测试期望它被拒绝。',
+ route:[['提交错误许可','decider.approve'],['核对意图','lc.mind.permit'],['核验许可','lc.activity.submit'],['拒绝交付',denied.Output.Code]],
+ why:'拒绝后发生什么？',note:'待审意图仍为 #'+denied.Intent.TurnId+'，可以换用有效许可。活动编号为 0，工作台还没有会话。',
+ trace:['Decider.Approve 把原意图编号和许可引用交给 MindPlugin.Permit。','Handoff.Deliver 核对决定方和待审状态，ActivityPort.Submit 构造固定的写作请求。','Activity 验证许可失败。Handoff 只有在 Accepted 为真时才清空意图并保存成功回执。']},
+{title:'接纳有效许可',layer:'活动交接',headline:'许可通过，活动进入待派发阶段',
+ desc:'保持同一个意图，只把许可换成 '+approved.Input.DecisionRef+'。Activity 接纳了写作活动 #'+approved.Output.ActivityId+'。Mind 保存回执，并清空待审意图。',
+ route:[['提交有效许可','decider.approve'],['交付意图','Handoff.Deliver'],['创建活动','lc.activity.submit'],['等待派发',approved.Mind.ActivityPhase]],
+ why:'已经开始工作了吗？',note:'此刻工作台有 '+approved.Desk.Sessions+' 个会话、'+approved.Desk.Points+' 点投入。Ready 表示请求已获接纳，实际开工需要内核派发下一项工作。',
+ trace:['Activity 再次检查请求、动作、决定引用和版本。','Engine.Submit 创建写作活动，并为当前逻辑时刻安排 Run。','Handoff 保存活动号和许可回执。查询仍处于 Ready，原来的待审意图已被消费。']},
+{title:'实际工作 5 秒',layer:'Activity 执行',headline:'内核派发写作，工作台开始累计进度',
+ desc:'时钟从第 1 秒向第 6 秒推进。Activity 处理先前安排的工作，核验双手、清醒条件和可用投入，向决定方占用许可，再让工作台启动一次写作。',
+ route:[['派发活动','Engine.Dispatch'],['占用许可','decider.claim'],['启动会话','desk.write'],['累计 '+sec(working.Desk.ActiveTicks)+' 秒','desk.stats']],
+ why:'进度怎么算？',note:'写作要求双手可用且至少有 45 点投入。本次分配 '+working.Desk.Points+' 点，满足条件的区间持续 5 秒。工作投入与前面的感知评分是两个独立的量。',
+ trace:['继续推进时，先处理第 1 秒到期的 Run。Engine.Start 重新核验决定、资源和动作条件。','Activity 调用 decider.claim 占用许可，再调用 desk.write。Desk 根据操作号创建一个工作会话。','Desk.EvolveFromBefore 读取区间起点的分配，按符合条件的区间累计有效工作时长。第 6 秒读到活动阶段 Running。']},
+{title:'重放相同许可',layer:'防止重复开工',headline:'再提交一次，不会创建第二个会话',
+ desc:'测试再次提交完全相同的意图编号和许可引用，模拟重复送达。Mind 找到之前的成功记录，直接返回同一份回执。',
+ route:[['重复提交','decider.approve'],['匹配历史','Handoff.Deliver'],['原活动 #'+replay.Output.ActivityId,'RequestNo '+replay.Output.RequestNo],['仍为一个会话','desk.stats']],
+ why:'怎样确认没有重复？',note:'测试逐字段比较了两次回执，还比较了重放前后的角色、工作台和意图快照。时钟仍在第 6 秒。',
+ trace:['先校验调用者，再比较 LastTurn 和 LastDecision。','两个标识都匹配时，Handoff.Deliver 直接返回保存的结果，不再执行 ActivityPort.Submit。','工作台会话数、投入和累计时长均未改变。']},
+{title:'重伤与停工',layer:'身体与行为',headline:'身体受伤，Activity 先撤回投入',
+ desc:'身体插件在同一事务中先把容量降为 0，双手变为不可用，再要求 Activity 重算。原活动进入等待状态。随后身体插件向 Mind 发送强制保护信号。',
+ route:[['身体重伤','body.injury'],['重算投入','lc.activity.rebalance'],['投入归零',injury.Mind.ActivityPhase],['通知 Mind','lc.mind.sense · Hard']],
+ why:'是谁让工作停下？',note:'Activity 因资源不足撤回投入，工作台失去继续写作的条件。Mind 处理保护，无需启动第二次思考。这里没有调用 Pause。',
+ trace:['Body.Injury 写入容量变化，随后调用 lc.activity.rebalance。','Activity 重新分配资源。写作无法维持双手和最低投入，活动转入 Waiting，原会话保留。','Body 再向 health 通道投递 Hard。MindPlugin.Sense 处理保护并清理相关候选。前一个意图已在许可通过时消费。','最外层事务提交后，投入为 '+injury.Desk.Points+'，保护累计 '+injury.Mind.Protected+'。Applied 是感知接纳回执，停工需要看实际投入和进度。']},
+{title:'再过 10 秒复核',layer:'结果核验',headline:'时间继续走，工作进度停在 5 秒',
+ desc:'不注入新的刺激或恢复条件，把时钟从第 6 秒推进到第 16 秒。重新读取三份状态，核对工作台进度、活动号、思考次数和保护次数。',
+ route:[['受伤后','T + 6 s'],['推进 10 秒','AdvanceToAsync'],['读取工作台','desk.stats'],['仍为 '+sec(verify.Desk.ActiveTicks)+' 秒',verify.Mind.ActivityPhase]],
+ why:'测试证明了什么？',note:'角色仍有 '+verify.Desk.Sessions+' 个工作会话，投入为 '+verify.Desk.Points+'，受伤后新增工作 '+sec(verify.Desk.ActiveTicks-injury.Desk.ActiveTicks)+' 秒。测试到等待为止，未模拟治疗和恢复。',
+ trace:['校验推进成功，且框架实际时刻已达到第 16 秒。','确认活动号与受伤时相同，阶段仍是 Waiting，工作台三项数据与受伤后完全相同。','累计思考 '+verify.Mind.Turns+' 次、调包 '+verify.Mind.Calls+' 次、保护 '+verify.Mind.Protected+' 次。没有待办，也没有下一次唤醒。']}
+];
+let index=0, timer=null;
+const label=x=>x?'#'+x:'无';
+const fields=[
+ ['累计思考',s=>s.Mind.Turns+' 次'],['累计调包',s=>s.Mind.Calls+' 次'],
+ ['待审意图',s=>label(s.Intent.TurnId)],['活动阶段',s=>phases[s.Mind.ActivityPhase]||s.Mind.ActivityPhase],
+ ['工作投入',s=>s.Desk.Points+' 点'],['累计工作',s=>sec(s.Desk.ActiveTicks)+' 秒']
+];
+function display(i){
+ index=i;
+ const s=rows[i], info=story[i], before=rows[i-1];
+ $('step').dataset.scene=s.Id;
+ $('at').textContent='00:'+two(sec(s.AtTicks));
+ $('position').textContent='第 '+(i+1)+' / '+rows.length+' 步';
+ $('progress').style.width=((i+1)/rows.length*100)+'%';
+ for (const [id,value] of Object.entries({layer:info.layer,headline:info.headline,desc:info.desc,check:s.Check,
+   input:pretty(s.Input),output:pretty(s.Id==='think'?{...s.Output,Packages:run.Packages}:s.Output),
+   state:pretty({Mind:s.Mind,Desk:s.Desk,Intent:s.Intent})})) $(id).textContent=value;
+ $('route').innerHTML=info.route.map(([a,b])=>'<div class="node"><b>'+esc(a)+'</b><code>'+esc(b)+'</code></div>').join('<span class="arrow" aria-hidden="true">→</span>');
+ $('reason').innerHTML='<b>'+esc(info.why)+'</b>'+esc(info.note)+(i===2?' <a href="#thinking">看两轮输入和输出 ↓</a>':'');
+ $('trace').innerHTML=info.trace.map(line=>'<li>'+esc(line)+'</li>').join('');
+ $('metrics').innerHTML=fields.map(([name,get])=>{
+  const changed=before&&get(s)!==get(before);
+  const remark=changed?'原为 '+get(before):name==='活动阶段'?s.Mind.ActivityPhase:before?'未变':'初始值';
+  return '<div class="metric'+(changed?' chg':'')+'"><span>'+name+'</span><strong>'+esc(get(s))+'</strong><small>'+esc(remark)+'</small></div>';
+ }).join('');
+ $('prev').disabled=i===0;
+ $('next').disabled=i===rows.length-1;
+ $('rail').querySelectorAll('button').forEach((button,n)=>{
+  if (n===i) {
+    button.setAttribute('aria-current','step');
+    if ($('rail').scrollWidth>$('rail').clientWidth) $('rail').scrollLeft+=button.getBoundingClientRect().left-$('rail').getBoundingClientRect().left-4;
+  } else button.removeAttribute('aria-current');
+ });
+ if(i===rows.length-1) stop();
+ playLabel();
+}
+function playLabel(){$('play').textContent=timer?'Ⅱ 暂停':index===rows.length-1?'↻ 重播':'▶ 自动播放';$('play').setAttribute('aria-pressed',String(!!timer))}
+function stop(){clearInterval(timer);timer=null;playLabel()}
+function go(i,focus=false){
+ stop();
+ $('details').open=false;
+ display(Math.max(0,Math.min(rows.length-1,i)));
+ if(focus) $('stage').scrollIntoView({block:'start'});
+}
+function toggle(){
+ if(timer){stop();return}
+ if (index===rows.length-1) display(0);
+ $('details').open=false;
+ timer=setInterval(()=>display(index+1),6000);
+ playLabel();
+}
+$('verdict').textContent='第 '+sec(injury.AtTicks)+' 秒重伤，工作投入从 '+replay.Desk.Points+' 降到 '+injury.Desk.Points+'。再过 '+sec(verify.AtTicks-injury.AtTicks)+' 秒，累计工作仍为 '+sec(verify.Desk.ActiveTicks)+' 秒。';
+$('pass').textContent=rows.filter(x=>x.Passed).length+' / '+rows.length+' 步通过';
+$('cause').textContent='注意第 6 秒的三行记录。先读取正常工作进度，再重放许可，最后注入重伤。只有重伤使工作投入发生变化。';
+rows.forEach((s,i)=>{
+ const btn=document.createElement('button');
+ btn.type='button';btn.className='step';btn.dataset.id=s.Id;
+ btn.innerHTML='<span class="num">'+two(i+1)+'</span><b>'+esc(story[i].title)+'</b><time>'+sec(s.AtTicks)+' 秒</time>';
+ btn.onclick=()=>go(i);
+ $('rail').append(btn);
+ const tr=document.createElement('tr'), m=s.Mind,d=s.Desk;
+ if(s.Id==='injury')tr.className='hit';
+ const first=document.createElement('td'),link=document.createElement('button');
+ link.textContent=two(i+1)+'  '+story[i].title;
+ link.onclick=()=>go(i,true);
+ first.append(link);tr.append(first);
+ for(const value of [sec(s.AtTicks)+' 秒',m.Pending,m.Turns+' / '+m.Calls,label(s.Intent.TurnId),phases[m.ActivityPhase]+' · '+m.ActivityPhase,d.Sessions,d.Points+' 点',sec(d.ActiveTicks)+' 秒',m.Protected]){
+   const td=document.createElement('td');td.textContent=value;tr.append(td);
+ }
+ $('comparison').append(tr);
+});
+$('packages').innerHTML=run.Packages.map((p,i)=>{
+ const [k,v]=Object.entries(p.Inputs)[0];
+ return '<div class="pkg"><em>第 '+(i+1)+' 轮</em><div><code>'+esc(k)+'</code><strong>'+esc(v)+'</strong></div><span class="arrow">→</span><div><code>'+esc(p.Id)+'</code><strong>'+(i?'作出判断':'读出线索')+'</strong></div><span class="arrow">→</span><div><code>'+esc(p.Output)+'</code><strong>'+esc(p.Value)+'</strong></div></div>';
+}).join('');
+$('unused').textContent='本次还注册了天气包 '+run.Unused+'，调用次数为 0。两个实际调用的包按依赖关系先后执行，累计成本为 '+think.Mind.Spent+'。从原始信号到“草稿已就绪”的映射由测试包提供。';
+$('jump').onclick=()=>go(2,true);
+$('prev').onclick=()=>go(index-1);
+$('next').onclick=()=>go(index+1);
+$('play').onclick=toggle;
+$('details').ontoggle=()=>{if($('details').open) stop()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+document.addEventListener('click',e=>{if(e.target.closest('a'))stop()});
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(index+(e.key==='ArrowLeft'?-1:1))}
+ if(e.code==='Space'&&!e.target.closest('button,summary,a')){e.preventDefault();toggle()}
+});
+display(0);
+</script>
+</body>
+</html>

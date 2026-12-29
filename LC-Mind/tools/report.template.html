@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LC Mind · 虚拟测试记录</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:65px}body{margin:0;background:#f6f7f2;color:#173b36;font:16px/1.78 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main,.nav{width:min(1120px,92%);margin:auto}nav{position:sticky;top:0;z-index:5;background:#f6f7f2f5;border-bottom:1px solid #d1ddd5;backdrop-filter:blur(12px)}.nav,.nav div,.flex{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}.nav{padding:14px 0}.nav a{text-decoration:none;font-size:14px}.nav strong{letter-spacing:.1em}a{color:#036d61;text-underline-offset:4px}a:hover{color:#aa4d14}
+#hero{margin:32px 0 0;background:#0d3d37;border-radius:20px;padding:clamp(21px,4.5vw,56px);color:#fff}.top,.section{font-size:13px;letter-spacing:.12em;font-weight:bold;color:#007365}.top{color:#b1ddca}h1,h2,h3{line-height:1.37;margin:10px 0}h1{font-size:clamp(29px,4.2vw,56px);font-weight:650;letter-spacing:-.035em}h2{font-size:clamp(23px,2.5vw,31px);letter-spacing:-.02em}h3{font-size:18px}#hero p{color:#cce4dc;max-width:800px;margin:13px 0 25px}.kpis{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #47766c;padding-top:24px;gap:16px}.kpis small{display:block;color:#c5e0d8}.kpis b{font-size:clamp(24px,3vw,39px);font-weight:550;line-height:1.4}.kpis div:nth-child(2) b{color:#ffda9e}section{padding:38px 0 34px;border-bottom:1px solid #c7d6d0}p{margin:10px 0;color:#415e59}small,.muted{color:#536e68}.compare{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:25px;align-items:start}.card,.table{background:white;border:1px solid #d8e2da;border-radius:13px}.card{padding:22px}.bar{display:grid;grid-template-columns:115px minmax(0,1fr) 32px;align-items:center;gap:10px;margin:13px 0;font-size:14px}.bar span{background:#edf3ef;height:18px;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#0b8374}.bar:first-child i{background:#829b91}.bar b{text-align:right}.bar.warn i{background:#d98041}.warn{color:#904518}.tip{border-left:4px solid #dd9b48;background:#fff5e1;color:#67421b;padding:13px 18px;font-size:14px;margin-top:15px;border-radius:0 8px 8px 0}
+.table{overflow:auto;margin:16px 0;max-width:100%}table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}th,td{padding:11px 14px;border-bottom:1px solid #e1e8e3;vertical-align:top}th{white-space:nowrap;background:#e7f1eb;color:#234e43}td:first-child{color:#174b40;font-weight:600}tr:last-child td{border-bottom:0}tr:nth-child(even){background:#fafcf9}tr:hover{background:#f1f7f1}.data td{white-space:nowrap}
+input,select{border:1px solid #b9cfc4;background:white;border-radius:7px;color:#123f38;padding:8px 12px;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif;max-width:100%}select{cursor:pointer}label{font-size:13px;color:#41655b;font-weight:600;display:flex;gap:7px;align-items:center;max-width:100%}.scroller{max-height:490px;overscroll-behavior:contain}.scroller th{position:sticky;top:0}.scroller table{min-width:635px}.scroller td{overflow-wrap:anywhere}.scroller td:first-child{white-space:nowrap;font-family:Consolas,monospace}.row{font-size:14px;display:flex;align-items:flex-start;gap:14px;padding:10px 0;border-top:1px solid #dce7e0}.row b{color:#046458;white-space:nowrap}.ok{color:#006954;font-weight:600}.legend{margin:16px 0 8px;font-size:14px;display:flex;flex-wrap:wrap;gap:12px}.legend span{font-weight:bold;color:#036c5e}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 0}.steps b{color:#006b5e;font-size:14px}.steps p{font-size:14px;margin-bottom:0}footer{padding:28px 0 60px;font-size:14px}.footerlinks{display:flex;gap:14px;flex-wrap:wrap}
+@media(max-width:800px){.steps,.compare{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.card{padding:15px}.nav{gap:6px}.nav div{gap:9px}.nav a{font-size:12px}.nav strong{font-size:13px}.flex{gap:8px}.bar{grid-template-columns:108px minmax(0,1fr) 28px;gap:6px}.row{display:block}.row b{display:block}#hero{margin-top:18px}.scroller{max-height:420px}section{padding:25px 0}.steps{gap:10px}label{flex-wrap:wrap}}
+@media print{nav,.flex{display:none}.scroller{max-height:none}.table{overflow:visible}table{font-size:10px}th,td{padding:5px}tr{break-inside:avoid}#hero{print-color-adjust:exact}}
+</style></head><body id="top"><nav><div class="nav"><strong>LC MIND</strong><div><a href="#result">整日对照</a><a href="#timeline">事件轨迹</a><a href="#cases">关键过程</a><a href="#cost">开销</a><a href="#checks">逐项检查</a></div></div></nav>
+<main><header id="hero"><div class="top">LIFE CORE　 /　 C# 运行记录　 ·　 第一版</div><h1>一天之中，何时值得思考？</h1>
+<p>用同一份外部事件带对照两种处理策略，再把合并后的输入交给真实 Framework。安静日保留内在需要和空闲回顾，单独验证角色能否主动提出问题。</p><div class="kpis" id="kpis"></div></header>
+<section id="result"><div class="section">01　/　24 小时回放</div><h2>普通变化被筛选，重要义务独立处理</h2>
+<div class="compare"><div><div id="bars" class="card"></div><small>条长表示完整思考启动次数。橙色表示漏掉了至少一项标注问题。</small></div>
+<div><p>从上午 7 点起，96 段背景声和其他事件形成 978 条外部读数。来源合并后交付 103 条，其中 99 条需要评分。两组都执行了两次强制保护。</p><p>默认日启动的 23 次思考里，18 次来自外界，3 次来自内部条件，另外 2 次来自空闲时的新问题。</p><div class="tip">门槛 75 漏掉风扇停转，90 还漏掉敲门。安静日关闭回顾没有漏掉到期事项，但两次自主提问也消失了。</div></div></div>
+<div class="table data" id="matrix"></div>
+<small>五项标注包括风扇明确停转、敲门、饥饿、等待回复到期和约定复核。条件不成立时移出分母。漏提指没有发起应有的问题，感知状态仍可更新。</small></section>
+<section id="timeline"><div class="section">02　/　离线执行轨迹</div><h2>从一次投递追到这次思考</h2><p>每条记录来自一次实际的 C# 回放。标成“已入队”的事件在下一次派发时才计算。同一分钟可以出现两条记录。</p>
+<div class="flex"><label>情境<select id="scenario"></select></label><label>显示<select id="filter"><option value="all">全部记录</option><option value="calls">启动思考</option><option value="self">回顾与到期</option><option value="light">轻量处理</option><option value="hard">强制保护</option></select></label><small id="total"></small></div>
+<div class="table scroller" tabindex="0" id="trace"></div>
+<small>时刻单位为模拟分钟。“下一次”只列角色已登记的最近条件，未来外部输入不会提前显示。轨迹保留来源合并后的信息。</small></section>
+<section id="cases"><div class="section">03　/　三个关键过程</div><h2>从提问、选包到行为约束</h2>
+<div class="steps"><div class="card"><b>O01 · O02　空闲回顾</b><h3>静默后能否再提问</h3><p>先让真实内核推进两小时。受信来源提交手边的草稿和空档。五分钟后，角色提出是否可以用 12 分钟画一张小样。重发不重复开题，撤回后旧版本不能恢复待办。</p></div>
+<div class="card"><b>R04 · R05　预测超时</b><h3>已有材料能否复用</h3><p>第 300 模拟毫秒才收到预测，已到截止。保留原时间窗，在 310、320、330 毫秒依次提取路段、估算、比较。若只剩两个成本单位，则停止并返回未决。</p></div>
+<div class="card"><b>F07 – F10　真实 Activity</b><h3>重伤后还能否工作</h3><p>独立授权后启动工作。五秒后重伤，容量所有者在同一事务内将投入从 80 降到 0，活动转入 Waiting。十秒后累计工作仍为五秒。另一路测试中，重伤前的意图无法用迟到许可提交。</p></div></div>
+<div class="card" id="kernel"></div>
+<p class="muted">内核复跑使用相同的外部交付序列，内在条件由装配时的脚本提供。真实 Framework 负责时钟、权限、排期、回滚和状态提交。工作业务、感知来源和认知能力均为测试替身。延后预测只在虚拟时间中运行。</p></section>
+<section id="cost"><div class="section">04　/　离线计时</div><h2>减少规划能省下多少本地工作</h2><p id="summary"></p><div class="table data" id="bench"></div><small id="machine"></small>
+<p>每种情境预热 24 天。轮换次序运行 15 批，每批 80 个模拟日。表中按批次的单日均值统计。包含来源读数合并、单角色创建、感知筛选、调度和同步包执行。排除输入带生成、目录装配、写盘及真实 Framework 运行。分配量由当前线程的累计分配差值计算。</p>
+<div class="tip">这些小样例每题只调用一个同步能力。耗时受本机负载影响，分配量也不等于常驻内存。不能据此推算整机节省比例、可承载角色数或远程模型费用。</div></section>
+<section id="checks"><div class="section">05　/　用例清单</div><h2>逐项核对通过条件和实际观测</h2>
+<div class="flex"><label>范围<select id="suite"><option value="">所有检查</option></select></label><label>查找<input type="search" id="search" placeholder="编号或关键词"></label><small id="checkcount"></small></div>
+<div class="table scroller" tabindex="0" id="assertions"></div><small>288 组组合归入 A13 一项。S14 包含 2,048 个随机窗口。T10 使用 1,000 个待申请标记，只核对轮转与名额分配。J0 和 J1 分别代表初次比较和带偏好的复核。</small></section>
+<footer><div class="footerlinks"><a href="#top">回到开头</a><a href="测试报告.md">文字报告</a><a href="days.json">完整轨迹</a><a href="bench.json">计时样本</a><a href="checks.json">离线检查</a><a href="integration.json">集成检查</a><a href="../README.md">运行与取舍</a></div></footer></main>
+<script>
+const data=/*DATA*/null;
+const $=s=>document.querySelector(s);
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const table=(q,head,rows)=>{$(q).innerHTML='<table><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(t=>'<td>'+esc(t)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';$(q).scrollTop=0}
+const {days,checks,measures,host}=data;
+const a=days[0].Totals,b=days[1].Totals;
+$('#kpis').innerHTML=[[checks.filter(x=>x.Passed).length+' / '+checks.length,'检查通过'],[a.Starts+' → '+b.Starts,'完整思考次数'],[b.Missed+' / '+b.Marked,'默认日标注漏提'],[days[8].Totals.Autonomous,'安静日自主新题']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')
+$('#bars').innerHTML=[0,1,3,4,5,8].map((i,j)=>{let d=days[i];return '<div class="bar '+(d.Totals.Missed?'warn':'')+'">'+['全部送入规划','按需 · 默认','门槛 45','门槛 75','门槛 90','安静日'][j]+'<span><i style="width:'+100*d.Totals.Starts/a.Starts+'%"></i></span><b>'+d.Totals.Starts+'</b></div>'}).join('')
+table('#matrix',['情境','原始','交付','评分','外界触发','到期','自由回顾','自主新题','启动','保护','漏提'],days.map(d=>{let t=d.Totals;return [d.Config.Name,t.Raw,t.Delivered,t.Scored,t.External,t.Due,t.Reviews,t.Autonomous,t.Starts,t.Protected,t.Missed+'/'+t.Marked]}))
+const scenario=$('#scenario'),filter=$('#filter')
+days.forEach((d,i)=>scenario.add(new Option(d.Config.Name,i)));scenario.value=1
+const names={Sense:'外部提问',Bound:'到期核对',Review:'自主回顾',Unknown:'保持未知',Protected:'强制保护',Absorbed:'轻量吸收',Accepted:'已入队',Registered:'登记机会',NoWindow:'错过窗口',Applied:'已吸收',NoChange:'无新问题',Resolved:'已解决',Gap:'覆盖中断',ambient:'环境声',door:'敲门',steps:'脚步',fan:'风扇',hunger:'饥饿',reply:'等待回复',commit:'约定'}
+function timeline(){
+ const t=days[scenario.value].Trace.filter(r=>({all:true,calls:r.Calls>0,self:['Bound','Review','Registered','NoWindow'].includes(r.Handling),light:['Unknown','Absorbed'].includes(r.Handling),hard:r.Handling==='Protected'})[filter.value])
+ $('#total').textContent=t.length+' 条记录'
+ table('#trace',['时刻','事件或对象','处理','分数','调用','下一次','问题或状态'],t.map(r=>[r.Time,names[r.Event]||r.Event,names[r.Handling]||r.Handling,r.Score??'—',r.Calls,r.NextWake,r.Question||names[r.Status]||r.Status||'—']))
+}
+scenario.onchange=filter.onchange=timeline;timeline()
+$('#kernel').innerHTML=checks.filter(c=>c.Id.startsWith('K')).map(c=>'<div class="row"><b>'+esc(c.Id)+'</b>'+esc(c.Detail)+'</div>').join('')
+const perf=days.slice(0,3).map(d=>{const rows=measures.filter(r=>r.Name===d.Config.Name), v=k=>rows.map(r=>r[k]).sort((x,y)=>x-y),ms=v('MillisecondsPerDay'),bytes=v('BytesPerDay');return [d.Config.Name,ms[7],ms[0],ms.at(-1),bytes[7]/1024]})
+table('#bench',['每模拟日','中位耗时（ms）','最快批均值','最慢批均值','分配中位数（KiB）'],perf.map(row=>row.map((x,i)=>i?x.toFixed(i===4?1:4):x)))
+const delta=(key)=>{let ratio=100*(1-perf[1][key]/perf[0][key]);return (ratio>=0?'减少 ':'增加 ')+Math.abs(ratio).toFixed(1)+'%'}
+$('#summary').textContent='在这次离线回放中，按需组相对对照组的耗时中位数'+delta(1)+'，托管分配中位数'+delta(4)+'。提高采样率后，来源仍需逐条处理原始输入。'
+$('#machine').textContent=[host.Runtime,host.OS,host.Arch,host.ProcessorCount+' 个可见逻辑处理器',new Date(host.RecordedUtc).toLocaleString('zh-CN')].join('　·　')
+const groups={S:'感知',R:'选包与协作',T:'调度与配额',A:'整日对照',F:'框架与行为',K:'内核回放',O:'动态机会'}
+for(const [key,name] of Object.entries(groups))$('#suite').add(new Option(key+'　'+name,key))
+function showChecks(){const rows=checks.filter(c=>c.Id.startsWith($('#suite').value)&&(c.Id+' '+c.Detail).toLowerCase().includes($('#search').value.trim().toLowerCase()))
+ $('#checkcount').textContent=rows.length+' 项检查';table('#assertions',['编号','结果','过程与观测'],rows.map(c=>[c.Id,c.Passed?'通过':'失败',c.Detail]))}
+$('#suite').onchange=$('#search').oninput=showChecks;showChecks()
+</script></body></html>

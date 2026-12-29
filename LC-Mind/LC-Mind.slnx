@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Avls.Life.Mind/Avls.Life.Mind.csproj" />
+    <Project Path="src/Avls.Life.Mind.Framework/Avls.Life.Mind.Framework.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Avls.Life.Mind.Tests/Avls.Life.Mind.Tests.csproj" />
+    <Project Path="tests/Simulation/Simulation.csproj" />
+    <Project Path="tests/Integration/Integration.csproj" />
+  </Folder>
+</Solution>
