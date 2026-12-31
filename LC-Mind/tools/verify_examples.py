@@ -1,4 +1,4 @@
-"""提取两个手册中的 C# 代码，分别用真实程序集和增量生成器严格编译并运行。"""
+"""提取三份手册中的 C# 代码，分别用真实程序集和所需的增量生成器严格编译并运行。"""
 import argparse
 import re
 import subprocess
@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def verify(avls: Path):
     gen = avls / "Avls.Framework.Generators/Avls.Framework.Generators.csproj"
-    for name, assembly in [("mind", "Avls.Life.Mind"), ("mind_framework", "Avls.Life.Mind.Framework")]:
+    for name, assembly in [("mind", "Avls.Life.Mind"), ("mind_framework", "Avls.Life.Mind.Framework"),
+                           ("external_mind", "Avls.Life.Mind.Proposals")]:
         file = ROOT / "docs/dev" / f"{name}_dev_doc.md"
         examples = re.findall(r"```csharp\n([\s\S]*?)```", file.read_text(encoding="utf-8-sig"))
         if not examples:

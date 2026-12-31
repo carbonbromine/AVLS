@@ -28,9 +28,13 @@ flowchart LR
     Bridge --> Schedule
     Bridge --> Review
     Bridge --> IReasoner
+    Bridge -->|获准提案快照| ISnapshotReasoner
+    PlanningReasoner -. 实现 .-> ISnapshotReasoner
 ```
 
 同一份纯函数供离线宿主与框架插件使用。离线的 `MindSession` 独占日程与观测槽。框架插件用框架事务保存快照。两个入口不能同时拥有同一个角色的状态。图中 `Host` 是外部调用者的角色名。
+
+v0.4 / v0.5 的提案由独立账本提供已核验输入。心理状态与动机判断分别在外部插件中完成，相关授权与时效见[外部插件接入手册](external_mind_dev_doc.md)。核心负责在获准的快照内选包求解。
 
 ## 2. 核心类型和不变量
 
@@ -95,11 +99,15 @@ flowchart LR
 | `FairShare.Allocate(ReadOnlySpan<bool>,int)` | 按游标轮转返回获选索引，无申请时返回空数组 | 负名额抛 ArgumentOutOfRangeException |
 | `PlanningReasoner(IEnumerable<TopicPolicy>,IEnumerable<Capability>)`、`Single(IEnumerable<string>,Func<string,string,string,string>)` | 冻结完整目录或构造单步判断目录 | 策略非法、标识重复、绑定无效抛 ArgumentException。Single 的空委托抛 ArgumentNullException |
 | `IReasoner.Think(string,string,string,long)` | 同步返回 ReasonResult，完整材料允许零次调用 | 主题缺失为 UnknownTopic，输入不合格为 InvalidInput。不能解决时保持未决 |
+| `ISnapshotReasoner.AcceptsInput(string,string)` | 装配时校验主题与外部材料别名 | `PlanningReasoner` 排除未知主题、正式目标、内部产物与保留时钟键 `mind_now` |
+| `ISnapshotReasoner.Evaluate(string,string,IReadOnlyList<Material>,long,long)` | 接收主题、对象、已授权材料、派发刻度和预算，由规划器补入真实模拟时钟，使用同步能力 | 负刻度、非法材料、对象不匹配、空快照或材料达到工作空间上限返回 `InvalidInput` |
 | `PlanningReasoner.Simulate(string,string,IEnumerable<Material>,long)` | 返回含每轮实际结果的 PlanReport | 预计赶不上总截止的路径不入选。实际等待达到绑定的正上限时记录 Timeout。明确反证为 Contested，预算不足可为 Unresolved。委托异常向宿主传播 |
 
 ## 5. 依赖和权限自检
 
 [核心工程](../../src/Avls.Life.Mind/Avls.Life.Mind.csproj) 使用 .NET 9 基础类库。无第三方包、无 Kernel、Hosting、Activity 或具体外部模型依赖。核心不反向引用框架适配层。
+
+对派生材料，路径模拟与实际执行都取生产者输出读权和上游材料读权的交集。若能力 A 计算剩余时间，而能力 B 要据此判断可行性，则原材料也须允许 B 处理。最终面向插件主体的披露由[提案账本](../../src/Avls.Life.Mind.Proposals/README.md)独立核验。
 
 - [感知契约](../../src/Avls.Life.Mind/Perception/Contracts.cs) 仅保存受信通道与状态数据。[门控](../../src/Avls.Life.Mind/Perception/SenseGate.cs) 使用显式时间，不访问宿主客户端。
 - [接纳算法](../../src/Avls.Life.Mind/Runtime/Admission.cs) 和 [日程算法](../../src/Avls.Life.Mind/Runtime/Scheduler.cs) 返回新快照。内核的预约凭证、事务句柄和全局顺序不进入这些类型。
@@ -143,7 +151,7 @@ Console.WriteLine("Mind 核心示例通过");
 | K01–K04、O01–O02 | [DayReplay.RunAsync](../../tests/Integration/DayReplay.cs)、[OfferCases.RunAsync](../../tests/Integration/OfferCases.cs) | 共享输入在真实框架的结果，运行中提交、更新和撤回机会 |
 | F01–F13 | [IntegrationCases](../../tests/Integration/Program.cs) | 真实事务回滚、唤醒补排、行为授权、重伤保护与过期 |
 
-在 `LC-Mind/` 目录运行 `.\run-tests.ps1`，再从 离线结果 `reports/checks.json` 与 集成结果 `reports/integration.json` 对照编号。计时数据用于比较离线回放，不能用作角色逻辑输入。
+在项目根目录运行 `run-tests.ps1`，再从 `reports/checks.json` 与 `reports/integration.json` 对照编号。计时数据用于比较离线回放，不能用作角色逻辑输入。
 
 ## 8. 版本记录
 
@@ -151,3 +159,4 @@ Console.WriteLine("Mind 核心示例通过");
 |---|---|---|
 | 2026-12-29 · 对接上游 `3d97af6` 的首版 | 将三版设计的接纳、按需规划和回顾落到可独立回放的 C# 代码 | 核心使用单角色、单授权域，不内置长期记忆或远程回包执行器 |
 | 2026-12-29 · 工程对齐 | 补充中文职责、字段不变量、分步因果说明、XML 和开发示例，以便在严格构建下验证 | 计算核心未改变方法签名、输入格式、阈值、搜索、预算和时间规则。原调用者无需迁移持久化数据 |
+| v0.4 / v0.5 · 外部提案 | 新增受限材料快照入口并收紧派生产物读取范围 | 保留 `IReasoner.Think`。启用提案时须同时提供 `ISnapshotReasoner`，原先只授权给首个能力的材料须复核下游能力清单 |

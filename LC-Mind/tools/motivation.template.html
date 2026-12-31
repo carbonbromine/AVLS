@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>LC Mind · 从牵挂到提问的虚拟测试</title>
+<style>
+:root{--ink:#193335;--muted:#526a6a;--line:#d7e3df;--pale:#e6f4ee;--green:#126858;--dark:#113f3d;--red:#ad3d30;--ochre:#936011;--code:Consolas,"SFMono-Regular",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f5f8f6;font:15px/1.66 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{line-height:1.4;letter-spacing:-.025em}
+h1{font-size:clamp(26px,3vw,38px)}
+h2{font-size:21px}
+h3{font-size:17px}
+button{font:inherit;color:inherit;border:1px solid transparent;background:none;cursor:pointer;line-height:1.45;border-radius:8px;font-size:14px;padding:8px 12px}
+button:disabled{opacity:.44;cursor:default}
+button:hover:not(:disabled){border-color:#6fa99e}
+button:focus-visible,summary:focus-visible,.table:focus-visible{outline:3px solid #bc831e;outline-offset:1px}
+time,code,.number{font-family:var(--code);font-variant-numeric:tabular-nums}
+code{font-size:13px}
+small{font-size:13px}
+.muted,small{color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.between{justify-content:space-between}
+.wrap{width:min(94%,1200px);margin:auto}
+header{background:var(--dark);color:white}
+header .wrap{min-height:58px}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.5px}
+.crumb{font-size:13px;color:#bdede0;padding-left:15px;border-left:1px solid #638b84}
+header button{color:#fff;border-color:#608d87;padding:5px 13px}
+.intro{padding:26px 0 20px}
+.intro p{color:var(--muted);margin-top:6px}
+.badge{display:inline-flex;align-items:center;gap:7px;border-radius:7px;padding:7px 11px;color:var(--green);font-weight:600;font-size:14px;background:var(--pale)}
+.badge.fail{color:#962c22;background:#f9e2d9}
+#cases{gap:7px;margin-bottom:12px}
+#cases button,.ctrl button{background:white;border-color:var(--line)}
+#cases button[aria-pressed=true],#next:not(:disabled){color:white;background:var(--green);border-color:var(--green)}
+.box{background:white;border:1px solid var(--line);border-radius:14px;min-width:0}
+#desc{font-size:14px;color:#466160;line-height:1.65;margin:0 0 16px}
+.stage{display:grid;grid-template-columns:minmax(220px,260px) minmax(0,1fr);gap:16px;align-items:start}
+aside{padding:14px 10px}
+.railhead{padding:2px 7px 12px;border-bottom:1px solid var(--line);margin-bottom:7px}
+#rail{display:grid;gap:3px}
+#rail button{display:grid;grid-template-columns:15px auto 1fr;align-items:baseline;gap:8px;border-radius:7px;text-align:left;padding:11px 8px;position:relative}
+#rail button::before{content:"";width:8px;height:8px;border:1px solid #94b3aa;background:#fff;border-radius:50%;align-self:center;margin-left:2px}
+#rail button:not(:last-child)::after{content:"";border-left:1px solid #d2e3de;position:absolute;left:14.5px;top:calc(50% + 6px);height:calc(100% - 7px)}
+#rail button[aria-current=step]{background:var(--pale);font-weight:600;color:var(--green)}
+#rail button[aria-current=step]::before{background:var(--green);border-color:var(--green)}
+#rail time{font-size:13px;letter-spacing:-.2px}
+.detail{overflow:hidden}
+.ctrl{padding:12px 20px;border-bottom:1px solid var(--line);gap:7px}
+.ctrl button{padding:6px 12px}
+.ctrl .row{gap:7px}
+#clock{font-size:19px;color:var(--green);font-weight:700}
+.bar{height:3px;background:#e9f0ed}
+#progress{background:#269075;height:100%}
+.inner{padding:18px 22px}
+.summary{margin:8px 0 14px;padding:10px 12px;background:#eef6f3;border-left:3px solid #358c7a;color:#245b52;border-radius:0 6px 6px 0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.metrics div{display:grid;gap:2px;padding:0 8px}
+.metrics div+div{border-left:1px solid var(--line);padding-left:16px}
+.metrics span{font-size:13px;font-weight:600}
+.metrics b{font:600 25px/1.32 var(--code)}
+.pressure{color:var(--red)}.attention{color:var(--ochre)}.drive{color:var(--green)}
+#chart{cursor:crosshair;margin:12px 0 3px}
+#chart svg{display:block;fill:var(--muted);font:11px var(--code)}
+.figurecaption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;margin-bottom:14px}
+.figurecaption small{font-size:12px}
+.route{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:8px}
+.node{display:flex;flex-direction:column;gap:3px;background:#f5f8f7;padding:13px;border:1px solid #e0eae7;border-radius:9px}
+.node small{color:var(--green);font-weight:600}
+.node code{font-size:12px;color:var(--muted)}
+.node strong{font-size:16px;line-height:1.55}
+.node p{font-size:13px;line-height:1.7;color:#435f5d}
+.note{font-size:13px;color:#56706c;margin:13px 0 0}
+.section{padding:20px 22px;margin-top:16px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px 17px;margin-top:13px}
+.check{display:flex;gap:9px;align-items:flex-start;padding:9px 11px;border-radius:7px;background:#f1f8f5;font-size:14px}
+.check b{color:var(--green);flex-shrink:0}
+.check.fail{background:#fbefea}
+.check.fail b{color:var(--red)}
+.table{margin-top:12px;overflow:auto;border:1px solid var(--line);border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;text-align:left}
+th,td{padding:10px 12px;border-bottom:1px solid #e3ebe8}
+th{background:#eaf3ef;color:#285751;font-weight:600}
+td{font-variant-numeric:tabular-nums}
+td button{color:var(--green);background:#fff;border:1px solid var(--line);font:600 13px var(--code);padding:5px 8px}
+tr:last-child td{border-bottom:0}
+tbody tr[data-selected=true]{background:#edf7f1}
+summary{cursor:pointer;font-size:15px;color:var(--green);font-weight:600}
+pre{padding:16px;overflow:auto;font:13px/1.65 var(--code);background:#173b3b;color:#e0f8ed;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+footer{padding:24px 0 34px;color:var(--muted);font-size:13px}
+@media(max-width:940px){.stage{grid-template-columns:1fr}#rail{display:flex;overflow-x:auto;scrollbar-width:thin;padding:0 0 4px}#rail button{display:flex;flex-direction:column;flex-shrink:0;gap:2px;padding:8px 12px;max-width:200px}#rail button::before,#rail button::after{display:none}aside{padding:10px 12px}.railhead{border:none;margin-bottom:3px;padding:0 4px 5px}}
+@media(max-width:660px){
+ body{font-size:14px}.wrap{width:92%}header .wrap{min-height:51px}.brand{font-size:18px}.crumb{font-size:12px;padding-left:10px}.intro{padding:20px 0 14px}.intro p{font-size:13px}
+ #print{display:none}.badge{font-size:13px;padding:5px 9px}
+ h1{font-size:25px}h2{font-size:19px}#cases{gap:6px}#cases button{font-size:13px;padding:7px 10px}
+ .inner,.section{padding:14px 12px}.stage{gap:10px}.ctrl{padding:10px 12px}.ctrl button{padding:5px 9px;font-size:13px}
+ #clock{font-size:17px}.metrics{gap:4px}.metrics div,.metrics div+div{padding:0 3px;text-align:center}
+ .metrics span{font-size:12px}.metrics b{font-size:20px}.route,.checks{grid-template-columns:1fr}
+ .node{display:grid;grid-template-columns:1fr auto;gap:3px 7px;padding:10px 12px}
+ .node strong,.node p{grid-column:1/-1}.node code{grid-column:2;grid-row:1;max-width:148px}.node strong{font-size:15px}
+ .figurecaption small{font-size:11px}#desc{font-size:13px}th,td{padding:8px 10px}
+}
+@media(max-width:380px){.ctrl .row{gap:4px}.metrics b{font-size:17px}.metrics span{font-size:11px}.ctrl button{padding:5px 8px}#counter{font-size:11px}.brand svg{width:24px}}
+@media print{
+ @page{size:A4 landscape;margin:12mm}
+ body{background:white;font-size:10pt}.wrap{width:100%}.stage{display:block}
+ header,#cases,aside,.ctrl button,.bar,details,footer,.figurecaption{display:none}
+ .box{break-inside:avoid;border-radius:4px}.table{overflow:visible}table{font-size:8pt;white-space:normal}
+ th,td{padding:5px 6px}.section{padding:12px}.ctrl,.inner{padding:10px}
+ .check{font-size:9pt}.metrics b{font-size:16px}.intro{padding:10px 0}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap row between">
+<div class="row brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#a7ead3" stroke-width="1.7"><path d="M5 16 16 5l11 11-11 11-11-11Zm0 0h22"/><g fill="#113f3d"><circle cx="5" cy="16" r="3"/><circle cx="27" cy="16" r="3"/><circle cx="16" cy="5" r="3"/><circle cx="16" cy="27" r="3"/></g></svg>LC Mind <span class="crumb">虚拟测试　/　v0.5</span></div>
+<button id="print">打印当前场景</button>
+</div></header>
+<main class="wrap">
+<div class="intro row between"><div><h1>从牵挂到提问</h1><p>按手动时钟逐步回放，核对心理变化、提案写入和 Mind 实际调用。</p></div><span class="badge" id="overall"></span></div>
+<nav id="cases" class="row" aria-label="测试场景"></nav>
+<p id="desc"></p>
+<div class="stage">
+<aside class="box"><div class="row railhead between"><h3>事件时间线</h3><small id="count"></small></div><div id="rail" aria-label="选择事件"></div></aside>
+<article class="box detail">
+<div class="row between ctrl"><div class="row"><time id="clock"></time><small id="counter"></small></div>
+<div class="row"><button id="prev">← 上一步</button><button id="next">下一步 →</button></div></div>
+<div class="bar"><div id="progress"></div></div>
+<div class="inner">
+<div aria-live="polite" aria-atomic="true"><h2 id="event"></h2><p class="summary" id="summary"></p></div>
+<div class="metrics">
+<div class="pressure"><span>心理压力</span><b id="pressure"></b></div>
+<div class="attention"><span>私有关注</span><b id="attention"></b></div>
+<div class="drive"><span>切换倾向</span><b id="drive"></b></div>
+<div><span>短期缓解</span><b id="relief"></b></div>
+</div>
+<div id="chart" role="img" aria-label="心理压力、关注与动机切换按记录顺序变化"></div>
+<div class="figurecaption"><small>横轴按采样先后等距排列，点选曲线可切换事件。</small><small>负倾向表示更想维持现状。</small></div>
+<div class="route">
+<div class="node"><small>01　动机与疑问</small><strong id="question"></strong><code id="qid"></code><p id="focus"></p></div>
+<div class="node"><small>02　提案写入</small><strong id="status"></strong><code id="sid"></code><p id="writes"></p></div>
+<div class="node"><small>03　认知与结果</small><strong id="answer"></strong><code id="aid"></code><p id="mind"></p></div>
+</div>
+<p class="note">测试监督者可以对照私有数据。答案来自独立获准的观察者，不能据此认定心理插件已读到结果。提案与思考次数均为本场景累计值。</p>
+</div></article></div>
+<section class="box section"><div class="row between"><h2>场景检查点</h2><div id="verdict" class="badge"></div></div><div id="checks" class="checks"></div></section>
+<section class="box section"><div class="row between"><h2>逐步记录</h2><small>选择时间可回看该步，窄屏可横向滑动。</small></div>
+<div class="table" tabindex="0"><table><thead><tr>
+<th>时间</th><th>事件</th><th>压力</th><th>关注</th><th>切换倾向</th><th>缓解</th><th>提案号</th><th>累计提交 / 撤回</th><th>思考 / 包调用</th><th>待处理</th><th>意图号</th><th>观察结果</th>
+</tr></thead><tbody id="table"></tbody></table></div></section>
+<details class="box section"><summary>查看当前步骤的原始记录</summary><pre id="raw"></pre></details>
+<footer>LC Mind　/　手动时钟回放　·　页面仅展示测试采集的数据，切换步骤不会重新运行角色。</footer>
+</main>
+<script id="data" type="application/json">__TRACE_JSON__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const run=JSON.parse($('data').textContent);
+const scenarios=run.Scenarios;
+const labels={
+ question:{deadline_fit:'再等十分钟还来得及吗？',start_fit:'现在开始能按原计划完成吗？',scope_fit:'能先交精简版吗？'},
+ status:{Idle:'尚未处理',NoCue:'没有可用关注线索',NoDifference:'没有需要澄清的差异',LocalOnly:'只在本地形成疑问',Unchanged:'本次未重复提交',Recorded:'最近一次写入已登记',Applied:'已接收局部变化',Scheduled:'已预约复核',Busy:'暂时忙碌',Stale:'旧版本已失效',Invalid:'输入无效',InvalidRule:'题型未通过检查',Denied:'未获授权',Gap:'缺少前序版本',Conflict:'同版内容冲突',WithdrawalUnavailable:'未授予撤回权',UpdateUnavailable:'未授予更新权'},
+ answer:{Hidden:'暂无可见结论',feasible:'按当前估计可行',at_risk:'交付存在风险',allowed:'允许采用备选范围',unavailable:'备选范围当前不可用',not_allowed:'不允许调整范围',denied:'未获批准',unresolved:'仍缺少依据'}
+};
+const show=(id,value)=>{$(id).textContent=value};
+const one=v=>Number(v).toFixed(1);
+const signed=v=>(v>0?'+':'')+one(v);
+const idOrDash=v=>v>0?'#'+v:'—';
+function badge(id,passed,text){
+ $(id).classList.toggle('fail',!passed);
+ show(id,(passed?'✓  ':'!  ')+text);
+}
+function element(tag,text){
+ const node=document.createElement(tag);
+ if(text!=null)node.textContent=text;
+ return node;
+}
+function control(label,action){
+ const button=element('button',label);
+ button.type='button';button.onclick=action;
+ return button;
+}
+function identify(kind,id,value,empty){
+ const lookup=labels[kind];
+ const code=value||'';
+ show(kind,code?(Object.hasOwn(lookup,code)?lookup[code]:'查看本步记录'):empty);
+ show(id,code||'—');
+}
+let scene=0,index=0,steps=[];
+const checkCount=scenarios.reduce((sum,s)=>sum+s.Checks.length,0);
+const passCount=scenarios.reduce((sum,s)=>sum+s.Checks.filter(c=>c.Passed).length,0);
+badge('overall',run.Passed&&checkCount===passCount,(run.Passed?'测试通过':'存在失败')+'　'+passCount+' / '+checkCount+' 项');
+scenarios.forEach((scenario,n)=>{
+ $('cases').append(control(scenario.Name,()=>select(n)));
+});
+function select(n){
+ scene=n;const item=scenarios[n];steps=item.Steps;
+ [...$('cases').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)));
+ show('desc',item.Name+'　·　'+item.Description);
+ show('count',steps.length+' 步');
+ const checks=item.Checks,passed=checks.filter(c=>c.Passed).length;
+ badge('verdict',passed===checks.length,passed+' / '+checks.length+' 通过');
+ $('checks').replaceChildren();
+ for(const check of checks){
+  const entry=element('div');
+  entry.className='check'+(check.Passed?'':' fail');
+  entry.append(element('b',check.Passed?'✓ 通过':'× 失败'),element('span',check.Label));
+  $('checks').append(entry);
+ }
+ $('rail').replaceChildren();$('table').replaceChildren();
+ steps.forEach((s,i)=>{
+  const button=control(null,()=>go(i));
+  button.append(element('time',s.Time),element('span',s.Event));
+  $('rail').append(button);
+  const tr=element('tr'),first=element('td');
+  const jump=control(s.Time,()=>{go(i);$('clock').scrollIntoView({block:'start'})});
+  jump.setAttribute('aria-label','回看第 '+(i+1)+' 步，'+s.Time+' '+s.Event);
+  first.append(jump);tr.append(first);
+  for(const value of [s.Event,one(s.Pressure),one(s.Attention),signed(s.Drive),one(s.Relief),idOrDash(s.ProposalNo),
+      s.Submitted+' / '+s.Withdrawn,s.Turns+' / '+s.Calls,s.Pending,idOrDash(s.Intent),s.Answer||'—']){
+   tr.append(element('td',value));
+  }
+  $('table').append(tr);
+ });
+ go(0);
+}
+function explain(current,prior){
+ const delta=key=>current[key]-(prior?.[key]??0);
+ const clauses=[];
+ if(delta('Withdrawn')>0)clauses.push('撤回 '+delta('Withdrawn')+' 份旧支持');
+ if(delta('Submitted')>0)clauses.push('提交 '+delta('Submitted')+' 份新提案');
+ if(delta('Turns')>0)clauses.push('Mind 思考 '+delta('Turns')+' 次，调用能力包 '+delta('Calls')+' 次');
+ if(delta('Relief')>.05)clauses.push('短期缓解增加 '+one(delta('Relief'))+' 点');
+ if(!clauses.length){
+  if(prior?.Relief>0&&current.Relief===0)clauses.push('短期缓解已结束');
+  else if(current.Focused&&!prior?.Focused)clauses.push('这次记录中，目标进入角色的关注范围');
+  else if(!current.Focused&&prior?.Focused)clauses.push('目标暂时退出关注范围');
+  else if(prior?.Answer&&prior.Answer!=='Hidden'&&current.Answer==='Hidden')clauses.push('观察者已看不到上一步的结论');
+  else if(current.ProposalNo>0)clauses.push('本地仍记录提案号 '+idOrDash(current.ProposalNo));
+  else if(current.Question)clauses.push('已形成局部疑问');
+  else clauses.push('本步没有新增提案');
+ }
+ if(delta('Turns')===0)clauses.push('没有新增认知求解');
+ const offset=current.Ticks%10000000;
+ if(offset>0)clauses.unshift('本步采样在 '+current.Time+' 后 '+offset+' 个模拟刻度处，每刻度为 100 纳秒');
+ else if(prior&&current.Ticks===prior.Ticks)clauses.unshift('本步与上一步处于同一模拟时刻');
+ return clauses.join('。')+'。';
+}
+function go(position){
+ if(!steps.length)return;
+ index=Math.min(steps.length-1,Math.max(0,position));
+ const s=steps[index],prior=steps[index-1];
+ [...$('rail').children].forEach((b,i)=>{
+  if(i===index)b.setAttribute('aria-current','step');
+  else b.removeAttribute('aria-current');
+ });
+ [...$('table').children].forEach((tr,i)=>tr.dataset.selected=String(i===index));
+ const rail=$('rail'),item=rail.children[index];
+ if(rail.scrollWidth>rail.clientWidth){
+  const a=rail.getBoundingClientRect(),b=item.getBoundingClientRect();
+  if(b.left<a.left||b.right>a.right)rail.scrollLeft+=b.left-a.left+(b.width-a.width)/2;
+ }
+ show('clock',s.Time);show('counter','第 '+(index+1)+' / '+steps.length+' 步');
+ $('prev').disabled=index===0;$('next').disabled=index===steps.length-1;
+ $('progress').style.width=((index+1)/steps.length*100)+'%';
+ show('event',s.Event);show('summary',explain(s,prior));
+ show('pressure',one(s.Pressure));show('attention',one(s.Attention));
+ show('drive',signed(s.Drive));show('relief',one(s.Relief));
+ identify('question','qid',s.Question,'本地暂无问题');
+ show('focus',s.Focused?'心理插件仍在关注这件事。':'当前私有关注未开启。');
+ identify('status','sid',s.Status,'暂无投递状态');
+ show('writes','提案号 '+idOrDash(s.ProposalNo)+'　提交 '+s.Submitted+' 次，撤回 '+s.Withdrawn+' 次。');
+ identify('answer','aid',s.Answer,'暂无可见结论');
+ show('mind','思考 '+s.Turns+' 次，调用 '+s.Calls+' 次。待处理 '+s.Pending+' 项，意图号 '+idOrDash(s.Intent)+'。');
+ show('raw',JSON.stringify(s,null,2));chart();
+}
+function chart(){
+ if(!steps.length)return;
+ const root=$('chart'),w=Math.max(210,root.clientWidth),h=173,n=steps.length;
+ const x=i=>n===1?w/2:31+i/(n-1)*(w-63);
+ const minimum=Math.min(-50,...steps.map(s=>s.Drive));
+ const bottom=50*Math.floor(minimum/50);
+ const y=v=>9+(100-v)*(h-37)/(100-bottom);
+ const svgNS='http://www.w3.org/2000/svg';
+ function node(kind,props,content){
+  const node=document.createElementNS(svgNS,kind);
+  for(const [key,value] of Object.entries(props))node.setAttribute(key,String(value));
+  if(content!=null)node.textContent=content;
+  return node;
+ }
+ const svg=node('svg',{viewBox:'0 0 '+w+' '+h,width:'100%',height:h});
+ for(let level=100;level>=bottom;level-=50){
+  svg.append(node('line',{x1:31,x2:w-26,y1:y(level),y2:y(level),stroke:level===0?'#b3c8c2':'#e5edeb'}));
+  svg.append(node('text',{x:25,y:y(level)+4,'text-anchor':'end'},level));
+ }
+ svg.append(node('line',{x1:x(index),x2:x(index),y1:3,y2:h-27,stroke:'#6d9086','stroke-dasharray':'3 3'}));
+ const count=Math.min(n,Math.max(2,Math.floor(w/90)));
+ for(let j=0;j<count;j++){
+  const i=count===1?0:Math.round(j*(n-1)/(count-1));
+  const time=String(steps[i].Time);
+  svg.append(node('text',{x:x(i),y:h-6,'text-anchor':'middle'},time.length<=8?time:'第 '+(i+1)+' 步'));
+ }
+ for(const [key,color] of [['Attention','#a87916'],['Pressure','#b04435'],['Drive','#136758']]){
+  const points=steps.map((s,i)=>x(i)+','+y(s[key])).join(' ');
+  svg.append(node('polyline',{points,fill:'none',stroke:color,'stroke-width':2.3,'stroke-linejoin':'round','stroke-dasharray':key==='Attention'?'5 4':'none'}));
+  steps.forEach((s,i)=>svg.append(node('circle',{cx:x(i),cy:y(s[key]),r:i===index?5:3,stroke:'white','stroke-width':1.2,fill:color})));
+ }
+ root.replaceChildren(svg);
+ root.onclick=event=>{
+  const dx=event.clientX-root.getBoundingClientRect().left;
+  go(Math.round((dx-31)/(w-63)*(n-1)));
+ };
+}
+$('prev').onclick=()=>go(index-1);
+$('next').onclick=()=>go(index+1);
+$('print').onclick=()=>window.print();
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.shiftKey||e.metaKey||e.target.closest('.table'))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(index+(e.key==='ArrowRight'?1:-1))}
+});
+window.addEventListener('resize',chart);
+if(scenarios.length)select(0);
+else show('desc','此文件中没有可回放的场景记录。');
+</script>
+</body>
+</html>

@@ -1,5 +1,9 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Avls.Life.Mind.Sdk/Avls.Life.Mind.Sdk.csproj" />
+    <Project Path="src/Avls.Life.Mind.Proposals/Avls.Life.Mind.Proposals.csproj" />
+    <Project Path="src/Avls.Life.Psyche/Avls.Life.Psyche.csproj" />
+    <Project Path="src/Avls.Life.Motivation/Avls.Life.Motivation.csproj" />
     <Project Path="src/Avls.Life.Mind/Avls.Life.Mind.csproj" />
     <Project Path="src/Avls.Life.Mind.Framework/Avls.Life.Mind.Framework.csproj" />
   </Folder>

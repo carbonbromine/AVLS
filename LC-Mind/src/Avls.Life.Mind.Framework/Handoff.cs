@@ -9,10 +9,11 @@ namespace Avls.Life.Mind.Framework;
 
 /// <summary>只映射装配时批准的单个无参数动作。意图、实际接纳和会话阶段分别核对。</summary>
 /// <param name="mapping">装配时冻结的映射。缺省时不开放决定方入口，也不要求安装活动插件。</param>
-internal sealed class Handoff(ActionMapping? mapping)
+/// <param name="approval">可选的外部提案交接凭据，每次读取与批准均检查。</param>
+internal sealed class Handoff(ActionMapping? mapping, ProposalApproval? approval = null)
 {
     // 仅保存框架符号。意图替换、提交回执和请求序号在同一根内更新，失败时一并回滚。
-    private readonly StateRef<Delivery> _delivery = StateRef.Define("delivery", new Delivery());
+    private static readonly StateRef<Delivery> _delivery = StateRef.Define("delivery", new Delivery());
     // 空视图不含对象与判断内容。无申请与已过期向决定方返回相同表示。
     private static readonly IntentView Empty = new(0, "", "", 0);
     /// <summary>唯一获准交接的对象，空值使当前实例只观察和推理。</summary>
@@ -39,7 +40,8 @@ internal sealed class Handoff(ActionMapping? mapping)
 
     /// <summary>按当前逻辑时刻复核截止，查询不消费意图，截止瞬间已不可交付。</summary>
     internal IntentView Intent(PluginQueryContext ctx) =>
-        ctx.States.Get(_delivery).Pending is { } item && ctx.Now.Ticks < item.ExpiresAt ? item : Empty;
+        ctx.States.Get(_delivery).Pending is { } item && ctx.Now.Ticks < item.ExpiresAt &&
+        (approval is null || approval.Valid(ctx, item)) ? item : Empty;
 
     /// <summary>尚无接纳记录时不访问活动能力。已接纳时只暴露原活动的编号和可见阶段。</summary>
     internal (long Id, string Phase) Current(PluginQueryContext ctx)

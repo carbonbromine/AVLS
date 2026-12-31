@@ -49,7 +49,10 @@ try {
     & $Python @arguments
     if ($LASTEXITCODE -ne 0) { throw "Acceptance failed. Inspect the logs under $ReportDirectory for details." }
     if ($Flow) { Write-Host "Report: $ReportDirectory/work-injury.html" }
-    else { Write-Host "Report: $ReportDirectory/index.html" }
+    else {
+        Write-Host "Report: $ReportDirectory/index.html"
+        Write-Host "Motivation: $ReportDirectory/motivation.html"
+    }
 } finally {
     $env:PATH = $priorPath
     $env:PYTHONUTF8 = $priorUtf

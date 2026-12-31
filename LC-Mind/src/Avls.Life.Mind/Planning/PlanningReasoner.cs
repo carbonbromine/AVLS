@@ -11,7 +11,7 @@ namespace Avls.Life.Mind.Planning;
 
 /// <summary>按已装配的主题与能力目录完成一次有界认知判断。</summary>
 /// <remarks>目录构造后只读，每次调用独享预算、尝试集和材料。并发调用要求包委托自身可重入。同步入口排除带等待的绑定。</remarks>
-public sealed class PlanningReasoner : IReasoner
+public sealed class PlanningReasoner : IReasoner, ISnapshotReasoner
 {
     // 键区分大小写，构造时复制附加条件，运行时只按宿主核准的主题查询。
     private readonly Dictionary<string, TopicPolicy> _topics = new(StringComparer.Ordinal);
@@ -62,8 +62,15 @@ public sealed class PlanningReasoner : IReasoner
         readers == null || (readers.Length <= 128 && readers.All(ValidKey));
 
     // 空引用表示不附加限制，空集合拒绝所有能力。去重和排序后再交给当前工作空间。
-    private static string[]? FreezeReaders(string[]? readers) =>
-        readers?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+    private static string[]? FreezeReaders(string[]? readers)
+    {
+        if (readers is null) return null;
+        // 常见的短白名单已经有序。仍须复制，调用者不能在核验后修改本轮读权。
+        for (int i = 1; i < readers.Length; i++)
+            if (string.CompareOrdinal(readers[i - 1], readers[i]) >= 0)
+                return readers.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        return [.. readers];
+    }
 
     // 仅比较已冻结的序列。空引用和空集合有不同的授权语义。
     private static bool SameReaders(string[]? a, string[]? b) =>
@@ -90,6 +97,23 @@ public sealed class PlanningReasoner : IReasoner
         var policies = topics.Select(topic => new TopicPolicy(topic, new("assessment"))).ToArray();
         return new(policies, policies.Select(p => new Capability("assess", p.Topic, p.Goal.Key,
             [new(p.ObservationKey)], q => new(assess(q.Topic, q.Subject, q.Inputs[p.ObservationKey])))));
+    }
+
+    /// <summary>外部输入不能占用权威时钟、内部生产键或正式目标。</summary>
+    public bool AcceptsInput(string topic, string alias) =>
+        _topics.TryGetValue(topic, out var policy) && alias != policy.Goal.Key &&
+        alias != "mind_now" && !_index.ContainsKey((topic, alias)) &&
+        !_index.ContainsKey((topic, "mind_now")) && policy.Goal.Key != "mind_now";
+
+    /// <summary>派发时加入真实模拟刻度，用与现有同步路径相同的有界规划器处理类型化快照。</summary>
+    public ReasonResult Evaluate(string topic, string subject, IReadOnlyList<Material> inputs, long now, long budget)
+    {
+        if (!ValidKey(topic) || !_topics.TryGetValue(topic, out var policy) || now < 0 ||
+            inputs is not { Count: > 0 and < PlanSearch.Workspace } ||
+            inputs.Any(m => m is null || m.Subject != subject || !AcceptsInput(topic, m.Key)))
+            return new("InvalidInput", "", 0, 0);
+        var clock = new Material("mind_now", subject, now.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return Run(policy, subject, inputs.Append(clock), budget, false).Result;
     }
 
     /// <summary>仅使用无需等待的已授权能力处理单条观测。</summary>
@@ -127,8 +151,10 @@ public sealed class PlanningReasoner : IReasoner
     {
         // 1. 每题只创建一份搜索计数与尝试集，改道不能重置预算，也不能重复执行旧绑定。
         var known = new Dictionary<string, Material>(StringComparer.Ordinal);
-        var notes = new List<string>();
-        var history = new List<RoundReport>();
+        // 仅模拟回放需要诊断明细。实际求解只保留控制轮次，不拼接未对外提供的说明。
+        List<string>? notes = virtualTime ? [] : null;
+        List<RoundReport>? history = virtualTime ? [] : null;
+        int rounds = 0;
         var attempted = new HashSet<string>(StringComparer.Ordinal);
         var search = new PlanSearch(_index, policy, virtualTime, notes);
         int now = 0, cost = 0, count = 0;
@@ -139,7 +165,7 @@ public sealed class PlanningReasoner : IReasoner
         // 统一封存已经派发的轮次和费用，未派发的推演路线不计费。
         PlanReport End(string status, string value = "", int grade = 0) =>
             new(new(status, value, attempted.Count, cost), grade, now, search.Checks,
-                search.Limited, history.AsReadOnly(), notes.AsReadOnly());
+                search.Limited, history is null ? [] : history.AsReadOnly(), notes is null ? [] : notes.AsReadOnly());
 
         // 2. 核对对象和有效期后归并同键材料。冲突的读权不能合并成更宽的读权。
         if (string.IsNullOrWhiteSpace(subject) || subject.Length > 4096) return End("InvalidInput");
@@ -172,12 +198,12 @@ public sealed class PlanningReasoner : IReasoner
                 return End("Resolved", answer.Value, grade);
             }
             // 4. 由上次封存时刻确定最早下一轮。仅在既有路径已耗尽或失效时重新搜索。
-            int start = now + (history.Count > 0 ? PlanSearch.IntervalMs : 0);
-            if (history.Count >= policy.MaxRounds || start >= policy.DeadlineMs)
+            int start = now + (rounds > 0 ? PlanSearch.IntervalMs : 0);
+            if (rounds >= policy.MaxRounds || start >= policy.DeadlineMs)
                 return End(need == null ? "Unresolved" : "NeedsChoice");
             if (pending == null || pending.Count == 0)
             {
-                var best = search.Find(known, attempted, need, limit - cost, start, policy.MaxRounds - history.Count);
+                var best = search.Find(known, attempted, need, limit - cost, start, policy.MaxRounds - rounds);
                 if (best == null)
                     return End(need != null ? "NeedsChoice" : search.Limited ? "SearchLimited" : "Unresolved");
                 pending = new(best.Layers);
@@ -187,33 +213,39 @@ public sealed class PlanningReasoner : IReasoner
             int charge = batch.Sum(b => b.Cost);
             if (charge + cost > limit) return End("Unresolved");
             // 5. 先冻结全部投影并逐份校验读权和字节数，避免先派发的回调改变同轮后继可见内容。
-            var projections = new List<Projection>(batch.Length);
-            foreach (var b in batch)
+            var projections = new Projection[batch.Length];
+            for (int n = 0; n < batch.Length; n++)
             {
-                if (!b.Allowed || attempted.Contains(b.Id) ||
-                    !b.Inputs.All(i => PlanSearch.CanRead(known, i, b.Id, start)))
-                    return End("InvalidPlan");
-                var view = b.Inputs.ToDictionary(i => i.Key, i => known[i.Key].Value, StringComparer.Ordinal);
-                if (view.Sum(p => Encoding.UTF8.GetByteCount(p.Key) + Encoding.UTF8.GetByteCount(p.Value)) > 4096)
-                    return End("Capacity");
-                projections.Add(new(policy.Topic, subject, new ReadOnlyDictionary<string, string>(view)));
+                var b = batch[n];
+                if (!b.Allowed || attempted.Contains(b.Id)) return End("InvalidPlan");
+                var view = new Dictionary<string, string>(b.Inputs.Length, StringComparer.Ordinal);
+                int bytes = 0;
+                foreach (var input in b.Inputs)
+                {
+                    if (!PlanSearch.CanRead(known, input, b.Id, start)) return End("InvalidPlan");
+                    string value = known[input.Key].Value;
+                    bytes += Encoding.UTF8.GetByteCount(input.Key) + Encoding.UTF8.GetByteCount(value);
+                    view.Add(input.Key, value);
+                }
+                if (bytes > 4096) return End("Capacity");
+                projections[n] = new(policy.Topic, subject, new ReadOnlyDictionary<string, string>(view));
             }
             // 6. 已派发的调用即占用成本。虚拟答复按最慢一项封存，不能让最快结果代替整轮。
             cost += charge;
-            var responses = new List<PackageReply>(batch.Length);
+            var responses = new PackageReply[batch.Length];
             int wait = 0;
             for (int n = 0; n < batch.Length; n++)
             {
                 var b = batch[n];
                 attempted.Add(b.Id);
                 var reply = b.Query(projections[n]) ?? new PackageReply(DelayMs: -1);
-                responses.Add(reply);
+                responses[n] = reply;
                 wait = Math.Max(wait, Math.Min(reply.DelayMs, b.MaxWaitMs));
             }
 
             // 7. 先区分截止、非法回执和反证，再归并成功材料。无意见或可改道超时保留其他有效结果。
             now = start + wait;
-            var outcomes = new string[batch.Length];
+            var outcomes = virtualTime ? new string[batch.Length] : Array.Empty<string>();
             string? failure = null;
             for (int n = 0; n < batch.Length; n++)
             {
@@ -221,12 +253,12 @@ public sealed class PlanningReasoner : IReasoner
                 var r = responses[n];
                 if (b.MaxWaitMs > 0 && r.DelayMs >= b.MaxWaitMs)
                 {
-                    outcomes[n] = "Timeout";
+                    if (virtualTime) outcomes[n] = "Timeout";
                     if (!policy.AllowTimeoutFallback) failure ??= "Timeout";
                     pending = null;
                     continue;
                 }
-                outcomes[n] = r.Kind.ToString();
+                if (virtualTime) outcomes[n] = r.Kind.ToString();
                 if (r.DelayMs < 0 || (b.MaxWaitMs == 0 && r.DelayMs != 0) || r.Value == null ||
                     r.Value.Length > 4096 || Encoding.UTF8.GetByteCount(r.Value) > 4096 ||
                     (r.Kind != ReplyKind.Need && r.RequestedKey != null))
@@ -255,7 +287,8 @@ public sealed class PlanningReasoner : IReasoner
                         break;
                 }
             }
-            history.Add(new(start, now, batch.Select(c => c.Id).ToArray(), outcomes, charge));
+            rounds++;
+            history?.Add(new(start, now, batch.Select(c => c.Id).ToArray(), outcomes, charge));
             if (failure != null) return End(failure);
         }
     }

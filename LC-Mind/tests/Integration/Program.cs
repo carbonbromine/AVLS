@@ -27,6 +27,33 @@ internal static class Program
     /// <returns>全部通过返回零，存在任一失败记录时返回一。</returns>
     public static async Task<int> Main(string[] args)
     {
+        if (args is ["--motivation-load", var loadFile])
+        {
+            var load = await IntegrationCases.MotivationLoadAsync();
+            var file = Path.GetFullPath(loadFile);
+            Directory.CreateDirectory(Path.GetDirectoryName(file) ?? Environment.CurrentDirectory);
+            var text = JsonSerializer.Serialize(load, new JsonSerializerOptions { WriteIndented = true });
+            Console.WriteLine(text);
+            await File.WriteAllTextAsync(file, text);
+            return load.Passed ? 0 : 1;
+        }
+        if (args is ["--motivation", var destination])
+        {
+            var trace = await IntegrationCases.MotivationAsync();
+            var file = Path.GetFullPath(destination);
+            Directory.CreateDirectory(Path.GetDirectoryName(file) ?? Environment.CurrentDirectory);
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(trace, new JsonSerializerOptions
+            {
+                WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            }));
+            foreach (var scenario in trace.Scenarios)
+            {
+                Console.WriteLine($"{scenario.Name} {scenario.Checks.Count(c => c.Passed)}/{scenario.Checks.Length}");
+                foreach (var failure in scenario.Checks.Where(c => !c.Passed)) Console.Error.WriteLine(failure.Label);
+            }
+            return trace.Passed ? 0 : 1;
+        }
+
         // 演示单独运行，不向既有十九项断言及其行为基线追加记录。
         if (args is ["--flow", ..])
         {
@@ -110,7 +137,10 @@ public sealed partial class IntegrationCases
         }
     }
 
-    private static async Task<AvlsApplication> Start(int limit = 4096, bool withWork = false, Job[]? jobs = null)
+    // 通用观察模板无角色可变数据。独立任务或行为批准规则仍按装配参数构建。
+    private static readonly Lazy<MindPlugin> Observer = new(() => SensorMind(false, null));
+
+    private static MindPlugin SensorMind(bool withWork, Job[]? jobs)
     {
         // 1. 以固定题型和来源绑定隔离推理内容，只在涉及真实行为时授权重伤来源。
         var reasoner = PlanningReasoner.Single(["observe", "consider"],
@@ -120,8 +150,13 @@ public sealed partial class IntegrationCases
             new(new("sensor", "draft", "report"), "observe", TimeSpan.FromSeconds(1))];
         if (withWork)
             channels = [..channels, new(new("body", "health", "pain", 100, true), "observe", TimeSpan.FromSeconds(1))];
-        var plugin = new MindPlugin(reasoner, "tester", channels,
+        return new MindPlugin(reasoner, "tester", channels,
             withWork ? new("decider", "report", "开始撰写", "write") : null, jobs);
+    }
+
+    private static async Task<AvlsApplication> Start(int limit = 4096, bool withWork = false, Job[]? jobs = null)
+    {
+        var plugin = !withWork && jobs == null ? Observer.Value : SensorMind(withWork, jobs);
         // 2. 所有场景从零刻度启动，按需补齐行为提供方，避免共享容量或许可。
         var builder = AvlsApplication.CreateBuilder().UseManualClock().StartAt(TimeSpan.Zero)
             .WithRuntimeLimits(maxPendingWork: limit)

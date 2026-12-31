@@ -12,7 +12,12 @@ SDK = "Avls.Framework"
 GEN = SDK + ".Generators"
 ACTIVITY = "Avls.Life.Activity"
 TEST = CORE + ".Tests"
-DEPS = {CORE: [], BRIDGE: [CORE, SDK, GEN], "Integration": [BRIDGE, SDK, GEN, ACTIVITY],
+DTO = CORE + ".Sdk"
+LEDGER = CORE + ".Proposals"
+PSYCHE, MOTIVE = "Avls.Life.Psyche", "Avls.Life.Motivation"
+DEPS = {CORE: [], DTO: [], LEDGER: [CORE, DTO], BRIDGE: [CORE, DTO, LEDGER, SDK, GEN],
+        PSYCHE: [DTO, SDK, GEN], MOTIVE: [DTO, SDK, GEN],
+        "Integration": [BRIDGE, SDK, GEN, ACTIVITY, PSYCHE, MOTIVE],
         "Simulation": [CORE], TEST: ["Simulation", "Integration"]}
 TEST_PACKAGES = {"xunit": "2.9.2", "xunit.runner.visualstudio": "2.8.2",
                  "coverlet.collector": "6.0.2", "Microsoft.NET.Test.Sdk": "17.12.0"}
@@ -67,11 +72,11 @@ def verify(avls, output):
         for source in code:
             shared = name in ("Integration", "Simulation") and source == ROOT / "tests/DayFixture.cs"
             require(source.is_file() and (shared or source.is_relative_to(path.parent)), f"跨目录编译 {source}")
-            if name in (CORE, BRIDGE):
+            if name in (CORE, BRIDGE, DTO, LEDGER, PSYCHE, MOTIVE):
                 body = re.sub(r"//[^\n]*|/\*.*?\*/", "", source.read_text(encoding="utf-8-sig"), flags=re.S)
                 require(not re.search(r"\bAvls\s*\.\s*(?:Kernel|Hosting|Life\s*\.\s*Activity)\b", body),
                         f"{source} 直接使用了内核、宿主或行为实现")
-                if name == CORE:
+                if name in (CORE, DTO, LEDGER):
                     require(not re.search(r"\bAvls\s*\.\s*Framework\b", body), f"{source} 计算层依赖框架")
         compiled.update(code)
         results.append(dict(project=name, sources=len(code), dependencies=DEPS[name], packages=packages,

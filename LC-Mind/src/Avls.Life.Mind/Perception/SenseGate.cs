@@ -10,8 +10,8 @@ namespace Avls.Life.Mind.Perception;
 /// <remarks>所有操作仅读取显式入参，不跨角色缓存。单次最多复制 16 个回执引用。</remarks>
 public static class SenseGate
 {
-    // 仅保留最近 16 次回执。淘汰旧回执不会降低投递号上界。
-    private const int History = 16;
+    /// <summary>最近有效回执数量上限，框架存储和纯计算使用同一窗口长度。</summary>
+    public const int ReceiptCapacity = 16;
 
     /// <summary>对一次投递进行身份、重放、连续性和关注判定。</summary>
     /// <remarks>先查权限，再回放相同投递。缺口可被接纳但不触发普通提问。对返回的状态和保护标记按同一事务处理。</remarks>
@@ -117,7 +117,7 @@ public static class SenseGate
 
         // 5. 复制有效回执后返回新快照。后续入队若失败，调用方仍持有原通道的完整水位。
         string status = gap ? "Gap" : "Applied";
-        var receipts = new SenseReceipt[Math.Min(History, state.Receipts.Length + 1)];
+        var receipts = new SenseReceipt[Math.Min(ReceiptCapacity, state.Receipts.Length + 1)];
         receipts[0] = new(input, status, score);
         Array.Copy(state.Receipts, 0, receipts, 1, receipts.Length - 1);
         var next = new SenseState(caller, policy.Channel, policy.Subject, input.Epoch,

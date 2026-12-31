@@ -96,6 +96,28 @@ class Gate:
         return {"steps": len(rows), "passed": True, "file": page.name,
                 "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
 
+    def motivation(self):
+        """只用本轮真实 Framework 事件生成离线报告，重复执行检测时序漂移。"""
+        source = self.evidence / "motivation.json"
+        replay = self.evidence / "motivation-repeat.json"
+        binary = ART / "bin/Integration/release/Integration.dll"
+        self.run("motivation", "dotnet", binary, "--motivation", source)
+        self.run("motivation-repeat", "dotnet", binary, "--motivation", replay)
+        require(source.read_bytes() == replay.read_bytes(), "重放输出不一致")
+        data = json.loads(source.read_text(encoding="utf-8-sig"))
+        scenarios = data["Scenarios"]
+        require(data["Passed"] and len(scenarios) >= 12, "心理虚拟场景不完整")
+        require(all(s["Steps"] and s["Checks"] and all(c["Passed"] for c in s["Checks"])
+                    for s in scenarios), "心理交互断言失败")
+        template = (ROOT / "tools/motivation.template.html").read_text(encoding="utf-8")
+        require(template.count("__TRACE_JSON__") == 1, "回放模板缺少唯一数据入口")
+        raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+        (self.output / "motivation.json").write_bytes(source.read_bytes())
+        (self.output / "motivation.html").write_text(template.replace("__TRACE_JSON__", raw), encoding="utf-8")
+        return dict(scenarios=len(scenarios), checks=sum(len(s["Checks"]) for s in scenarios),
+                    steps=sum(len(s["Steps"]) for s in scenarios), identicalReplay=True,
+                    sha256=hashlib.sha256(source.read_bytes()).hexdigest(), passed=True)
+
     def mind(self):
         options = [f"-p:ArtifactsPath={ART}", f"-p:AvlsSource={self.source}",
                    "-p:ShouldUnsetParentConfigurationAndPlatform=false"]
@@ -103,7 +125,16 @@ class Gate:
         self.run("mind-build", "dotnet", "build", "LC-Mind.slnx", "-c", "Release", "--no-restore",
                  "-warnaserror", "--disable-build-servers", "-m:1", *options)
         result = self.tests("mind-tests", "LC-Mind.slnx", ROOT, *options)
-        require(result["counts"].get("avls.life.mind.tests", 0) >= 98, "没有执行完整的 Mind 工程和行为测试")
+        require(result["counts"].get("avls.life.mind.tests", 0) >= 150, "缺少 Mind、提案、分权或心理动机插件测试")
+        result["motivation"] = self.motivation()
+        load_file = self.output / "motivation-load.json"
+        self.run("motivation-load", "dotnet", ART / "bin/Integration/release/Integration.dll",
+                 "--motivation-load", load_file)
+        load = json.loads(load_file.read_text(encoding="utf-8-sig"))
+        require(load["Passed"] and load["Actors"] == 48 and load["Turns"] == 68 and
+                load["Calls"] == 100 and load["Missed"] == load["Extra"] == load["DifferentActors"] == 0,
+                "并发角色的轨迹与串行回放存在差异")
+        result["motivationLoad"] = load
         self.run("mind-dependencies", sys.executable, "tools/verify_boundaries.py",
                  "--avls-source", self.source, "--output", self.evidence / "boundaries.json")
         self.run("mind-examples", sys.executable, "tools/verify_examples.py", "--avls-source", self.source)
@@ -112,7 +143,8 @@ class Gate:
         self.run("mind-simulation", "dotnet", ART / "bin/Simulation/release/Simulation.dll", self.output, ROOT / "tools/report.template.html")
         self.env.pop("DOTNET_TieredCompilation")
         result["xml"] = {}
-        for project in ("Avls.Life.Mind", "Avls.Life.Mind.Framework", "Integration", "Simulation", "Avls.Life.Mind.Tests"):
+        for project in ("Avls.Life.Mind", "Avls.Life.Mind.Framework", "Avls.Life.Mind.Sdk", "Avls.Life.Mind.Proposals",
+                        "Avls.Life.Psyche", "Avls.Life.Motivation", "Integration", "Simulation", "Avls.Life.Mind.Tests"):
             doc = ET.parse(ART / f"bin/{project}/release/{project}.xml")
             result["xml"][project] = len(doc.findall(".//member"))
         result["hashes"] = compare_outputs(self.output)

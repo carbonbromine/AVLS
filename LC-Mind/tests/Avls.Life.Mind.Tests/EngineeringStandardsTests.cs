@@ -52,12 +52,13 @@ public sealed class EngineeringStandardsTests
         }
     }
 
-    /// <summary>逐项校验五个程序集实际生成的文档，拒绝空摘要、占位内容和缺少中文的标签。</summary>
+    /// <summary>逐项校验所有程序集实际生成的文档，拒绝空摘要、占位内容和缺少中文的标签。</summary>
     [Fact]
     public void CompiledDocumentationContainsChineseContracts()
     {
         foreach (var assembly in new[] { "Avls.Life.Mind", "Avls.Life.Mind.Framework", "Simulation",
-                     "Integration", "Avls.Life.Mind.Tests" })
+                     "Avls.Life.Mind.Sdk", "Avls.Life.Mind.Proposals", "Avls.Life.Psyche",
+                     "Avls.Life.Motivation", "Integration", "Avls.Life.Mind.Tests" })
         {
             // 1. 项目引用会把依赖的 XML 一起复制到测试宿主，以当前程序集目录为准。
             var path = Path.Combine(AppContext.BaseDirectory, assembly + ".xml");
@@ -90,13 +91,18 @@ public sealed class EngineeringStandardsTests
             .Select(a => a.Name).OfType<string>().Where(n => n.StartsWith("Avls.", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal).ToArray();
 
-        // 2. 两个生产程序集不依赖活动实现，集成夹具必须确实使用该实现，不能被替身覆盖。
+        // 2. 纯计算与公共契约无运行依赖，外部插件只使用框架和契约，不互引实现。
         Assert.Empty(Dependencies("Avls.Life.Mind"));
-        Assert.Equal(new[] { "Avls.Framework", "Avls.Life.Mind" }, Dependencies("Avls.Life.Mind.Framework"));
+        Assert.Empty(Dependencies("Avls.Life.Mind.Sdk"));
+        Assert.Equal(new[] { "Avls.Life.Mind", "Avls.Life.Mind.Sdk" }, Dependencies("Avls.Life.Mind.Proposals"));
+        Assert.Equal(new[] { "Avls.Framework", "Avls.Life.Mind", "Avls.Life.Mind.Proposals", "Avls.Life.Mind.Sdk" },
+            Dependencies("Avls.Life.Mind.Framework"));
+        foreach (var plugin in new[] { "Avls.Life.Psyche", "Avls.Life.Motivation" })
+            Assert.Equal(new[] { "Avls.Framework", "Avls.Life.Mind.Sdk" }, Dependencies(plugin));
         Assert.Contains("Avls.Life.Activity", Dependencies("Integration"));
     }
 
-    /// <summary>检查 SDK、编译配置与两份开发手册，示例的实际编译另由验收脚本执行。</summary>
+    /// <summary>检查 SDK、编译配置与三份开发手册，示例的实际编译另由验收脚本执行。</summary>
     [Fact]
     public void BuildAndDevelopmentHandbooksMatchTheStandard()
     {
@@ -110,7 +116,7 @@ public sealed class EngineeringStandardsTests
         Assert.Equal("enable", props.Descendants("Nullable").Single().Value);
         Assert.Equal("true", props.Descendants("GenerateDocumentationFile").Single().Value);
         Assert.Equal("true", props.Descendants("TreatWarningsAsErrors").Single().Value);
-        foreach (var file in new[] { "mind_dev_doc.md", "mind_framework_dev_doc.md" })
+        foreach (var file in new[] { "mind_dev_doc.md", "mind_framework_dev_doc.md", "external_mind_dev_doc.md" })
         {
             var text = File.ReadAllText(Path.Combine(root, "docs", "dev", file));
             Assert.Contains("```mermaid", text, StringComparison.Ordinal);

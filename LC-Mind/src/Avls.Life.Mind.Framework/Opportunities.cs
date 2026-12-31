@@ -15,7 +15,11 @@ namespace Avls.Life.Mind.Framework;
 /// <param name="Source">可提交并撤回该对象线索的插件主体名，非空且最多 64 个字符。</param>
 /// <param name="Subject">独立的可回顾对象，非空且最多 64 个字符，不得与其他绑定重名。</param>
 /// <param name="Delay">从接纳至最早复查的逻辑间隔，至少一个模拟刻度。</param>
-public sealed record OpportunityBinding(string Source, string Subject, TimeSpan Delay);
+public sealed record OpportunityBinding(string Source, string Subject, TimeSpan Delay)
+{
+    /// <summary>可选的逻辑刻度错峰策略，默认保持原定回顾时刻。仅装配方可设置。</summary>
+    public ReviewCadence? Cadence { get; init; }
+}
 
 /// <summary>Version 是这个对象的单调机会版本。撤回时 Active 为 false，必须使用更高版本。</summary>
 /// <remarks>来源只提供当前可用条件，不选择推理能力和业务动作。若机会已失效，应及时发送撤回。</remarks>
@@ -114,6 +118,12 @@ public sealed partial class MindPlugin
             status = "NoWindow";
             if (candidate is not null)
             {
+                // 先按原规则形成问题。允许延后时仍须保留证据所列的全部空闲分钟。
+                if (port.Rule.Cadence is { } cadence)
+                {
+                    long latest = item.Until - free * TimeSpan.TicksPerMinute;
+                    candidate = candidate with { Due = cadence.Align(candidate.Due, latest) };
+                }
                 pending = Scheduler.Enqueue(pending, candidate, out status);
                 if (status != "Accepted") return new(item.Version, status);
             }

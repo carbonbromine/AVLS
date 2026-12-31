@@ -6,6 +6,16 @@
 
 namespace Avls.Life.Mind.Planning;
 
+/// <summary>仅接受装配方提供的类型化材料，供独立提案通路在派发时核验与求解。</summary>
+public interface ISnapshotReasoner
+{
+    /// <summary>核实材料属于已登记主题的外部输入，禁止来源直接写入正式结论。</summary>
+    bool AcceptsInput(string topic, string alias);
+
+    /// <summary>按实际派发刻度和当前材料求解，不允许延时绑定或行为副作用。</summary>
+    ReasonResult Evaluate(string topic, string subject, IReadOnlyList<Material> inputs, long now, long budget);
+}
+
 /// <summary>供宿主针对一个主题发起同步判断的最小接口。</summary>
 /// <remarks>调用者只传已授权的当前证据。实现必须有界，回调不得保留宿主上下文或执行外部动作。</remarks>
 public interface IReasoner

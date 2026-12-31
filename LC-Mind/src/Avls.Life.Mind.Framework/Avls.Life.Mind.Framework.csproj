@@ -4,5 +4,7 @@
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(AvlsSource)/Avls.Framework/Avls.Framework.csproj" />
     <ProjectReference Include="../Avls.Life.Mind/Avls.Life.Mind.csproj" />
+    <ProjectReference Include="../Avls.Life.Mind.Proposals/Avls.Life.Mind.Proposals.csproj" />
+    <ProjectReference Include="../Avls.Life.Mind.Sdk/Avls.Life.Mind.Sdk.csproj" />
   </ItemGroup>
 </Project>

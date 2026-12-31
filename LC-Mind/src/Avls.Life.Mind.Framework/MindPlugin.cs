@@ -15,7 +15,9 @@ namespace Avls.Life.Mind.Framework;
 /// 装配单角色 <c>lc.mind</c> 插件。接纳已授权的感知和内部条件，按逻辑时间处理推理与交接。
 /// </summary>
 /// <remarks>实例字段只存装配配置和状态符号。角色的计数、意图和预约由框架草稿隔离，
-/// 必须随根事务提交后才对外生效。调用 <see cref="IReasoner"/> 时只交付当前主题、对象、
+/// 必须随根事务提交后才对外生效。配置和权限完全相同且所有注入回调均为并发安全的纯函数时，
+/// 可把同一份声明分别注册在不同宿主中。各自注册身份和状态，禁止复用执行帧或角色数据。
+/// 调用 <see cref="IReasoner"/> 时只交付当前主题、对象、
 /// 有权查看的证据和预算。回调应同步、有界且无外部副作用，不得持有执行帧或操作行为插件。</remarks>
 [Plugin("lc.mind", Version = "1.0")]
 public sealed partial class MindPlugin : IAvlsPlugin
@@ -23,11 +25,11 @@ public sealed partial class MindPlugin : IAvlsPlugin
     /// <summary>通道绑定与状态符号在构造期成对锁定，不让来源选择其他主体或其他通道的历史。</summary>
     /// <param name="Binding">宿主确定的感知规则、主题和派发时限。</param>
     /// <param name="State">该通道独享的水位、覆盖信息与投递历史符号。</param>
-    private sealed record Port(ChannelBinding Binding, StateRef<SenseState> State);
+    private sealed record Port(ChannelBinding Binding, ChannelJournal State);
     // 只按直接调用主体与通道查表，最多 16 项。装配后不再增删或通过遍历顺序裁决。
     private readonly Dictionary<(string Source, string Channel), Port> _ports = new();
-    // 每个角色只记上一次结论和有限计数。保留状态符号，不在字段中缓存草稿值。
-    private readonly StateRef<DecisionBook> _book = StateRef.Define("book", new DecisionBook());
+    // 跨宿主只复用只读契约。每个角色的上一次结论和计数仍在独立的事务状态中。
+    private static readonly StateRef<DecisionBook> _book = StateRef.Define("book", new DecisionBook());
     // 全部感知、内在条件和机会共用最近预约，内核独占时钟推进。
     private readonly ReminderClock _clock;
     // 由宿主注入，必须是同步计算。该依赖不持有命令、授权或状态写权。
@@ -49,12 +51,13 @@ public sealed partial class MindPlugin : IAvlsPlugin
     /// <param name="initial">可选初始待办，仅接受独立于感知的到期义务和空闲回顾。时刻为绝对模拟刻度。</param>
     /// <param name="budget">单次推理成本上限，取 1 至 24 个单位，默认 24。</param>
     /// <param name="opportunities">可选的动态机会绑定，最多八条，不能与感知和初始日程共用对象。</param>
+    /// <param name="proposals">可选的独立提案账本绑定，不设置时保持既有能力授权和日程。</param>
     /// <exception cref="ArgumentNullException">推理器或感知绑定数组为空引用。</exception>
     /// <exception cref="ArgumentOutOfRangeException">单次推理额度不在允许范围内。</exception>
     /// <exception cref="ArgumentException">主体或绑定无效、重复、对象越界或初始日程无法接纳。</exception>
     public MindPlugin(IReasoner reasoner, string supervisor, ChannelBinding[] channels,
         ActionMapping? action = null, Job[]? initial = null, int budget = 24,
-        OpportunityBinding[]? opportunities = null)
+        OpportunityBinding[]? opportunities = null, ProposalOptions? proposals = null)
     {
         // 1. 先确定实例的授权和预算范围，避免使用调用时才传入的身份与额度。
         static bool Key(string s) => !string.IsNullOrWhiteSpace(s) && s.Length <= 64;
@@ -73,13 +76,13 @@ public sealed partial class MindPlugin : IAvlsPlugin
             if (!Key(p.Source) || !Key(p.Channel) || !Key(p.Subject) || !Key(binding.Topic) ||
                 !subjects.Add(p.Subject) || binding.Delay.Ticks < 1 || p.Threshold is < 1 or > 100 ||
                 p.Epoch < 1 || !_ports.TryAdd((p.Source, p.Channel),
-                    new(binding, StateRef.Define($"channel_{_ports.Count}", SenseState.Empty))))
+                    new(binding, ChannelJournal.For(_ports.Count))))
                 throw new ArgumentException("感知绑定无效或重复", nameof(channels));
         }
-        if (action is not null && (!subjects.Contains(action.Subject) || !Key(action.ActionKey) ||
+        if (action is not null && (!Key(action.Subject) || subjects.Contains(action.Subject) == (proposals?.Action is not null) ||
+            !Key(action.ActionKey) ||
             !Key(action.Authority) || !Key(action.RequiredConclusion)))
-            throw new ArgumentException("动作绑定必须对应一个固定感知对象", nameof(action));
-        _handoff = new(action);
+            throw new ArgumentException("动作绑定必须选择一个独立的感知或提案来源", nameof(action));
 
         // 3. 初始义务和机会使用独立对象，避免内部提醒被错误解释为可执行动作。
         var pending = Agenda.Empty;
@@ -92,7 +95,9 @@ public sealed partial class MindPlugin : IAvlsPlugin
             if (status != "Accepted") throw new ArgumentException("初始日程无效、重复或超限", nameof(initial));
         }
         BindOpportunities(opportunities ?? [], subjects, pending);
-        _clock = new(pending);
+        _clock = new(pending, proposals is not null);
+        if (proposals is not null) _proposals = new(proposals, reasoner, _clock, action);
+        _handoff = new(action, _proposals?.Approval);
     }
 
     /// <summary>向当前插件声明感知、机会、监督与可选交接权限，并登记唯一的唤醒协调逻辑。</summary>
@@ -102,11 +107,12 @@ public sealed partial class MindPlugin : IAvlsPlugin
     /// <exception cref="InvalidOperationException">作用域已冻结，或状态和能力声明不符合框架约束。</exception>
     public void Configure(PluginBuilder builder)
     {
-        foreach (var port in _ports.Values) builder.RegisterState(port.State);
+        foreach (var port in _ports.Values) port.State.Register(builder);
         foreach (var source in _ports.Keys.Select(k => k.Source).Distinct(StringComparer.Ordinal))
             builder.Grant("sense", source, Access.Invoke);
         builder.Grant("inspect", _supervisor, Access.Query);
         ConfigureOpportunities(builder);
+        _proposals?.Configure(builder);
         _clock.Configure(builder);
         _handoff.Configure(builder);
     }
@@ -123,7 +129,7 @@ public sealed partial class MindPlugin : IAvlsPlugin
         // 1. 必须先认证直接调用方，再读取该通道的版本和重放记录，防止跨主体探测。
         if (!_ports.TryGetValue((ctx.Caller, channel), out var port)) return new(input.Sequence, "Denied");
         var binding = port.Binding;
-        var prior = ctx.States.Get(port.State);
+        var prior = port.State.Read(ctx.States, binding.Policy, input.Sequence, out int nextSlot);
         var result = SenseGate.Apply(prior, binding.Policy, ctx.Caller, input, ctx.Now.Ticks);
         if (!result.Accepted) return new(input.Sequence, result.Status);
         var book = ctx.States.Get(_book);
@@ -136,13 +142,14 @@ public sealed partial class MindPlugin : IAvlsPlugin
         // 3. 保护事件必须撤除相关判断资格。动作所依赖的版本改变时原意图也需要重审。
         if (result.Protect && _handoff.Subject is string target)
             pending = Scheduler.Invalidate(pending, target, "Sense");
-        book = book with { Dropped = checked(book.Dropped + decision.Expired) };
-        ctx.States.Set(port.State, result.State);
+        port.State.Save(ctx.States, prior, nextSlot, result.State);
         if (result.Protect || _handoff.Subject == subject) _handoff.Replace(ctx, null);
+        if (result.Protect) _proposals?.Approval?.Protect(ctx);
         // 4. 必要时才调整下一次唤醒。回执和统计都随外层根提交，不能提前对外发布。
         if (pending.Generation != before.Generation) _clock.Update(ctx, pending);
         ctx.States.Set(_book, book with
         {
+            Dropped = checked(book.Dropped + decision.Expired),
             Received = checked(book.Received + 1),
             Protected = checked(book.Protected + (result.Protect ? 1 : 0))
         });
@@ -158,7 +165,12 @@ public sealed partial class MindPlugin : IAvlsPlugin
     private void Step(PluginTransactionContext ctx, long generation)
     {
         // 1. 先核对预约代次并安排后续工作。旧代次不得消费新预约，过期计入丢弃而不再推理。
-        var job = _clock.Take(ctx, generation, out int expired);
+        var job = _clock.Take(ctx, generation, out int expired, out bool proposal);
+        if (proposal)
+        {
+            Proposals.Dispatch(ctx, _book, _budget, _handoff);
+            return;
+        }
         var book = ctx.States.Get(_book);
         if (expired != 0)
         {
@@ -182,8 +194,8 @@ public sealed partial class MindPlugin : IAvlsPlugin
             Subject = job.Subject, Status = result.Status, Conclusion = result.Conclusion
         });
         // 4. 瞬时事件可以锁存，但旧版本不能据此发起新活动。必须重读当前对象版本。
-        if (job.Subject == _handoff.Subject && result.Status == "Resolved" &&
-            ctx.States.Get(_ports.Values.Single(p => p.Binding.Policy.Subject == job.Subject).State).Version == job.Version)
+        if (_proposals?.Approval is null && job.Subject == _handoff.Subject && result.Status == "Resolved" &&
+            _ports.Values.Single(p => p.Binding.Policy.Subject == job.Subject).State.Version(ctx.States) == job.Version)
             _handoff.Replace(ctx, new(turn, job.Subject, result.Conclusion, job.Until));
     }
 
@@ -215,7 +227,8 @@ public sealed partial class MindPlugin : IAvlsPlugin
         var wake = _clock.Current(ctx.States);
         var (id, phase) = _handoff.Current(ctx);
         return new(book.Received, book.Protected, book.Turns, book.Calls, book.Spent,
-            _clock.Pending(ctx.States).Jobs.Length, wake.State, wake.Due, wake.Generation, book.Subject,
+            _clock.Pending(ctx.States).Jobs.Length + (_proposals?.Pending(ctx) ?? 0),
+            wake.State, wake.Due, wake.Generation, book.Subject,
             book.Status, book.Conclusion, _handoff.Intent(ctx).TurnId, id, phase, book.Dropped);
     }
 }

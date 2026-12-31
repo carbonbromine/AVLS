@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Avls.Life.Mind.Sdk/Avls.Life.Mind.Sdk.csproj" />
+    <ProjectReference Include="../Avls.Life.Mind/Avls.Life.Mind.csproj" />
+  </ItemGroup>
+</Project>

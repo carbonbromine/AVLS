@@ -14,7 +14,7 @@ namespace Avls.Life.Mind.Planning;
 /// <param name="notes">仅本题可写的路径和截断说明。</param>
 internal sealed class PlanSearch(
     IReadOnlyDictionary<(string Topic, string Output), Capability[]> index,
-    TopicPolicy policy, bool virtualTime, List<string> notes)
+    TopicPolicy policy, bool virtualTime, List<string>? notes)
 {
     // 同题相邻两轮间的正间隔，单位为模拟毫秒，不延长总截止。
     internal const int IntervalMs = 10;
@@ -41,6 +41,7 @@ internal sealed class PlanSearch(
         var goals = policy.Required!.Append(policy.Goal).ToArray();
         Expand(0);
         if (paths.Count == 0) return null;
+        if (paths.Count == 1 && notes is null) return paths[0];
 
         // 2. 先按配置比较整条路径，再按轮数与稳定标识破同分。受限时仅比较已找到的合法方案。
         IOrderedEnumerable<Path> ordered = policy.Preference switch
@@ -53,7 +54,7 @@ internal sealed class PlanSearch(
                 .ThenBy(x => x.Cost).ThenBy(x => x.FinishMs)
         };
         var choice = ordered.ThenBy(x => x.Layers.Length).ThenBy(x => x.Key, StringComparer.Ordinal).First();
-        notes.Add($"Plan:{choice.Key} G{choice.Grade} cost={choice.Cost} by={choice.FinishMs}ms");
+        notes?.Add($"Plan:{choice.Key} G{choice.Grade} cost={choice.Cost} by={choice.FinishMs}ms");
         return choice;
 
         // 展开一个待满足键。每次递归退出时撤回该选择，让兄弟分支从同一前态重算。
@@ -75,12 +76,12 @@ internal sealed class PlanSearch(
                 if (Checks >= CheckLimit || paths.Count == PlanLimit)
                 {
                     Limited = stop = true;
-                    notes.Add("SearchLimited");
+                    notes?.Add("SearchLimited");
                     return;
                 }
                 // 3. 本地续查消耗检查名额，不执行能力也不占用一次答复轮次。
                 if (Checks > initialChecks && (Checks - initialChecks) % Page == 0)
-                    notes.Add($"SearchContinued:{Checks}");
+                    notes?.Add($"SearchContinued:{Checks}");
                 Checks++;
                 if (!c.Allowed || attempted.Contains(c.Id) || c.Grade < missing.MinGrade ||
                     (!virtualTime && c.MaxWaitMs > 0) || c.Cost + cost > budget ||
@@ -185,16 +186,19 @@ internal sealed class PlanSearch(
         Satisfies(known, requirement, now) &&
         (known[requirement.Key].Readers is not { } readers || readers.Contains(reader, StringComparer.Ordinal));
 
-    // 等级与有效期沿必要输入取最小值，输出的可见范围由该能力的已批准读者清单限定。
+    // 规划与执行共享同一条权限传播规则。缺省清单不扩权，空清单禁止继续转交。
     internal static Material Derive(Capability c, Dictionary<string, Material> inputs, string subject, string value)
     {
         int grade = c.Grade, expiry = int.MaxValue;
+        var readers = c.Readers;
         foreach (var input in c.Inputs)
         {
             var parent = inputs[input.Key];
             grade = Math.Min(grade, parent.Grade);
             expiry = Math.Min(expiry, parent.ExpiresAtMs);
+            if (parent.Readers is { } permitted)
+                readers = readers is null ? permitted : readers.Intersect(permitted, StringComparer.Ordinal).ToArray();
         }
-        return new(c.Output, subject, value, grade, expiry, c.Readers);
+        return new(c.Output, subject, value, grade, expiry, readers);
     }
 }
