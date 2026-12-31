@@ -1,0 +1,11 @@
+<Project>
+  <!-- 仅在显式指定本文件的 Integration 压测构建生效。 -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Integration'">
+    <StartupObject>IntegrationTests.IntegrationCases</StartupObject>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Integration'">
+    <Compile Include="$(MSBuildThisFileDirectory)Actors.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)FrameTest.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)FrameTimer.cs" />
+  </ItemGroup>
+</Project>

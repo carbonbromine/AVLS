@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Integration' Or '$(MSBuildProjectName)' == 'Simulation'">
+    <Compile Include="$(MSBuildThisFileDirectory)DayFixture.cs" Link="DayFixture.cs" />
+  </ItemGroup>
+</Project>
