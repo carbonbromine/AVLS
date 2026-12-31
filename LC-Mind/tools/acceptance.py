@@ -125,7 +125,7 @@ class Gate:
         self.run("mind-build", "dotnet", "build", "LC-Mind.slnx", "-c", "Release", "--no-restore",
                  "-warnaserror", "--disable-build-servers", "-m:1", *options)
         result = self.tests("mind-tests", "LC-Mind.slnx", ROOT, *options)
-        require(result["counts"].get("avls.life.mind.tests", 0) >= 150, "缺少 Mind、提案、分权或心理动机插件测试")
+        require(result["counts"].get("avls.life.mind.tests", 0) >= 152, "缺少 Mind、提案、分权或心理动机插件测试")
         result["motivation"] = self.motivation()
         load_file = self.output / "motivation-load.json"
         self.run("motivation-load", "dotnet", ART / "bin/Integration/release/Integration.dll",

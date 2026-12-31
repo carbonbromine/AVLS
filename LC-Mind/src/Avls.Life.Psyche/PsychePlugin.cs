@@ -15,7 +15,7 @@ public sealed partial class PsychePlugin : IAvlsPlugin
 {
     private readonly PsycheOptions _options;
     // StateRef 只含初值与只读契约。每个宿主仍独立注册状态和读写授权。
-    private static readonly StateRef<PsycheState> _state = StateRef.Define("private_state", new PsycheState());
+    private static readonly StateRef<PsycheSnapshot> _state = StateRef.Define("private_state_v2", PsycheSnapshot.Empty);
     private static readonly StateRef<RecallTicket> _ticket = StateRef.Define("recall_ticket", new RecallTicket());
     private static readonly StateRef<ResultFeedback> _feedback = StateRef.Define("result_feedback", new ResultFeedback());
     private static readonly StateRef<bool> _cueRevoked = StateRef.Define("cue_revoked", false);
@@ -40,6 +40,12 @@ public sealed partial class PsychePlugin : IAvlsPlugin
         _options = options;
     }
 
+    private PsycheState Load(PluginReadContext ctx) =>
+        ctx.States.Get(_state).Restore(_options.Instance);
+
+    private static void Save(PluginTransactionContext ctx, PsycheState state) =>
+        ctx.States.Set(_state, PsycheSnapshot.Capture(state));
+
     /// <summary>逐项声明输入、输出和可选依赖。任何读取者都不直接访问私有状态槽。</summary>
     /// <param name="builder">当前心理插件的装配器。</param>
     public void Configure(PluginBuilder builder)
@@ -63,7 +69,7 @@ public sealed partial class PsychePlugin : IAvlsPlugin
     {
         if (ctx.Caller != _options.Source || input.Instance != _options.Instance)
             return new(0, input.Sequence, "Denied");
-        var state = ctx.States.Get(_state);
+        var state = Load(ctx);
         long now = ctx.Now.Ticks;
         if (input.Sequence < 1 || input.Hint is < 0 or > 100 || input.Attraction is < 0 or > 100 ||
             input.EstimateFloor < 0 || input.Active && input.Until <= now)
@@ -82,7 +88,7 @@ public sealed partial class PsychePlugin : IAvlsPlugin
         double relief = invalidate ? 0 : feedback?.Relief(ctx) ?? 0;
         var next = state.Observe(input, _options, now, relief);
         if (_options.AutoRecall && !Arm(ctx, next)) return new(0, input.Sequence, "Busy");
-        ctx.States.Set(_state, next);
+        Save(ctx, next);
         if (feedback is { Until: not 0 } && relief <= 0)
             ctx.States.Set(_feedback, feedback.Invalidate());
         return new(0, input.Sequence, "Recorded");
@@ -119,11 +125,11 @@ public sealed partial class PsychePlugin : IAvlsPlugin
         long now = ctx.Now.Ticks;
         if (ticket.Generation != generation || ticket.Due is not long due || due > now) return;
         ctx.States.Set(_ticket, new(generation));
-        var state = ctx.States.Get(_state);
+        var state = Load(ctx);
         if (!state.Active(now)) return;
         double relief = ctx.States.Get(_feedback).Relief(ctx);
         var next = state.Recall(now, relief, _options.CueLifetimeTicks);
-        ctx.States.Set(_state, next);
+        Save(ctx, next);
         if (_options.NotifyRecall && !ctx.States.Get(_cueRevoked) &&
             (_options.AllowDerived ? next.PrivateFocus : next.PlainFocus))
         {
@@ -137,7 +143,7 @@ public sealed partial class PsychePlugin : IAvlsPlugin
     {
         if (ctx.Caller != _options.Source || _options.ResultAlias == null || request.Alias != _options.ResultAlias ||
             request.ProposalNo < 1 || request.Version < 1) return new(0, 0, "Denied");
-        if (ctx.States.Get(_state).Active(ctx.Now.Ticks))
+        if (Load(ctx).Active(ctx.Now.Ticks))
             ctx.States.Set(_feedback, ctx.States.Get(_feedback).Consume(ctx, request));
         // 触发者没有结果读权。不存在、已读取、被隐藏和有效的结果返回同一回执。
         return new(0, 0, "Checked");
@@ -156,7 +162,7 @@ public sealed partial class PsychePlugin : IAvlsPlugin
     {
         if (ctx.Caller != _options.CueReader || _options.CueAdministrator is not null && ctx.States.Get(_cueRevoked))
             return new("Hidden", "", 0, false, 0);
-        var s = ctx.States.Get(_state);
+        var s = Load(ctx);
         if (!s.Active(ctx.Now.Ticks) || ctx.Now.Ticks >= s.CueUntil)
             return new("Hidden", "", 0, false, 0);
         bool usePrivate = _options.AllowDerived && ctx.States.Get(_feedback).Relief(ctx) > 0;
@@ -166,7 +172,7 @@ public sealed partial class PsychePlugin : IAvlsPlugin
     [Query("inspect", Description = "只读核对私有感受、临时缓解和本角色的回想次数"), Export]
     private PsycheView Inspect(PluginQueryContext ctx)
     {
-        var s = ctx.States.Get(_state);
+        var s = Load(ctx);
         long now = ctx.Now.Ticks;
         if (!s.Active(now) || s.Last is not { } input)
             return new(s.Last?.Sequence ?? 0, 0, 0, 0, false, 0, null, s.Recalls);

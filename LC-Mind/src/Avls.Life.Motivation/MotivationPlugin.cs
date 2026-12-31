@@ -17,7 +17,7 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
     private readonly MotiveBinding _binding;
     private readonly IQuestionRule _rule;
     // 只共享不可变的状态声明，目标版本和提案游标始终从当前帧取得。
-    private static readonly StateRef<MotiveState> _state = StateRef.Define("motive", new MotiveState());
+    private static readonly StateRef<MotiveSnapshot> _state = StateRef.Define("motive_v2", MotiveSnapshot.Capture(new()));
     private static readonly DeadlineRule DefaultRule = new();
 
     /// <summary>冻结一个来源通道和一种纯判断策略。</summary>
@@ -38,6 +38,12 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
         if (binding.UseCue && _rule is IObjectiveReviewRule)
             throw new ArgumentException("同一目标的客观时钟与心理提问只允许选用其一。", nameof(rule));
     }
+
+    private static MotiveState Load(PluginReadContext ctx) =>
+        ctx.States.Get(_state).Restore();
+
+    private static void Save(PluginTransactionContext ctx, MotiveState state) =>
+        ctx.States.Set(_state, MotiveSnapshot.Capture(state));
 
     /// <summary>分别声明受限输入、调试读取、可选心理投影与逐项提案写入依赖。</summary>
     /// <param name="builder">当前插件的装配器。</param>
@@ -62,7 +68,7 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
         [Description("当前实例的完整事实快照")] GoalObservation observation)
     {
         if (ctx.Caller != _binding.Source) return new(0, 0, "Denied");
-        var state = ctx.States.Get(_state);
+        var state = Load(ctx);
         var prior = state.Last;
         var rejection = MotiveState.Rejection(prior, observation);
         if (rejection != null) return new(0, 0, rejection);
@@ -104,14 +110,14 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
         if (active && token == null)
             Evaluate(ctx, state with { Reviews = checked(state.Reviews + 1) }, input);
         else
-            ctx.States.Set(_state, ProposalDelivery.Close(ctx, _binding, state));
+            Save(ctx, ProposalDelivery.Close(ctx, _binding, state));
         return new(0, 0, "Applied");
     }
 
     [Transaction("objective", Modes = Access.Schedule)]
     private void Objective(PluginTransactionContext ctx, long sequence)
     {
-        var state = ctx.States.Get(_state);
+        var state = Load(ctx);
         if (_rule is not IObjectiveReviewRule || state.Last is not { Active: true } last ||
             last.Sequence != sequence || state.ReviewAt is not long due || due > ctx.Now.Ticks) return;
         Evaluate(ctx, state with { KnownAt = ctx.Now.Ticks, ReviewTicket = null, ReviewAt = null,
@@ -123,13 +129,13 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
     {
         if (!_binding.UseCue || ctx.Caller != "psy.state") return new(0, 0, "Denied");
         // 通知栈中不反查心理草稿。下一刻度才读取已提交投影，重复通知合并到一个预约。
-        var state = ctx.States.Get(_state);
+        var state = Load(ctx);
         if (!state.Scheduled)
         {
             if (ctx.Now == TimeSpan.MaxValue ||
                 ctx.TryScheduleBatch(new ScheduleItem("review", ctx.Now + TimeSpan.FromTicks(1))).Status
                     != BatchStatus.Accepted) return new(0, 0, "Busy");
-            ctx.States.Set(_state, state with { Scheduled = true });
+            Save(ctx, state with { Scheduled = true });
         }
         return new(0, 0, "Scheduled");
     }
@@ -137,9 +143,9 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
     [Transaction("review", Modes = Access.Schedule)]
     private void Review(PluginTransactionContext ctx)
     {
-        var state = ctx.States.Get(_state) with { Scheduled = false };
+        var state = Load(ctx) with { Scheduled = false };
         if (state.Last is { } last && state.Pending is null) Evaluate(ctx, state, last);
-        else ctx.States.Set(_state, state);
+        else Save(ctx, state);
     }
 
     private void Evaluate(PluginTransactionContext ctx, MotiveState state, GoalObservation input)
@@ -148,7 +154,7 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
         if (state.Active is { } old && now >= old.ExpiresAt) state = state with { Active = null };
         if (!input.Active || now >= input.DueAt)
         {
-            ctx.States.Set(_state, ProposalDelivery.Close(ctx, _binding, state));
+            Save(ctx, ProposalDelivery.Close(ctx, _binding, state));
             return;
         }
 
@@ -160,13 +166,13 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
             if (cue.Status != "View" || cue.Instance != _binding.Instance ||
                 cue.Revision <= state.SeenCue || cue.ExpiresAt <= now)
             {
-                ctx.States.Set(_state, state with { Status = "NoCue" });
+                Save(ctx, state with { Status = "NoCue" });
                 return;
             }
             state = state with { SeenCue = cue.Revision };
             if (!cue.Focused)
             {
-                ctx.States.Set(_state, state with { Status = "NoCue" });
+                Save(ctx, state with { Status = "NoCue" });
                 return;
             }
         }
@@ -174,23 +180,23 @@ public sealed partial class MotivationPlugin : IAvlsPlugin
         long minutes = state.KnownAt is long at ? (input.DueAt - at) / TimeSpan.TicksPerMinute : -1;
         var choice = _rule.Evaluate(_binding, input, minutes, state.Active?.Question ?? "");
         var next = ProposalDelivery.Apply(ctx, _binding, state, choice, input.DueAt);
-        ctx.States.Set(_state, next);
+        Save(ctx, next);
     }
 
     [Transaction("retry", Modes = Access.Schedule)]
     private void Retry(PluginTransactionContext ctx, long sequence, int attempt)
     {
-        var state = ctx.States.Get(_state);
+        var state = Load(ctx);
         if (state.Pending is not { } pending || state.Last?.Sequence != sequence || pending.Attempt != attempt)
             return;
         var next = ProposalDelivery.Retry(ctx, state, pending);
-        ctx.States.Set(_state, next);
+        Save(ctx, next);
     }
 
     [Query("inspect", Description = "核验动机插件自身的局部判断和发送记录"), Export]
     private MotiveView Inspect(PluginQueryContext ctx)
     {
-        var state = ctx.States.Get(_state);
+        var state = Load(ctx);
         var active = state.Active is { } old && old.ExpiresAt > ctx.Now.Ticks ? old : null;
         return new(state.Last?.Sequence ?? 0, state.Drive, state.Question, active?.ProposalNo ?? 0,
             active?.Version ?? 0, state.Submitted, state.Updated, state.Withdrawn, state.Status,
