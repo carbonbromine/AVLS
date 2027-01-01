@@ -2,6 +2,8 @@
 
 Kernel R4.1 负责逻辑时间、状态、权限与事务提交。Framework V1.1 负责插件装配、受控 JSON 契约、预测模型和目标时钟。独立的 Hosting 协调并发外部请求。项目使用 .NET 9，SDK 选择规则见 [global.json](global.json)。
 
+**[Mind 详细说明](docs/dev/mind_guide.md)** 从角色的感知与记忆讲到 DM、LLM Agent 和 Activity 如何交接，附可运行示例及一次真实的多人合作记录。
+
 ## 运行
 
 ```bash

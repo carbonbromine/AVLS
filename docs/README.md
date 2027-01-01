@@ -2,6 +2,8 @@
 
 ## 当前版本
 
+**[从 Mind 理解整个 Life Core](dev/mind_guide.md)** · 角色的认知范围、注意与记忆、提示词、行动核对、多人关系、接入示例和排障。
+
 [第二十阶段 · 自主交流与社会关系](architecture/mind_society.md) · [配置和开发](dev/mind_society.md) · [DeepSeek 实测](dev/mind_society_report.md) · [独立核账](../tools/verify_society.py)
 
 共同环境配置 `Society` 后使用协议 18。可以查看[三人重逢](evidence/mind/society/fair.json)、[合作后改变印象](evidence/mind/society/yard.json)、[私人买卖与摄入](evidence/mind/society/ferry.json)以及[交谈未成交](evidence/mind/society/stalls.json)。
@@ -70,7 +72,7 @@
 |---|---|
 |当前角色自主判断|[当前装配](dev/mind_subjective.md) · [证据与边界](dev/mind_subjective_report.md)|
 |历史多项事务与个人项目|[并行保留](evidence/mind/portfolio/live-pair.json) · [遗忘](evidence/mind/portfolio/live-forgotten.json) · [需要唤回](evidence/mind/portfolio/live-recalled.json) · [组合时限](evidence/mind/portfolio/competition.json) · [离线验证器](../tools/verify_portfolio.py)|
-|认知与长期经历|[Mind](dev/mind.md) · [Memory](dev/mind_memory.md)|
+|认知与长期经历|[Mind 详细说明](dev/mind_guide.md) · [Mind 接口](dev/mind.md) · [Memory](dev/mind_memory.md)|
 |行动价值与达标|[双次结算](evidence/mind/value/deepseek.json) · [调换报酬 A](evidence/mind/value/deepseek-offer-a.json) · [调换报酬 B](evidence/mind/value/deepseek-offer-b.json) · [估计落空后的选择](evidence/mind/value/deepseek-forecast.json) · [双目标](evidence/mind/value/deepseek-dual.json) · [复盘后再试](evidence/mind/value/deepseek-review.json) · [离线验证器](../tools/verify_value.py)|
 |目标、计划与经验|[策略和接口](dev/mind_purpose.md) · [连续运行](evidence/mind/purpose/deepseek.json) · [跨天恢复](evidence/mind/purpose/deepseek-return.json) · [24 轮续跑](evidence/mind/purpose/deepseek-continued.json) · [离线离开 30 天](evidence/mind/purpose/offline-month.json)|
 |个人倾向与焦点|[参数和接口](dev/mind_motivation.md) · [联系需求对照](evidence/mind/motivation/connection.json) · [较窄视野](evidence/mind/motivation/narrow.json) · [默认实测](evidence/mind/motivation/deepseek.json)|

@@ -1,4 +1,4 @@
-"""提取九份模块手册、R4.1 专题和 Primitives 入门的 C# 示例，使用正式生成器编译运行。"""
+"""提取模块手册、R4.1 专题、Life Core 说明和 Primitives 入门的 C# 示例，使用正式生成器编译运行。"""
 import re
 import subprocess
 from pathlib import Path
@@ -16,7 +16,7 @@ docs.extend(ROOT / "docs/dev" / name for name in (
     "mind_environment.md", "mind_commerce.md", "mind_im.md", "mind_life_loop.md", "mind_motivation.md",
     "mind_purpose.md", "mind_value.md", "mind_interruption.md", "mind_resumption.md", "mind_portfolio.md",
     "mind_reflection.md", "mind_identity.md", "mind_values.md", "mind_subjective.md", "mind_habitat.md",
-    "mind_economy.md", "mind_roster.md", "mind_community.md", "mind_society.md"))
+    "mind_economy.md", "mind_roster.md", "mind_community.md", "mind_society.md", "mind_guide.md"))
 docs.append(ROOT / "src/Avls.Kernel/Foundation/Primitives/README.md")
 for path in docs:
     examples = re.findall(r"```csharp\n([\s\S]*?)```", path.read_text(encoding="utf-8-sig"))

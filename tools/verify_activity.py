@@ -62,7 +62,7 @@ manuals = [ROOT / "docs/dev" / name for name in (
     "activity.md", "mind.md", "mind_memory.md", "mind_dm.md", "mind_agent.md", "mind_participation.md",
     "mind_environment.md", "mind_commerce.md", "mind_im.md", "mind_life_loop.md", "mind_motivation.md",
     "mind_purpose.md", "mind_value.md", "mind_interruption.md", "mind_resumption.md", "mind_portfolio.md",
-    "mind_reflection.md", "mind_identity.md", "mind_values.md", "mind_habitat.md", "mind_economy.md", "mind_roster.md", "mind_community.md", "mind_society.md")]
+    "mind_reflection.md", "mind_identity.md", "mind_values.md", "mind_habitat.md", "mind_economy.md", "mind_roster.md", "mind_community.md", "mind_society.md", "mind_guide.md")]
 for manual in [*docs, *manuals]:
     body = manual.read_text(encoding="utf-8-sig")
     require(all(re.search(rf"^## {n}\.", body, re.M) for n in range(1, 9)), f"{manual}: sections")

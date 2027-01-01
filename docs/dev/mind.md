@@ -1,5 +1,7 @@
 # Mind 开发手册
 
+首次接入请先读 [Mind 详细说明](mind_guide.md)，了解一个决定从主观感知到实际交付的全过程。本页提供接口和不变量速查。
+
 当前默认自主运行使用[角色自主判断与程序约束](mind_subjective.md)。历史评分机制只在 MindLab 旧协议中装配。
 
 ## 1. 所有权与调用方向
@@ -26,7 +28,9 @@ flowchart LR
 |SensePort|受信装配方设置来源、主题、显著度上限、机会白名单、感受授权、独立时长授权和可选量纲。每人至少 1 条。普通线路最多 32 条，个人线路最多 7 条，分别计数。|
 |MindProfile、MindDynamics|可选的个人倾向与受信侧诊断。最多八项需要、六十四项关联。感受取决于实际注意和个人反馈。详见[个人倾向手册](mind_motivation.md)。|
 |Impression、Possibility|业务方给出单行感受、版本和最多四项做法。感受最多 160 个 UTF-16 代码单元，做法最多 40，目标最长 48 位。|
-|VisibleMeasure、PersonalChange|已知现值由提供者报告。只有原尝试键对应的一次实际变动才可随成功反馈学习。|
+|VisibleMeasure、PersonalChange|已知现值由提供者报告。带贡献归属的变化要核对原尝试键、目标、旧值和投入。当前生产路径不生成收益评分。|
+|QuantityInput|可见做法要求的数值单位、精度与上限。DM 和提供者各自校验，不能靠聊天内容猜金额。|
+|PersonCue、PersonalJudgment、Opinion|受信来源提供本人可见的人物依据。本人可在普通窗口提交独立的信任、亲近方向和看法。|
 |Trace、Lane|Mind 独占的逐主题状态，保存有效端点、初次接收、最近进入焦点的时刻及当前版本。撤回也保留水位。|
 |Attention、Window|一个有效窗口，宽度 0 到 4。记录选中线路、冻结叙述、一次性选择依据和当前反馈。宽度为零时不打开观察。消费时更新自主决定下界 ReadyAt 和主动回顾时间 Revisit。|
 |MindRhythm、Awakening|正的思考间隔和主动回顾间隔，默认两秒与五分钟。预测只含原因和可空的绝对逻辑刻度。|
@@ -72,6 +76,7 @@ flowchart LR
 |入口|允许方|结果|
 |---|---|---|
 |`lc.mind.prompts() → MindPrompts`|director|只读静态角色模板。不会打开窗口或消费工作记录。|
+|`lc.mind.opinions() → Opinion[]`|director|仅当装配个人线路时授权。查询本人有依据的印象及按模拟时间淡化后的倾向。|
 |`lc.mind.dynamics() → MindDynamics`|director|核对当前需要与情绪投影、最近一次开窗及其入选依据，不产生新体验。|
 |`lc.mind.journal() → PersonalJournal`|director|核对已消费的便签、本人目标、剩余步骤、已核实完成数和最近一条可修订自述。无编辑不能凭空生成目标。|
 |`wake() → Awakening`|DM|按 `max(Now, ReadyAt)` 检查届时仍有效的动因。可复用的有效窗口即时返回。没有预测时刻时等待环境下一次变化。|
@@ -127,6 +132,8 @@ if (fact.Options.Length != 0) throw new InvalidOperationException();
 |对象绑定、进度和有界恢复|WorkingMemoryTests.ProgressRequiresSameTarget、FailedAttemptKeepsTask、BoundedContextAcrossNinetySixTurns|
 
 ## 8. 演进
+
+第二十阶段加入 7 条可选个人线路、人物证据、私人印象和数值输入。完整运行方式见[社会机制手册](mind_society.md)。
 
 当前版增加 `MindProfile.During`、`lc.mind.journal` 与 `ThoughtNote.Outlook`。长期看法必须绑定先前可见的实际尝试结果。它只影响本人日后拿到的材料。新配置不再接收旧规划、估值、反思或人格参数。
 
