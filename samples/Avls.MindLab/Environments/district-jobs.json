@@ -1,0 +1,5 @@
+[
+  { "Id": "bind", "Title": "书册装订", "Skill": "装订", "Minimum": 0, "StudyMinutes": 4, "WorkMinutes": 12,
+    "PayFen": 1850, "Shift": { "Site": "press", "Opens": 480, "Closes": 522, "Limit": 2, "PostLastStart": true } },
+  { "Id": "copy", "Title": "录入单据", "Skill": "录入", "Minimum": 0, "StudyMinutes": 4, "WorkMinutes": 9, "PayFen": 510 }
+]

@@ -1,0 +1,784 @@
+2026-12-29 | .NET SDK 9.0.311 | Release | test-activity 3d97af6 + LC 第七阶段工作区
+
+构建 29 个项目
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:03.87
+
+全量测试，按每个项目最新一份 TRX 的 Counters 统计
+Avls.Framework.Generators.Tests passed=26 failed=0 skipped=0
+Avls.Framework.Tests passed=100 failed=0 skipped=0
+Avls.Kernel.Tests passed=211 failed=0 skipped=0
+Avls.Life.Activity.Tests passed=122 failed=0 skipped=0
+Avls.Life.Mind.Tests passed=339 failed=0 skipped=0
+total=798 failed=0 skipped=0
+单独重复代码生成器测试
+已通过! - 失败:     0，通过:    26，已跳过:     0，总计:    26，持续时间: 1 s - Avls.Framework.Generators.Tests.dll (net9.0)
+
+第七阶段自主规划、两步联想、间隔练习、跨天与续跑，重演全程离线
+offline: decisions=8 completed=6 perceived=6 calls_in_record=0 balance=1200
+offline-away: decisions=12 completed=8 perceived=8 calls_in_record=0 balance=1200
+offline-practice: decisions=12 completed=7 perceived=7 calls_in_record=0 balance=1200
+offline-continued: decisions=20 completed=7 perceived=7 calls_in_record=0 balance=1200
+offline-month: decisions=6 completed=5 perceived=4 calls_in_record=0 balance=1200
+deepseek: decisions=12 completed=5 perceived=5 calls_in_record=27 balance=1200
+deepseek-away: decisions=12 completed=5 perceived=4 calls_in_record=29 balance=1200
+deepseek-practice: decisions=12 completed=4 perceived=4 calls_in_record=31 balance=0
+deepseek-continued: decisions=24 completed=9 perceived=9 calls_in_record=57 balance=2400
+deepseek-return: decisions=16 completed=6 perceived=6 calls_in_record=42 balance=1200
+Unique recorded calls=126 prompt=388035 completion=5364 total=393399 hit=331136 miss=56899 hit_rate=85.34%
+Rejected 20 altered replays or continuations, 17 invalid settings or commands.
+Mind goals, planning, habit and experience verification passed. No online requests.
+
+跨日真实运行记录重建
+自主运行 DeepSeek，起点 09:00:00，外界来信 09:00:37.1234567，目标 1.11:00:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:00  NewImpression  我先喝一口手边的水，让身体舒服些。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:02  Feedback  确认这样做。  Admitted
+  09:00:02  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 1 项
+  09:00:04  Feedback  我现在先练习校对，为以后攒钱做准备。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 1 项
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Running
+  09:03:06  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 2 项
+  09:03:06  Feedback  我去看看手机上的未读消息。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 2 项
+  09:03:08  Feedback  确认这样做。  Admitted
+  09:03:08  Handoff  核对  Running
+  09:03:13  Handoff  核对  Completed
+  离开 24 个逻辑小时，重新判断现在的条件。
+  心境  我的心思有些变化。我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我有些紧绷，难以兼顾太多事。我觉得自己还应付得来。  注意 2/2
+  目标  该重新想想这段时间的安排了。先把原来在意的事搁一搁。上回那次确实让我少挂心了一些。这段时间我打算让身体舒服些。我可以考虑“休息一会儿”。  经验 3 项
+  1.09:03:13  Urgent  我先放下手机，休息一会儿，等缓过来再回复河边散步的事。  Compound
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我有些紧绷，难以兼顾太多事。我觉得自己还应付得来。  注意 1/1
+  目标  这段时间我打算让身体舒服些。  经验 3 项
+  1.09:03:15  Feedback  此刻先休息一会儿，缓过来再回复朋友河边散步的消息  Proposed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我有些紧绷，难以兼顾太多事。我觉得自己还应付得来。  注意 1/1
+  目标  这段时间我打算让身体舒服些。  经验 3 项
+  1.09:03:17  Feedback  确认这样做。  Admitted
+  1.09:03:17  Handoff  核对  Running
+  1.09:13:17  Handoff  核对  Completed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。眼下还没想到合适的办法，等有机会再看。  经验 4 项
+  1.09:13:17  Urgent  我先喝口水润润嗓子，然后做一份文字校对。  Compound
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。  经验 4 项
+  1.09:13:19  Feedback  此刻先做一份文字校对，攒钱的事从这一份开始  Proposed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。  经验 4 项
+  1.09:13:21  Feedback  确认这样做。  Admitted
+  1.09:13:21  Handoff  核对  Running
+  1.09:18:21  Handoff  核对  Completed
+停于 1.09:18:21，TurnLimit，共 12 轮，余额 1200 分，已读 True，已回复 False。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 41543，输出 824，缓存命中 33408，未命中 8135，命中率 80.4%，有明细 18/18 次。
+解释 输入 7506，输出 379，缓存命中 5120，未命中 2386，命中率 68.2%，有明细 11/11 次。
+自主运行重演一致，未调用在线模型。
+
+跨日续跑到十六轮，计量包含前十二轮
+自主运行 DeepSeek，起点 09:00:00，外界来信 09:00:37.1234567，目标 1.11:00:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:00  NewImpression  我先喝一口手边的水，让身体舒服些。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:02  Feedback  确认这样做。  Admitted
+  09:00:02  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 1 项
+  09:00:04  Feedback  我现在先练习校对，为以后攒钱做准备。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 1 项
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Running
+  09:03:06  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 2 项
+  09:03:06  Feedback  我去看看手机上的未读消息。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 2 项
+  09:03:08  Feedback  确认这样做。  Admitted
+  09:03:08  Handoff  核对  Running
+  09:03:13  Handoff  核对  Completed
+  离开 24 个逻辑小时，重新判断现在的条件。
+  心境  我的心思有些变化。我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我有些紧绷，难以兼顾太多事。我觉得自己还应付得来。  注意 2/2
+  目标  该重新想想这段时间的安排了。先把原来在意的事搁一搁。上回那次确实让我少挂心了一些。这段时间我打算让身体舒服些。我可以考虑“休息一会儿”。  经验 3 项
+  1.09:03:13  Urgent  我先放下手机，休息一会儿，等缓过来再回复河边散步的事。  Compound
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我有些紧绷，难以兼顾太多事。我觉得自己还应付得来。  注意 1/1
+  目标  这段时间我打算让身体舒服些。  经验 3 项
+  1.09:03:15  Feedback  此刻先休息一会儿，缓过来再回复朋友河边散步的消息  Proposed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我有些紧绷，难以兼顾太多事。我觉得自己还应付得来。  注意 1/1
+  目标  这段时间我打算让身体舒服些。  经验 3 项
+  1.09:03:17  Feedback  确认这样做。  Admitted
+  1.09:03:17  Handoff  核对  Running
+  1.09:13:17  Handoff  核对  Completed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。眼下还没想到合适的办法，等有机会再看。  经验 4 项
+  1.09:13:17  Urgent  我先喝口水润润嗓子，然后做一份文字校对。  Compound
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。  经验 4 项
+  1.09:13:19  Feedback  此刻先做一份文字校对，攒钱的事从这一份开始  Proposed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。  经验 4 项
+  1.09:13:21  Feedback  确认这样做。  Admitted
+  1.09:13:21  Handoff  核对  Running
+  1.09:18:21  Handoff  核对  Completed
+  心境  我迫切地想让身体舒服些，可我也想和在意的人保持联系，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让身体舒服些。以前有做成的经验。我可以考虑“喝一口水”。  经验 5 项
+  1.09:18:21  Feedback  我先喝一口水润润嗓子，等缓过来再回复朋友河边散步的消息。  Compound
+  心境  我迫切地想让身体舒服些，可我也想和在意的人保持联系，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。  经验 5 项
+  1.09:18:23  Feedback  此刻先喝一口水，润润嗓子  Proposed
+  心境  我迫切地想让身体舒服些，可我也想和在意的人保持联系，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。  经验 5 项
+  1.09:18:25  Feedback  确认这样做。  Admitted
+  1.09:18:25  Handoff  核对  Completed
+  心境  我迫切地想让身体舒服些，可我也想和在意的人保持联系，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让身体舒服些。眼下还没想到合适的办法，等有机会再看。  经验 5 项
+  1.09:18:27  Feedback  我先回复朋友那条河边散步的消息。  Ambiguous
+停于 1.09:18:29，TurnLimit，共 16 轮，余额 1200 分，已读 True，已回复 False。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 77998，输出 1224，缓存命中 65408，未命中 12590，命中率 83.9%，有明细 25/25 次。
+解释 输入 11573，输出 553，缓存命中 7808，未命中 3765，命中率 67.5%，有明细 17/17 次。
+自主运行重演一致，未调用在线模型。
+
+从零重建含前缀的完整二十四轮，计量包含前十二轮
+自主运行 DeepSeek，起点 09:00:00，外界来信 09:00:37.1234567，目标 10:00:00。
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:00  NewImpression  我先喝口水，然后坐下来练一会儿校对。  Compound
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:02  Feedback  先喝口水，解渴  Unsupported
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:04  Feedback  我先喝一口水。  Proposed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Completed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 1 项
+  09:00:08  Feedback  水喝过了，我现在坐下来练一会儿校对。  Proposed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 1 项
+  09:00:10  Feedback  确认这样做。  Admitted
+  09:00:10  Handoff  核对  Running
+  09:03:10  Handoff  核对  Completed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 2 项
+  09:03:10  Feedback  我现在坐班车去共享工作室看看。  Proposed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 2 项
+  09:03:12  Feedback  确认这样做。  Admitted
+  09:03:12  Handoff  核对  Accepted
+  09:11:12  Handoff  核对  Completed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 3 项
+  09:11:12  Feedback  我先看看手机上的未读消息。  Proposed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 3 项
+  09:11:14  Feedback  确认这样做。  Admitted
+  09:11:14  Handoff  核对  Running
+  09:11:19  Handoff  核对  Completed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 4 项
+  09:11:19  Urgent  我先回复朋友这条消息。  Ambiguous
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 4 项
+  09:11:21  Feedback  回复朋友那条约散步的消息「有空，晚点河边见。我这边先做点事，到时候联系你。」  Proposed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 4 项
+  09:11:23  Feedback  确认这样做。  Admitted
+  09:11:23  Handoff  核对  Completed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 5 项
+  09:11:25  Feedback  朋友那边回过了，我现在接一份文字校对来做。  Proposed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 5 项
+  09:11:27  Feedback  确认这样做。  Admitted
+  09:11:27  Handoff  核对  Running
+  09:16:27  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障。  注意 2/2
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 6 项
+  09:16:27  Feedback  我先喝一口水。  Proposed
+  心境  我很想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 6 项
+  09:16:29  Feedback  确认这样做。  Admitted
+  09:16:29  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。  经验 7 项
+  09:16:31  Feedback  我再做一份文字校对。  Proposed
+  心境  我很想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 7 项
+  09:16:33  Feedback  确认这样做。  Admitted
+  09:16:33  Handoff  核对  Running
+  09:21:33  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障。  注意 2/2
+  目标  该重新想想这段时间的安排了。上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。  经验 7 项
+  09:21:33  Feedback  攒够二十四元了，我先坐班车回住处。  Unsupported
+  心境  我很想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。  经验 7 项
+  09:21:35  Feedback  班车这会儿坐不了，我先歇一歇。  Wait
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 7 项
+  09:23:21  Need  班车能坐了，我现在坐班车回住处。  Proposed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 7 项
+  09:23:23  Feedback  确认这样做。  Admitted
+  09:23:23  Handoff  核对  Accepted
+  09:30:23  Handoff  核对  Completed
+  心境  我迫切地想让以后的日子更有保障。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 8 项
+  09:30:23  Feedback  回到住处了，我先歇一会儿。  Wait
+停于 09:30:25，TurnLimit，共 24 轮，余额 2400 分，已读 True，已回复 True。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 207062，输出 1680，缓存命中 183296，未命中 23766，命中率 88.5%，有明细 38/38 次。
+解释 输入 13848，输出 774，缓存命中 10112，未命中 3736，命中率 73.0%，有明细 19/19 次。
+自主运行重演一致，未调用在线模型。
+
+离开二十四个逻辑小时后恢复离线运行
+自主运行 Offline，起点 09:00:00，外界来信 09:00:37.1234567，目标 1.10:00:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:00  NewImpression  练习校对  Admitted
+  09:00:00  Handoff  核对  Running
+  09:03:00  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 1 项
+  09:03:00  Feedback  坐班车去共享工作室  Admitted
+  09:03:00  Handoff  核对  Accepted
+  09:11:00  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 2 项
+  09:11:00  Feedback  做一份文字校对  Admitted
+  09:11:00  Handoff  核对  Running
+  09:16:00  Handoff  核对  Completed
+  心境  我的心思有些变化。我很想和在意的人保持联系，可我也想让身体舒服些，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  先把原来在意的事搁一搁。上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。  经验 3 项
+  09:16:00  Feedback  喝一口水  Admitted
+  09:16:00  Handoff  核对  Completed
+  离开 24 个逻辑小时，重新判断现在的条件。
+  心境  我的心思有些变化。我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我心里有点闷。我有些紧绷，难以兼顾太多事。  注意 2/2
+  目标  该重新想想这段时间的安排了。先把原来在意的事搁一搁。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 4 项
+  1.09:16:02  Urgent  休息一会儿  Admitted
+  1.09:16:02  Handoff  核对  Running
+  1.09:26:02  Handoff  核对  Completed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 5 项
+  1.09:26:02  Urgent  查看手机消息  Admitted
+  1.09:26:02  Handoff  核对  Running
+  1.09:26:07  Handoff  核对  Completed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 6 项
+  1.09:26:07  Urgent  回复这条消息「我看到消息了。」  Admitted
+  1.09:26:07  Handoff  核对  Completed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 7 项
+  1.09:26:09  Feedback  先等等  Wait
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 7 项
+  1.09:31:09  Revisit  坐班车回住处  Admitted
+  1.09:31:09  Handoff  核对  Accepted
+  1.09:38:09  Handoff  核对  Completed
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 8 项
+  1.09:38:09  Feedback  先等等  Wait
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 8 项
+  1.09:38:39  Reorient  先等等  Wait
+  心境  我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 8 项
+  1.09:43:39  Revisit  先等等  Wait
+停于 1.09:48:39，TurnLimit，共 12 轮，余额 1200 分，已读 True，已回复 True。
+
+第六阶段两种离线运行、三段真实回答重演与计量校核，重演不产生网络调用
+offline turns=9 completed=7 steps=39 stop=Horizon at=09:25:00 recorded_calls=0
+offline-connection turns=8 completed=6 steps=36 stop=Horizon at=09:25:00 recorded_calls=0
+deepseek turns=10 completed=4 steps=32 stop=TurnLimit at=09:03:21 recorded_calls=23
+deepseek-connection turns=10 completed=5 steps=35 stop=TurnLimit at=09:08:19 recorded_calls=21
+deepseek-narrow turns=10 completed=4 steps=33 stop=TurnLimit at=09:11:19 recorded_calls=20
+Recorded calls=64 prompt=149766 completion=2615 total=152381 hit=126464 miss=23302 hit_rate=84.44%
+Rejected 10 evidence mutations and 9 invalid profiles or modes.
+Mind motivation, appraisal, attention and both paired replays passed offline. No online requests.
+
+默认自主目标的离线样例
+自主运行 Offline，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:00  NewImpression  练习校对  Admitted
+  09:00:00  Handoff  核对  Running
+  09:03:00  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 1 项
+  09:03:00  Feedback  坐班车去共享工作室  Admitted
+  09:03:00  Handoff  核对  Accepted
+  09:11:00  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 2 项
+  09:11:00  Feedback  做一份文字校对  Admitted
+  09:11:00  Handoff  核对  Running
+  09:16:00  Handoff  核对  Completed
+  心境  我的心思有些变化。我很想和在意的人保持联系，可我也想让身体舒服些，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  先把原来在意的事搁一搁。上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。  经验 3 项
+  09:16:00  Feedback  喝一口水  Admitted
+  09:16:00  Handoff  核对  Completed
+  心境  我很想和在意的人保持联系。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。  经验 4 项
+  09:16:02  Feedback  查看手机消息  Admitted
+  09:16:02  Handoff  核对  Running
+  09:16:07  Handoff  核对  Completed
+  心境  我很想和在意的人保持联系。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“回复这条消息”。  经验 5 项
+  09:16:07  Urgent  回复这条消息「我看到消息了。」  Admitted
+  09:16:07  Handoff  核对  Completed
+  心境  我的心思有些变化。我有些想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  目标  之前想和在意的人保持联系的心情缓和了。上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。  经验 6 项
+  09:16:09  Feedback  先等等  Wait
+  心境  我有些想让以后的日子更有保障。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。  经验 6 项
+  09:21:09  Revisit  坐班车回住处  Admitted
+  09:21:09  Handoff  核对  Accepted
+停于 09:25:00，Horizon，共 8 轮，余额 1200 分，已读 True，已回复 True。
+
+提高联系需求的离线样例
+自主运行 Offline，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  心境  我迫切地想和在意的人保持联系。我心里有点闷。  注意 3/3
+  目标  这段时间我打算和在意的人保持联系。眼下还没想到合适的办法，等有机会再看。  经验 0 项
+  09:00:00  NewImpression  练习校对  Admitted
+  09:00:00  Handoff  核对  Running
+  09:03:00  Handoff  核对  Completed
+  心境  我迫切地想和在意的人保持联系。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。  经验 1 项
+  09:03:00  Feedback  坐班车去共享工作室  Admitted
+  09:03:00  Handoff  核对  Accepted
+  09:11:00  Handoff  核对  Completed
+  心境  我迫切地想和在意的人保持联系。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。  经验 2 项
+  09:11:00  Feedback  做一份文字校对  Admitted
+  09:11:00  Handoff  核对  Running
+  09:16:00  Handoff  核对  Completed
+  心境  我迫切地想和在意的人保持联系。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。  经验 3 项
+  09:16:00  Feedback  喝一口水  Admitted
+  09:16:00  Handoff  核对  Completed
+  心境  我迫切地想和在意的人保持联系。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。  经验 4 项
+  09:16:02  Feedback  查看手机消息  Admitted
+  09:16:02  Handoff  核对  Running
+  09:16:07  Handoff  核对  Completed
+  心境  我很想和在意的人保持联系。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“回复这条消息”。  经验 5 项
+  09:16:07  Urgent  回复这条消息「我看到消息了。」  Admitted
+  09:16:07  Handoff  核对  Completed
+  心境  我有些想和在意的人保持联系，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  目标  上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。眼下还没想到合适的办法，等有机会再看。  经验 6 项
+  09:16:09  Feedback  先等等  Wait
+  心境  我有些想和在意的人保持联系，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算和在意的人保持联系。眼下还没想到合适的办法，等有机会再看。  经验 6 项
+  09:21:09  Revisit  坐班车回住处  Admitted
+  09:21:09  Handoff  核对  Accepted
+停于 09:25:00，Horizon，共 8 轮，余额 1200 分，已读 True，已回复 True。
+
+默认真实回答重建，服务计量为原记录
+自主运行 DeepSeek，起点 09:00:00，外界来信 09:00:37.1234567，目标 10:00:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:00  NewImpression  我先喝一口手边的水，润润嗓子。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 0 项
+  09:00:02  Feedback  确认这样做。  Admitted
+  09:00:02  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 1 项
+  09:00:04  Feedback  我现在先练习校对，从手边能拿到的文字材料开始。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“练习校对”。先做准备，是否有后续机会还要看实际情况。  经验 1 项
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Running
+  09:03:06  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 2 项
+  09:03:06  Feedback  我现在查看手机上的未读消息。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  目标  这段时间我打算让以后的日子更有保障。眼下还没想到合适的办法，等有机会再看。  经验 2 项
+  09:03:08  Feedback  确认这样做。  Admitted
+  09:03:08  Handoff  核对  Running
+  09:03:13  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 3 项
+  09:03:13  Urgent  我先回复朋友这条消息，问问河边散步定在什么时候。  Ambiguous
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 3 项
+  09:03:15  Feedback  回复朋友那条约河边散步的消息「有空呀，晚点几点去河边？我这边随时能出门。」  Proposed
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 3 项
+  09:03:17  Feedback  确认这样做。  Admitted
+  09:03:17  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 4 项
+  09:03:19  Feedback  我现在去做一份文字校对，先挣下这十二元。  Proposed
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  目标  这段时间我打算让以后的日子更有保障。我可以考虑“做一份文字校对”。可能要分几次投入，每次都要重新看条件和效果。  经验 4 项
+  09:03:21  Feedback  确认这样做。  Admitted
+  09:03:21  Handoff  核对  Running
+  09:08:21  Handoff  核对  Completed
+  心境  我的心思有些变化。我有些想接触一点新鲜事。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  目标  上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份文字校对”。  经验 5 项
+  09:08:21  Feedback  我现在坐班车去共享工作室看看。  Proposed
+停于 09:08:23，TurnLimit，共 12 轮，余额 1200 分，已读 True，已回复 True。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 70865，输出 772，缓存命中 59904，未命中 10961，命中率 84.5%，有明细 18/18 次。
+解释 输入 6689，输出 361，缓存命中 4608，未命中 2081，命中率 68.9%，有明细 9/9 次。
+自主运行重演一致，未调用在线模型。
+
+较窄视野下的真实回答重建，服务计量为原记录
+自主运行 DeepSeek，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 2/2
+  09:00:00  NewImpression  我先去倒杯水喝，缓一缓，再回来练习校对。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 2/2
+  09:00:02  Feedback  确认这样做。  Deferred
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 2/2
+  09:00:04  Feedback  我先喝一口水，润润嗓子。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 2/2
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 2/2
+  09:00:08  Feedback  水喝过了，我现在开始练习校对。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 2/2
+  09:00:10  Feedback  确认这样做。  Admitted
+  09:00:10  Handoff  核对  Running
+  09:03:10  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 2/2
+  09:03:10  Feedback  我现在坐班车去共享工作室看看。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 2/2
+  09:03:12  Feedback  确认这样做。  Admitted
+  09:03:12  Handoff  核对  Accepted
+  09:11:12  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 2/2
+  09:11:12  Feedback  我先看看手机上的未读消息。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 2/2
+  09:11:14  Feedback  确认这样做。  Admitted
+  09:11:14  Handoff  核对  Running
+  09:11:19  Handoff  核对  Completed
+停于 09:11:19，TurnLimit，共 10 轮，余额 0 分，已读 True，已回复 False。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 44669，输出 585，缓存命中 39808，未命中 4861，命中率 89.1%，有明细 15/15 次。
+解释 输入 3875，输出 245，缓存命中 2944，未命中 931，命中率 76.0%，有明细 5/5 次。
+自主运行重演一致，未调用在线模型。
+
+第五阶段兼容运行与错误记录拒绝
+offline turns=8 completed=7 steps=37 stop=Horizon at=09:25:00
+archive turns=6 completed=3 steps=20 stop=TurnLimit at=09:00:15
+minutes=1 turns=1 stop=Horizon at=09:01:00 next=Activity
+minutes=180 turns=12 stop=TurnLimit at=09:48:09 next=Mind
+Rejected 12 evidence mutations, a divergent seventh request, overwrites and invalid modes.
+Life loop and strict replay passed offline. No online requests.
+
+基础策略离线运行二十五个逻辑分钟
+自主运行 Offline，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  09:00:00  NewImpression  练习校对  Admitted
+  09:00:00  Handoff  核对  Running
+  09:03:00  Handoff  核对  Completed
+  09:03:00  Feedback  查看手机消息  Admitted
+  09:03:00  Handoff  核对  Running
+  09:03:05  Handoff  核对  Completed
+  09:03:05  Urgent  回复这条消息「我看到消息了。」  Admitted
+  09:03:05  Handoff  核对  Completed
+  09:03:07  Feedback  做一份文字校对  Admitted
+  09:03:07  Handoff  核对  Running
+  09:08:07  Handoff  核对  Completed
+  09:08:07  Feedback  喝一口水  Admitted
+  09:08:07  Handoff  核对  Completed
+  09:08:09  Feedback  坐班车去共享工作室  Admitted
+  09:08:09  Handoff  核对  Accepted
+  09:16:09  Handoff  核对  Completed
+  09:16:09  Feedback  坐班车回住处  Admitted
+  09:16:09  Handoff  核对  Accepted
+  09:23:09  Handoff  核对  Completed
+  09:23:09  Feedback  先等等  Wait
+停于 09:25:00，Horizon，共 8 轮，余额 1200 分，已读 True，已回复 True。
+
+复用既有公开回答，时间与业务结果全部重算
+自主运行 Archive，起点 09:00:00，外界来信 09:00:00，目标 09:25:00。
+  09:00:00  NewImpression  我先喝一口手边的水。  Proposed
+  09:00:02  Feedback  确认这样做。  Admitted
+  09:00:02  Handoff  核对  Completed
+  09:00:04  Feedback  我现在查看手机上的未读消息。  Proposed
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Running
+  09:00:11  Handoff  核对  Completed
+  09:00:11  Urgent  我先回复朋友这条消息：「下午可以，散步前我想先练一会儿校对，时间你定。」  Proposed
+  09:00:13  Feedback  确认这样做。  Admitted
+  09:00:13  Handoff  核对  Completed
+停于 09:00:15，TurnLimit，共 6 轮，余额 0 分，已读 True，已回复 True。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 19346，输出 351，缓存命中 16128，未命中 3218，命中率 83.4%，有明细 9/9 次。
+解释 输入 2962，输出 156，缓存命中 2176，未命中 786，命中率 73.5%，有明细 4/4 次。
+
+第四阶段完整重演、历史窗口、配对对照与篡改检查
+initial: calls=24 tokens=53541 hits=33664/52539 (64.1%) misses=18875
+  history turns [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+initial/WithHistory: calls=14 tokens=45346 hits=29056/44768 (64.9%) misses=15712
+  input-equivalent=16293.12 total-equivalent=18605.12
+initial/WithoutHistory: calls=14 tokens=15041 hits=6528/14424 (45.3%) misses=7896
+  input-equivalent=8026.56 total-equivalent=10494.56
+default: calls=22 tokens=55963 hits=48128/55032 (87.5%) misses=6904
+  history turns [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+default/WithHistory: calls=14 tokens=48626 hits=42752/48069 (88.9%) misses=5317
+  input-equivalent=6172.04 total-equivalent=8400.04
+default/WithoutHistory: calls=14 tokens=19482 hits=13824/18604 (74.3%) misses=4780
+  input-equivalent=5056.48 total-equivalent=8568.48
+continued: calls=8 tokens=40131 hits=37376/39686 (94.2%) misses=2310
+  history turns [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+expired: calls=6 tokens=7801 hits=5760/7467 (77.1%) misses=1707
+  history turns [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1]
+small: calls=8 tokens=12426 hits=9344/12077 (77.4%) misses=2733
+  history turns [0, 1, 2, 3]
+small-continued: calls=13 tokens=28078 hits=19968/27361 (73.0%) misses=7393
+  history turns [0, 1, 2, 3, 4, 5, 2, 3]
+thinking/role: calls=12 tokens=40816 hits=29696/39222 (75.7%) misses=9526
+thinking/dm: calls=11 tokens=7260 hits=4480/6961 (64.4%) misses=2481
+History verification passed offline.
+
+私有轨迹三段重演校验，仅展示验证结论
+Private replay and aggregate metrics match.
+
+第三阶段兼容性与旧证据计量
+pilot-01.json: calls=11 tokens=8255 hits=2304/7881 (29.2%) misses=5577
+pilot-02.json: calls=26 tokens=22719 hits=10368/21704 (47.8%) misses=11336
+life-03.json: calls=27 tokens=22326 hits=9856/21348 (46.2%) misses=11492
+life-04.json: calls=16 tokens=13961 hits=6400/13421 (47.7%) misses=7021
+life-05.json: calls=12 tokens=10069 hits=5632/9621 (58.5%) misses=3989
+life-06.json: calls=21 tokens=18562 hits=9984/17722 (56.3%) misses=7738
+Verified nine role sections, two local arrange results and a separate DM projection.
+matched classic: calls=22 tokens=7025 hits=1792/6758 (26.5%) misses=4966
+Evaluation: exact=23/24 pick=24/24 unchanged by second pass=24/24
+offline subset only: calls=23 tokens=20057 hits=8832/19115 (46.2%) misses=10283
+offline subset only: calls=13 tokens=12200 hits=5632/11687 (48.2%) misses=6055
+offline subset only: calls=11 tokens=9504 hits=5376/9065 (59.3%) misses=3689
+Rejected 8 altered sessions, an altered evaluation and offline --resume.
+Stage 3 including interrupted attempts: calls=196 tokens=147752 hits=72832/141237 (51.6%) misses=68405
+
+前两阶段兼容性与旧证据计量
+deepseek-01.json calls=16 tokens=4511 completed=0
+deepseek-02.json calls=16 tokens=4749 completed=2
+deepseek-03.json calls=16 tokens=4827 completed=6
+deepseek-04.json calls=16 tokens=4384 completed=2
+deepseek-05.json calls=16 tokens=4714 completed=4
+Recorded service totals: calls=80 tokens=23185
+semantic-evaluation.json exact=22/24 calls=24 tokens=9171
+semantic-order.json exact=10/10 calls=18 tokens=6272
+semantic-recall.json exact=5/6 calls=11 tokens=3477
+semantic-life-01 restored=0 new=12 role=24 dm=8 tokens=10459
+semantic-life-02 restored=12 new=8 role=16 dm=1 tokens=5247
+semantic-life-03 restored=0 new=12 role=20 dm=9 tokens=9341
+semantic-life-04 restored=12 new=8 role=14 dm=6 tokens=6934
+semantic-life-05 restored=20 new=1 role=1 dm=0 tokens=318
+semantic-life-06 restored=12 new=12 role=20 dm=8 tokens=9645
+Semantic evidence: calls=180 tokens=60864, 4 full replays, 5 tamper checks passed.
+Verified replay of runs 03 and 05, altered ledger rejection and offline round trip.
+
+程序集与源代码依赖
+Avls.Framework  Compile=17  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting
+Avls.Framework.Generators  Compile=2  PackageReference=0  Projects=-
+Avls.Hosting  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Kernel  Compile=45  PackageReference=0  Projects=-
+Avls.Life.Activity  Compile=16  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Agent  Compile=6  PackageReference=0  Projects=-
+Avls.Life.Body  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Commerce  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Conductor  Compile=8  PackageReference=0  Projects=Avls.Framework,Avls.Life.Mind,Avls.Life.Agent,Avls.Life.Dm
+Avls.Life.Dm  Compile=7  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity
+Avls.Life.Memory  Compile=2  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind
+Avls.Life.Messenger  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Mind  Compile=17  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Participation  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Activity
+Avls.Life.Transit  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.World  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity
+Avls.DeviceSimulation  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Life.Attention  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Health  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Perception  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Work  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.LifeCorePrototype  Compile=14  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Health,Avls.Life.Attention,Avls.Life.Work,Avls.Life.Perception
+Avls.MindLab  Compile=6  PackageReference=0  Projects=Avls.Framework,Avls.Life.Activity,Avls.Life.Mind,Avls.Life.Memory,Avls.Life.Dm,Avls.Life.Agent,Avls.Life.Conductor,Avls.Life.World,Avls.Life.Body,Avls.Life.Transit,Avls.Life.Commerce,Avls.Life.Messenger
+Avls.Benchmarks  Compile=3  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting,Avls.Framework
+Dependency checks passed.
+
+中文文档与手写源码
+Avls.Framework  XML=253
+Avls.Framework.Generators  XML=3
+Avls.Hosting  XML=40
+Avls.Kernel  XML=701
+Avls.Life.Activity  handwritten=16
+Avls.Life.Activity  XML=319
+Avls.Life.Agent  handwritten=6
+Avls.Life.Agent  XML=96
+Avls.Life.Body  handwritten=1
+Avls.Life.Body  XML=10
+Avls.Life.Commerce  handwritten=1
+Avls.Life.Commerce  XML=30
+Avls.Life.Conductor  handwritten=8
+Avls.Life.Conductor  XML=86
+Avls.Life.Dm  handwritten=7
+Avls.Life.Dm  XML=80
+Avls.Life.Memory  handwritten=2
+Avls.Life.Memory  XML=2
+Avls.Life.Messenger  handwritten=1
+Avls.Life.Messenger  XML=9
+Avls.Life.Mind  handwritten=17
+Avls.Life.Mind  XML=309
+Avls.Life.Participation  handwritten=1
+Avls.Life.Participation  XML=16
+Avls.Life.Transit  handwritten=1
+Avls.Life.Transit  XML=11
+Avls.Life.World  handwritten=1
+Avls.Life.World  XML=14
+Avls.DeviceSimulation  XML=108
+Avls.Life.Attention  XML=6
+Avls.Life.Health  XML=21
+Avls.Life.Perception  XML=3
+Avls.Life.Work  XML=11
+Avls.LifeCorePrototype  XML=289
+Avls.MindLab  handwritten=6
+Avls.MindLab  XML=13
+Avls.Benchmarks  XML=15
+Avls.Life.Activity.Tests  handwritten=20
+Avls.Life.Activity.Tests  XML=172
+Avls.Life.Mind.Tests  handwritten=28
+Avls.Life.Mind.Tests  XML=225
+Chinese XML, source headers and handbook structure passed.
+
+开发手册示例编译运行
+0 个警告
+    0 个错误
+
+已用时间 00:00:02.57
+dispatch_dev_doc
+execution_dev_doc
+framework_dev_doc
+framework_dev_doc
+framework_generators_dev_doc
+hosting_dev_doc
+3
+primitives_dev_doc
+10
+scheduling_dev_doc
+state_dev_doc
+0 7
+transactions_dev_doc
+batch_r41
+policy_r41
+1
+Committed
+activity
+stamp completed S1
+mind
+mind_memory
+mind_dm
+mind_agent
+mind_participation
+mind_environment
+mind_commerce
+mind_im
+mind_life_loop
+mind_motivation
+mind_purpose
+README
+
+设备模拟
+[Avls.DeviceSimulation:L06] Stop=Completed, Now=09:00:00, Rev=9, Commits=7, Temp=75.0C, Mode=Processing, Power=800/1000W, Processed=388.8, Maint=1, Wear=388.8 (Alerts=1)
+[Avls.DeviceSimulation:CaseD] OperatorExports(Run=3, Overheated=1, Recovered=3), ObserverExports=1, QueryStatus=Succeeded, RejectedScheduled=1
+
+生命原型
+[L01-L05] Health=20.0, Capacity=40->25, Progress=50.0, Mode=Paused, Requests=1
+[Case A] Visible=False, Emergency=True, Confirmed=True, Recovered=False, Progress=5
+[Case B] Profession=Unemployed, Consumed=1
+[Case C] Stale=Rejected, Location=Clinic, Health=80.0, Paused=True, Catch=1
+[R4] Checkpoint=09:01:00, Severe=09:01:30, Progress=1.5, Paused=True, Now=09:02:00, LateTool=Rejected
+[L07] EventCounts { Seconds = 70, Minutes = 168, Hours = 161, Days = 7, Recharges = 62 }
+[R4.1] Decisions=4, Meals=24, Rests=24, Sleeps=8
+
+无网络八轮探针
+模式 Offline，工具对话 False，新增 8 轮
+ 1  09:00:00  查看手机消息     Admitted → Running → Completed  余额 0 分
+ 2  09:00:05  回复这条消息「我看到消息了。」     Admitted → Completed → Completed  余额 0 分
+ 3  09:00:20  练习校对     Admitted → Running → Completed  余额 0 分
+ 4  09:03:35  做一份文字校对     Admitted → Running → Completed  余额 1200 分
+ 5  09:08:50  喝一口水     Admitted → Completed → Completed  余额 1200 分
+ 6  09:09:05  坐班车去共享工作室     Admitted → Accepted → Completed  余额 1200 分
+ 7  09:17:20  坐班车回住处     Admitted → Accepted → Completed  余额 1200 分
+ 8  09:24:35  先等等     Wait → Wait → Wait  余额 1200 分
+调用 0 次，其中 DM 0 次，共 0 tokens。
+
+独立进程重演，一次预热，七次计时。包含进程启动、模拟重建和逐段比对。不含网络，单位毫秒。
+deepseek.json  turns=12  steps=39  ms=[1121.2, 1149.8, 1209.2, 1100.6, 1208.7, 1224.0, 1143.0]  median_ms=1149.8
+deepseek-return.json  turns=16  steps=50  ms=[1272.4, 1317.9, 1277.3, 1222.1, 1292.7, 1488.1, 1682.0]  median_ms=1292.7
+deepseek-continued.json  turns=24  steps=74  ms=[1463.8, 1391.6, 1544.2, 1437.2, 1416.2, 1380.7, 1371.2]  median_ms=1416.2
+
+新增 53 项测试，含全天与睡中交接新增的两组长期规划对照
+01  Avls.Life.Mind.Tests.AutonomousLifeTests.FullDayKeepsTheSameSubjectiveTimeline(motivated: True, planning: True)
+02  Avls.Life.Mind.Tests.AutonomousLifeTests.SettleDuringSleepAndPerceiveOnWaking(motivated: True, planning: True)
+03  Avls.Life.Mind.Tests.GoalFormationTests.DeadlineReviewRemainsDueWhenTheLastGoalExpired
+04  Avls.Life.Mind.Tests.GoalFormationTests.ExperienceCanCreateAGoalWithoutRetroactiveCredit(result: "No")
+05  Avls.Life.Mind.Tests.GoalFormationTests.ExperienceCanCreateAGoalWithoutRetroactiveCredit(result: "OK")
+06  Avls.Life.Mind.Tests.GoalFormationTests.FeelingCanChangeFormationWithoutChangingNeed(reactivity: 0)
+07  Avls.Life.Mind.Tests.GoalFormationTests.FeelingCanChangeFormationWithoutChangingNeed(reactivity: 100)
+08  Avls.Life.Mind.Tests.GoalFormationTests.FormationAndDriveClocksAreIndependent(threshold: 100)
+09  Avls.Life.Mind.Tests.GoalFormationTests.FormationAndDriveClocksAreIndependent(threshold: 35)
+10  Avls.Life.Mind.Tests.GoalFormationTests.FormationAndDriveClocksAreIndependent(threshold: 50)
+11  Avls.Life.Mind.Tests.GoalFormationTests.FormationAndDriveClocksAreIndependent(threshold: 70)
+12  Avls.Life.Mind.Tests.GoalFormationTests.FormationAndDriveClocksAreIndependent(threshold: 80)
+13  Avls.Life.Mind.Tests.GoalFormationTests.FormationAndDriveClocksAreIndependent(threshold: 95)
+14  Avls.Life.Mind.Tests.GoalFormationTests.InvalidPoliciesCannotStart
+15  Avls.Life.Mind.Tests.GoalFormationTests.UnmetNeedCanOutliveAWindowWithoutMakingUpActions
+16  Avls.Life.Mind.Tests.HabitLearningTests.CapacityUsesLastActualUseEvenAtIdenticalTimes
+17  Avls.Life.Mind.Tests.HabitLearningTests.ExperienceCannotLeakAcrossNearbyOptions(key: "second", target: "origin", phrase: "碰一下", known: False)
+18  Avls.Life.Mind.Tests.HabitLearningTests.ExperienceCannotLeakAcrossNearbyOptions(key: "use", target: "origin", phrase: "碰一下", known: True)
+19  Avls.Life.Mind.Tests.HabitLearningTests.ExperienceCannotLeakAcrossNearbyOptions(key: "use", target: "origin", phrase: "碰两下", known: False)
+20  Avls.Life.Mind.Tests.HabitLearningTests.ExperienceCannotLeakAcrossNearbyOptions(key: "use", target: "other", phrase: "碰一下", known: False)
+21  Avls.Life.Mind.Tests.HabitLearningTests.ReadingAndReviewCannotReinforceOrKeepExperienceAlive
+22  Avls.Life.Mind.Tests.HabitLearningTests.ReliabilityAndRoutineRunOnDifferentClocks
+23  Avls.Life.Mind.Tests.HabitLearningTests.SpacedHabitCanTipThePlanOnlyInItsOwnContext
+24  Avls.Life.Mind.Tests.PlanningTests.AmbiguityAndWithdrawalRemoveThePlanWithoutErasingItsGoal
+25  Avls.Life.Mind.Tests.PlanningTests.DeliberateEditsTakePrecedenceOverReplanning(edit: "drop")
+26  Avls.Life.Mind.Tests.PlanningTests.DeliberateEditsTakePrecedenceOverReplanning(edit: "pause")
+27  Avls.Life.Mind.Tests.PlanningTests.DeliberateEditsTakePrecedenceOverReplanning(edit: "revise")
+28  Avls.Life.Mind.Tests.PlanningTests.PreparationRequiresFreshEvidenceAndEveryStepRequiresItsOwnDecision
+29  Avls.Life.Mind.Tests.PlanningTests.RecognizedSuccessAndReliefAreDifferent(signal: -40, expected: "原有做法")
+30  Avls.Life.Mind.Tests.PlanningTests.RecognizedSuccessAndReliefAreDifferent(signal: -75, expected: "另一做法")
+31  Avls.Life.Mind.Tests.PlanningTests.RecognizedSuccessAndReliefAreDifferent(signal: -82, expected: "另一做法")
+32  Avls.Life.Mind.Tests.PlanningTests.RecognizedSuccessAndReliefAreDifferent(signal: -85, expected: "另一做法")
+33  Avls.Life.Mind.Tests.PlanningTests.RecognizedSuccessAndReliefAreDifferent(signal: 0, expected: "原有做法")
+34  Avls.Life.Mind.Tests.PlanningTests.ReconsiderAfterVerifiedOutcome(code: "No", expected: "走乙路")
+35  Avls.Life.Mind.Tests.PlanningTests.ReconsiderAfterVerifiedOutcome(code: "OK", expected: "走甲路")
+36  Avls.Life.Mind.Tests.PurposeIntegrationTests.CharacterMayOverrideAnAutomaticSuggestion
+37  Avls.Life.Mind.Tests.PurposeIntegrationTests.DropOnlySuspendsTheIntendedGoal
+38  Avls.Life.Mind.Tests.PurposeIntegrationTests.NoLearningFromUnconfirmedResultsOrClaims(uncertain: False)
+39  Avls.Life.Mind.Tests.PurposeIntegrationTests.NoLearningFromUnconfirmedResultsOrClaims(uncertain: True)
+40  Avls.Life.Mind.Tests.PurposeIntegrationTests.ReservationWithoutClaimIsNotAPracticeTrial
+41  Avls.Life.Mind.Tests.PurposeIntegrationTests.SevenDaysOfSelfInitiatedReviewsNeedNoPolling
+42  Avls.Life.Mind.Tests.PurposeIntegrationTests.SurpriseUsesTheSpecificMethodRatherThanTheWholeTopic
+43  Avls.Life.Mind.Tests.SequenceLearningTests.AnInterveningChoiceBreaksTheAssociation
+44  Avls.Life.Mind.Tests.SequenceLearningTests.AnticipationUsesOnlyInternalGrowthAndAvailablePreparation(growing: False, preparation: True)
+45  Avls.Life.Mind.Tests.SequenceLearningTests.AnticipationUsesOnlyInternalGrowthAndAvailablePreparation(growing: True, preparation: False)
+46  Avls.Life.Mind.Tests.SequenceLearningTests.AnticipationUsesOnlyInternalGrowthAndAvailablePreparation(growing: True, preparation: True)
+47  Avls.Life.Mind.Tests.SequenceLearningTests.OnlyObservedProductiveSequencesBecomeTentativeMeans(results: "No|OK", alreadyVisible: False, relief: 21, delay: 0, learned: False)
+48  Avls.Life.Mind.Tests.SequenceLearningTests.OnlyObservedProductiveSequencesBecomeTentativeMeans(results: "OK|No", alreadyVisible: False, relief: 21, delay: 0, learned: False)
+49  Avls.Life.Mind.Tests.SequenceLearningTests.OnlyObservedProductiveSequencesBecomeTentativeMeans(results: "OK|OK", alreadyVisible: False, relief: 0, delay: 0, learned: False)
+50  Avls.Life.Mind.Tests.SequenceLearningTests.OnlyObservedProductiveSequencesBecomeTentativeMeans(results: "OK|OK", alreadyVisible: False, relief: 21, delay: 0, learned: True)
+51  Avls.Life.Mind.Tests.SequenceLearningTests.OnlyObservedProductiveSequencesBecomeTentativeMeans(results: "OK|OK", alreadyVisible: False, relief: 21, delay: 59, learned: True)
+52  Avls.Life.Mind.Tests.SequenceLearningTests.OnlyObservedProductiveSequencesBecomeTentativeMeans(results: "OK|OK", alreadyVisible: False, relief: 21, delay: 60, learned: False)
+53  Avls.Life.Mind.Tests.SequenceLearningTests.OnlyObservedProductiveSequencesBecomeTentativeMeans(results: "OK|OK", alreadyVisible: True, relief: 21, delay: 0, learned: False)

@@ -76,6 +76,7 @@ flowchart TD
      - 若单步结算了某 `SettledWorkId` 或本步提交中某业务事务取消了其他在途 `Execute` 等待者（`CollectCancelledWaiter`），均收集至 `postSliceCompletions` 并由切片在队列锁外逐项完成对应 `TaskCompletionSource`。
 - **异步推进双总预算与回执版本连续性（R31-F03 / F21）**：
   - `AdvanceToAsync(target, maxSteps?, maxCommits?, ct)` 默认使用 `DefaultMaxStepsPerAdvanceRequest = 1024` 与 `DefaultMaxCommitsPerAdvanceRequest = 2048` 双重总上限。
+  - `TryAdvanceOneAsync(LogicalInstant target, Revision expectedRevision, CancellationToken ct = default)` 先同步拒绝回调重入，再异步等待切片门，在门内比较版本并登记一步、一提交的普通推进请求。释放切片门之后才等待完成。运行中版本不符返回空，不安装请求。匹配后发生的新接纳会先占用提交名额。关闭、故障、取消、同刻限制和已有推进沿用原入口语义。额外版本比较的时间和空间都是常数级。
   - `_commits` 直接收集该推进窗口内所有实际提交（含交错的 `Admission`、`Cancel`、`Execute`、`ScheduledWork`、`RejectionSettlement`、`TimeBoundary`），保证 `StartRevision.Value + Commits.Count == EndRevision.Value` 且内存严格有界（最多 `maxCommits` 条），不依赖有界 `CommitHistoryBuffer`。
   - 达到任一预算上限时调用 `FinishActiveAdvanceOnBudgetLimit`：通过无锁 `_lease.HasDueWorkAtNow()` 判定若恰好 `Now == Target && !HasDueWorkAtNow()` 则返回 `Completed`，否则返回 `BudgetExhausted` 并附带 `(steps=..., commits=...)` 诊断。
 - **推进接替（H-01）**
@@ -163,6 +164,8 @@ await host.CloseAsync();
 ---
 
 ## 8. 版本演进记录
+
+2026-12-29，受信调用者可以按只读快照版本登记单步，避免查询和推进之间漏过输入。`HostInfrastructureTests.ConditionalStepRechecksAtSafePoint` 覆盖旧步未交还和等待取消，`ConditionalStepYieldsToConcurrentAdmission` 覆盖比较后接纳、按新版本续行和关闭。原批量推进、内核和租约契约不变。
 
 R3.1 拆出独立有界宿主。R4 合并执行和调度的重复入口，所有 Execute 等待者按工作号使用一个结果类型，取消物理回收、双预算和关闭顺序保持。租约在已占用的直接驱动期间无法取得。
 

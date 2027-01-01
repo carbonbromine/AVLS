@@ -63,6 +63,12 @@ flowchart TD
 - 原有泛型调用、Try 系列调用和 JSON 专用入口合并。必要 Invoke 前置失败拒绝根，必要 Query 失败抛异常。显式选择 `failure: FailureMode.Optional` 只改变前置失败处理。子处理器 Reject 和协议故障仍向外传播。业务返回 false 仍属于成功调用。
 - `RequireCommand("clinic.register")` 与 `RequireQuery("clinic.status")` 核对存在、版本、模式与授权。需要提前锁定结构时使用泛型依赖声明，输入和输出均按规范化契约比较。状态读取维持原有类型检查。
 
+### 同一个应用内安装多组插件
+
+`PluginScope` 为本组主体和插件分配单段前缀。用同一个作用域对象调用 `AddPrincipal`、`AddModelPrincipal` 和 `AddPlugin` 的作用域重载。局部调用和状态声明保持原名，顶层插件需要显式导入。其使用权限仍由原授权决定。只有全局主体能以完整名称引用已获授权的局部成员。不能把另一个组的前缀作为公共导入，不能重用组名伪装已有成员。
+
+内核始终使用完整真实身份。应用宿主用 `scope.Member("director")` 取得组内身份的全名，客户端用局部名字发起原调用。对模型入口逐个检查最小白名单。`app.ModelScopes` 按名称序数顺序枚举有模型身份的组。见[多组装配](mind_community.md)。
+
 ## 4. 接口与失败矩阵
 
 |入口|语义|失败处理|
@@ -74,6 +80,7 @@ flowchart TD
 |`ExecuteAsync / Query`|检查 Status 和 HasResult，再读 Result。返回独立 JsonElement|未知名字、私有能力不泄露目录。编码失败 InvalidInput，接纳失败可返回 Rejected，回调错误 Faulted|
 |`ScheduleAsync`|绝对时刻，仅确认接纳，回执工作号只作关联|过去时间拒绝，执行时重新检查，不能把接纳当作完成|
 |`StartAsync / AdvanceToAsync / StopAsync`|手动推进返回本次提交。关闭停止新请求，释放租约后逆序清理|手动步数或提交数耗尽可再次推进同一目标。同刻限制须先解除。自动故障由 ClockCompletion 暴露。停止收集清理异常，已停止不可重启|
+|`AdvanceOneAsync(TimeSpan target, long? expectedRevision = null, CancellationToken ct = default)`|只适用于 `IsManualClock`。至多一步且至多一个提交。目标等于 Now 时只清到期工作。可传查询版本，让宿主在安全点核对。|版本已变返回 `NotAvailable` 和空记录。`Succeeded` 表示已到目标且同刻已清。`CanContinue` 仅在触及步数或提交数软限制时为真。遇到同刻硬限制停下，不能自动授额。|
 
 ## 5. 预测、时钟与依赖检查
 
@@ -91,7 +98,7 @@ flowchart TD
 
 ### 积分和最终验证
 
-用 `EvolveFromBefore(Action<IntervalContext>)` 从 Start、Duration 和 Before 计算本插件 Set 的终值。读取对象与可写对象类型分离。一次性产出必须有业务去重，连续量按整数单位保留余数。旧 Evolve 继续用于确实需要读取当前草稿的规则。用 `ValidateTransition(Action<TransitionContext>)` 核对 Before、Current、Duration 和 WrittenKeys。初始两端相同，无写入。写回同值也计入，写集按可见全名排序，枚举时扫描状态槽。越权、逃逸及不变量破坏都会阻止根发布。
+用 `EvolveFromBefore(Action<IntervalContext>)` 从 Start、Duration 和 Before 计算本插件 Set 的终值。读取对象与可写对象类型分离。一次性产出必须有业务去重，连续量按整数单位保留余数。旧 Evolve 继续用于确实需要读取当前草稿的规则。用 `ValidateTransition(Action<TransitionContext>)` 核对 Before、Current、Now、Duration 和 WrittenKeys。`Now` 是草稿的绝对逻辑时刻，`Duration` 是与上一根的时间差。核对票据时间或到岗截止时应使用前者。离散根即使时间差为零也有绝对时刻。初始两端相同，无写入。写回同值也计入，写集按可见全名排序，枚举时扫描状态槽。越权、逃逸及不变量破坏都会阻止根发布。
 
 ## 6. 最小可编译示例
 
@@ -156,9 +163,15 @@ if (resumed?.Status != CallStatus.Succeeded || client.Inspect(work) != WorkState
 |tests/Avls.Framework.Generators.Tests/GeneratorTests.cs|真实编译、DTO、严格解码、错误诊断|
 |tests/Avls.Kernel.Tests/Acceptance/LifeCoreAcceptanceTests.cs、R31DomainCasesAcceptanceTests.cs|独立程序集协作、模拟模型、离散与连续路径|
 |tests/Avls.Framework.Tests/RecoveryTests.cs|自动和手动受阻、代次、并发关停、保留期、序列化|
+|`RecoveryTests.AdvanceOneHonorsObservationRevision`、`AdvanceOneReturnsAtTheFirstBoundaryAndPreservesFifo`、`AdvanceOneCannotMaskHardLimit`|旧查询拒绝、先处理实际边界和到期工作、短预算不能覆盖硬限制|
 |tests/Avls.Framework.Tests/TransitionTests.cs|起点积分、写集、约束、视图失效|
+|tests/Avls.Framework.Tests/PluginScopeTests.cs|作用域身份、公开依赖、调度归属、隔离回滚与每个模型主体的白名单|
 
 ## 8. 演进
+
+2027-01-01，支持在一个内核中装配独立作用域和公共提供者。未使用作用域的插件保持原命名。
+
+2026-12-29，增加手动单步和可选查询版本。原批量推进预算和自动时钟行为保持。见[按需选择推进上界的应用示例](mind_life_loop.md)。
 
 2026-12-13，V1.1 基础设施修正将停止通知提前到插件启动阶段，统一启动失败、外部取消和主动关闭的收尾流程。
 

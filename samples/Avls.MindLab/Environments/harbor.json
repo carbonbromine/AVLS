@@ -1,0 +1,33 @@
+{
+  "StartHour": 11,
+  "DeliverySeconds": 4500,
+  "Economy": { "OpeningFen": 1500, "EmployerFen": 2400, "WalletSeconds": 20 },
+  "Body": { "Water": 330, "Energy": 245, "Pressure": 285 },
+  "World": {
+    "Start": "pier",
+    "Background": "海湾对岸有老街食堂，山坡有观景台。",
+    "BagGrams": 650,
+    "Places": [
+      { "Id": "pier", "Name": "外港栈桥", "Day": 2, "Night": -1, "Quiet": false, "Description": "这段栈桥没有店铺。" },
+      { "Id": "arcade", "Name": "老街骑楼", "Quiet": false, "Description": "拐角可以闻到饭菜的香味。" },
+      { "Id": "hill", "Name": "山顶观景台", "Day": 1, "Night": -2, "Description": "能看到整片海湾。" }
+    ],
+    "Goods": [
+      { "Id": "chowder", "Name": "渔港食堂", "Site": "arcade", "Count": 1, "Grams": 400, "Energy": 305, "Water": 140, "Use": "在食堂吃一碗海鲜汤饭", "Portable": false, "Seconds": 720, "RefillMinutes": 90,
+        "Hours": { "Opens": 10, "Closes": 13 }, "Price": { "Code": "bistro", "Seller": "渔港食堂", "Fen": 1080 } },
+      { "Id": "soy", "Name": "豆花档", "Site": "arcade", "Count": 2, "Grams": 300, "Energy": 150, "Water": 160, "Use": "在小摊坐下吃一碗咸豆花", "Portable": false, "Seconds": 360, "RefillMinutes": 40,
+        "Hours": { "Opens": 6, "Closes": 16 }, "Price": { "Code": "bowls", "Seller": "码头豆坊", "Fen": 480 } },
+      { "Id": "water", "Name": "小瓶泉水", "Site": "arcade", "Count": 3, "Grams": 330, "Water": 300, "Use": "喝掉一瓶泉水", "Seconds": 45, "PickupSeconds": 25,
+        "Price": { "Code": "bottles", "Seller": "码头豆坊", "Fen": 200 } },
+      { "Id": "dispenser", "Name": "公共茶桶", "Site": "hill", "Count": 1, "Grams": 200, "Water": 160, "Use": "接一杯淡茶喝", "Seconds": 50, "Portable": false, "RefillMinutes": 20, "Hidden": true }
+    ]
+  },
+  "Links": [
+    { "Origin": "pier", "Destination": "arcade", "Phrase": "搭快艇去老街", "Minutes": 5, "Fare": { "Code": "fast", "Seller": "海湾渡运", "Fen": 380 } },
+    { "Origin": "pier", "Destination": "arcade", "Phrase": "搭免费的环湾车去老街", "Minutes": 43 },
+    { "Origin": "arcade", "Destination": "pier", "Phrase": "搭快艇回栈桥", "Minutes": 6, "Fare": { "Code": "back", "Seller": "海湾渡运", "Fen": 380 } },
+    { "Origin": "arcade", "Destination": "pier", "Phrase": "坐免费环湾车回栈桥", "Minutes": 40 },
+    { "Origin": "arcade", "Destination": "hill", "Phrase": "乘索道去观景台", "Minutes": 9, "Fare": { "Code": "up", "Seller": "山海索道", "Fen": 500 } },
+    { "Origin": "hill", "Destination": "arcade", "Phrase": "搭免费接驳车下山", "Minutes": 21 }
+  ]
+}

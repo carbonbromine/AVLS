@@ -1,0 +1,31 @@
+{
+  "StartHour": 17,
+  "DeliverySeconds": 7200,
+  "World": {
+    "Background": "山间的聚落散在索道沿线。",
+    "Start": "loft",
+    "Dawn": 6,
+    "Dusk": 18,
+    "BagGrams": 950,
+    "SurveySeconds": 75,
+    "Places": [
+      { "Id": "loft", "Name": "阁楼", "Day": 1, "Night": 0, "Description": "木地板踩起来吱呀作响。" },
+      { "Id": "hall", "Name": "站前食堂", "Day": 0, "Night": -1, "Quiet": false, "Description": "大堂里回荡着人声。" },
+      { "Id": "garden", "Name": "山顶果园", "Day": -1, "Night": -2, "Description": "风吹过树梢。" }
+    ],
+    "Goods": [
+      { "Id": "canteen", "Name": "铝水壶", "Site": "loft", "Count": 2, "Grams": 330, "Water": 220, "Use": "喝一份铝壶里的水", "Seconds": 40 },
+      { "Id": "roll", "Name": "麦卷", "Site": "loft", "Count": 1, "Grams": 340, "Energy": 340, "Use": "吃一个麦卷", "Seconds": 270, "Hidden": true, "LifeMinutes": 125 },
+      { "Id": "counter", "Name": "热食窗口", "Site": "hall", "Count": 2, "Grams": 450, "Water": 130, "Energy": 300, "Use": "在窗口吃碗汤面", "Seconds": 720, "Portable": false, "Hours": { "Opens": 7, "Closes": 19 }, "RefillMinutes": 60 },
+      { "Id": "spring", "Name": "泉水池", "Site": "garden", "Count": 3, "Grams": 300, "Water": 300, "Use": "饮一杯泉水", "Seconds": 45, "Portable": false, "RefillMinutes": 20 },
+      { "Id": "apricots", "Name": "鲜杏", "Site": "garden", "Count": 3, "Grams": 120, "Water": 60, "Energy": 110, "Use": "吃一份鲜杏", "Seconds": 120, "Hidden": true, "LifeMinutes": 155 }
+    ]
+  },
+  "Body": { "Water": 550, "Energy": 210, "Pressure": 105 },
+  "Links": [
+    { "Origin": "loft", "Destination": "hall", "Phrase": "乘缆车去站前食堂", "Minutes": 15 },
+    { "Origin": "hall", "Destination": "loft", "Phrase": "搭缆车回阁楼", "Minutes": 16 },
+    { "Origin": "hall", "Destination": "garden", "Phrase": "换乘缆车上山顶果园", "Minutes": 20 },
+    { "Origin": "garden", "Destination": "hall", "Phrase": "坐缆车下山到站前食堂", "Minutes": 18 }
+  ]
+}

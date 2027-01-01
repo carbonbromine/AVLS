@@ -36,6 +36,12 @@ public sealed record AdvanceResult(CallStatus Status, TimeSpan Now, long Revisio
     /// <summary>触及同刻硬限制时仍待处理的到期数量。</summary>
     /// <value>取自受阻快照，授额前仍须重检。</value>
     public int RemainingDue { get; init; }
+
+    /// <summary>本次请求是否只耗尽步数或提交数，调用者可重新选择推进目标。</summary>
+    /// <value>同刻硬限制即使与短预算同时命中也返回假，不能用循环重试代替受信恢复。</value>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CanContinue => Status == CallStatus.BudgetExhausted && Limit != BudgetLimit.None &&
+        (Limit & ~(BudgetLimit.Steps | BudgetLimit.Commits)) == 0;
 }
 
 /// <summary>一个应用持有唯一运行实例和宿主，业务插件只获取各自回调上下文。</summary>
@@ -101,6 +107,13 @@ public sealed class AvlsApplication : IAsyncDisposable
 
     /// <summary>当前已提交逻辑时刻。</summary>
     public TimeSpan Now => TimeSpan.FromTicks(_runtime.Now.Ticks);
+    /// <summary>此应用是否只由外部受信驱动显式推进。</summary>
+    /// <value>取自装配时的时钟策略，暂停自动时钟不会改变驱动权。</value>
+    public bool IsManualClock => _period is null;
+
+    /// <summary>此受信应用中实际含受限模型的全部局部作用域。用于核对共同推进的完整名单。</summary>
+    public IReadOnlyList<PluginScope> ModelScopes => _models.Select(id => _table.Group(id))
+        .OfType<PluginScope>().Distinct().OrderBy(g => g.Name, StringComparer.Ordinal).ToArray();
     /// <summary>当前已提交版本。</summary>
     public long Revision => _runtime.Revision.Value;
     /// <summary>已冻结的事务定义数。</summary>
@@ -240,7 +253,21 @@ public sealed class AvlsApplication : IAsyncDisposable
     public Task<AdvanceResult> AdvanceToAsync(TimeSpan target, CancellationToken ct = default) =>
         Advance(target, false, ct);
 
-    private async Task<AdvanceResult> Advance(TimeSpan target, bool automatic, CancellationToken ct, bool recovering = false)
+    /// <summary>手动模式下最多走一步，在到期工作或第一个实际时间边界交还控制。</summary>
+    /// <param name="target">允许前进的绝对上界。等于当前时刻时仅处理已到期工作。</param>
+    /// <param name="expectedRevision">可选的查询版本。版本已变则返回 NotAvailable，调用方重新查询后再决定。</param>
+    /// <param name="ct">取消待接纳的推进请求，已经提交的工作保留。</param>
+    /// <returns>到达并结清目标时成功。短预算让出由 <see cref="AdvanceResult.CanContinue"/> 标记。</returns>
+    /// <remarks>同一推进门、接纳队列和同刻额度仍生效。并发接纳也可能先用掉唯一提交名额。</remarks>
+    /// <exception cref="InvalidOperationException">应用未运行或已装配自动时钟。</exception>
+    /// <exception cref="ArgumentOutOfRangeException">目标早于实际时刻。</exception>
+    /// <exception cref="OperationCanceledException">等待推进时被取消。</exception>
+    public Task<AdvanceResult> AdvanceOneAsync(TimeSpan target, long? expectedRevision = null, CancellationToken ct = default) =>
+        IsManualClock ? Advance(target, false, ct, single: true, expectedRevision: expectedRevision) :
+            throw new InvalidOperationException("单步推进只适用于手动时钟。");
+
+    private async Task<AdvanceResult> Advance(TimeSpan target, bool automatic, CancellationToken ct,
+        bool recovering = false, bool single = false, long? expectedRevision = null)
     {
         // 时钟持有已认领的宿主，停止时由令牌或 Closed 结束，不靠吞掉 InvalidOperationException 识别取消。
         var host = automatic && _host is { } clockHost ? clockHost : Host;
@@ -256,7 +283,16 @@ public sealed class AvlsApplication : IAsyncDisposable
                     if (_paused) return new(CallStatus.Accepted, Now, Revision, 0, []) { Target = target };
                 if (target < Now) target = Now;
             }
-            var receipt = await host.AdvanceToAsync(new(target.Ticks), ct).ConfigureAwait(false);
+            var receipt = expectedRevision is { } version
+                ? await host.TryAdvanceOneAsync(new(target.Ticks), new(version), ct).ConfigureAwait(false)
+                : await host.AdvanceToAsync(new(target.Ticks), maxSteps: single ? 1 : null,
+                    maxCommits: single ? 1 : null, ct: ct).ConfigureAwait(false);
+            if (receipt is null)
+            {
+                var state = host.GetSnapshot();
+                return new(CallStatus.NotAvailable, TimeSpan.FromTicks(state.Now.Ticks), state.Revision.Value, 0, [])
+                    { Target = target };
+            }
             if (automatic && receipt.StopReason == ExecutionStopReason.BudgetExhausted)
                 Interlocked.Increment(ref _automaticBudgetExhaustions);
             var status = receipt.StopReason switch

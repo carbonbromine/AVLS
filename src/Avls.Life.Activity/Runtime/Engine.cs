@@ -41,10 +41,12 @@ internal sealed partial class Engine
 
     /// <summary>消费方按同构参数声明决定占用命令，装配时同时核对布尔结果。</summary>
     private sealed record Claim(string DecisionRef, long OperationKey);
+    private sealed record StopSession(string SessionId, long OperationKey);
 
     internal void Configure(PluginBuilder builder)
     {
         _store.Register(builder);
+        builder.GrantRead(_store.Workload, _health);
         _feedback?.Register(builder);
         builder.RequireState<Decision[]>($"{_authority}.decisions");
         builder.RequireCommand<Claim, bool>($"{_authority}.claim");
@@ -63,6 +65,8 @@ internal sealed partial class Engine
         foreach (var action in _actions.Values)
         {
             action.Contract.Require(builder, action.Spec);
+            if (action.Spec.InterruptCommand is { } stop)
+                builder.RequireCommand<StopSession, bool>($"{action.Provider}.{stop}", Access.Invoke, action.Spec.Version);
             if (action.Spec.Rules.Any(r => r.Effect is Effect.Running or Effect.Accepted))
                 publishers.Add(action.Provider);
         }
@@ -109,7 +113,8 @@ internal sealed partial class Engine
 
     internal Progress Status(PluginQueryContext ctx, long id) =>
         _store.Find(ctx.States, id) is { } p && p.Controller == ctx.Caller
-            ? p.View() : new(0, 0, null, "Hidden", 0, null, 0, null, "None", false);
+            ? p.View() with { Participation = Participation(ctx, p) }
+            : new(0, 0, null, "Hidden", 0, null, 0, null, "None", false);
 
     private Capacity CapacityOf(ReadStates states) => states.Get<Capacity>($"{_health}.capacity");
     private static Evidence EvidenceOf(ReadStates states, string provider) =>

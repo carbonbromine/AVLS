@@ -1,0 +1,355 @@
+2026-12-29 | .NET SDK 9.0.311 | Release | test-activity 3d97af6 + Mind 第三阶段工作区
+
+构建 29 个项目
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:06.43
+
+全量测试，按最新一份项目 TRX 的 Counters 统计
+Avls.Framework.Generators.Tests passed=26 failed=0 skipped=0
+Avls.Framework.Tests passed=96 failed=0 skipped=0
+Avls.Kernel.Tests passed=208 failed=0 skipped=0
+Avls.Life.Activity.Tests passed=122 failed=0 skipped=0
+Avls.Life.Mind.Tests passed=180 failed=0 skipped=0
+total=632 failed=0 skipped=0
+另行重复生成器测试
+已通过! - 失败:     0，通过:    26，已跳过:     0，总计:    26，持续时间: 3 s - Avls.Framework.Generators.Tests.dll (net9.0)
+
+第三阶段真实记录及工具核对
+pilot-01.json: calls=11 tokens=8255 hits=2304/7881 (29.2%) misses=5577
+pilot-02.json: calls=26 tokens=22719 hits=10368/21704 (47.8%) misses=11336
+life-03.json: calls=27 tokens=22326 hits=9856/21348 (46.2%) misses=11492
+life-04.json: calls=16 tokens=13961 hits=6400/13421 (47.7%) misses=7021
+life-05.json: calls=12 tokens=10069 hits=5632/9621 (58.5%) misses=3989
+life-06.json: calls=21 tokens=18562 hits=9984/17722 (56.3%) misses=7738
+Verified nine role sections, two local arrange results and a separate DM projection.
+matched classic: calls=22 tokens=7025 hits=1792/6758 (26.5%) misses=4966
+Evaluation: exact=23/24 pick=24/24 unchanged by second pass=24/24
+offline subset only: calls=23 tokens=20057 hits=8832/19115 (46.2%) misses=10283
+offline subset only: calls=13 tokens=12200 hits=5632/11687 (48.2%) misses=6055
+offline subset only: calls=11 tokens=9504 hits=5376/9065 (59.3%) misses=3689
+Rejected 8 altered sessions, an altered evaluation and offline --resume.
+Stage 3 including interrupted attempts: calls=196 tokens=147752 hits=72832/141237 (51.6%) misses=68405
+
+前两阶段离线兼容性
+deepseek-01.json calls=16 tokens=4511 completed=0
+deepseek-02.json calls=16 tokens=4749 completed=2
+deepseek-03.json calls=16 tokens=4827 completed=6
+deepseek-04.json calls=16 tokens=4384 completed=2
+deepseek-05.json calls=16 tokens=4714 completed=4
+Recorded service totals: calls=80 tokens=23185
+semantic-evaluation.json exact=22/24 calls=24 tokens=9171
+semantic-order.json exact=10/10 calls=18 tokens=6272
+semantic-recall.json exact=5/6 calls=11 tokens=3477
+semantic-life-01 restored=0 new=12 role=24 dm=8 tokens=10459
+semantic-life-02 restored=12 new=8 role=16 dm=1 tokens=5247
+semantic-life-03 restored=0 new=12 role=20 dm=9 tokens=9341
+semantic-life-04 restored=12 new=8 role=14 dm=6 tokens=6934
+semantic-life-05 restored=20 new=1 role=1 dm=0 tokens=318
+semantic-life-06 restored=12 new=12 role=20 dm=8 tokens=9645
+Semantic evidence: calls=180 tokens=60864, 4 full replays, 5 tamper checks passed.
+Verified replay of runs 03 and 05, altered ledger rejection and offline round trip.
+
+依赖约束
+Avls.Framework  Compile=17  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting
+Avls.Framework.Generators  Compile=2  PackageReference=0  Projects=-
+Avls.Hosting  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Kernel  Compile=45  PackageReference=0  Projects=-
+Avls.Life.Activity  Compile=16  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Agent  Compile=5  PackageReference=0  Projects=-
+Avls.Life.Body  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Commerce  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Conductor  Compile=3  PackageReference=0  Projects=Avls.Framework,Avls.Life.Mind,Avls.Life.Agent,Avls.Life.Dm
+Avls.Life.Dm  Compile=5  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity
+Avls.Life.Memory  Compile=2  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind
+Avls.Life.Messenger  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Mind  Compile=5  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Participation  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Activity
+Avls.Life.Transit  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.World  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity
+Avls.DeviceSimulation  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Life.Attention  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Health  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Perception  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Work  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.LifeCorePrototype  Compile=14  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Health,Avls.Life.Attention,Avls.Life.Work,Avls.Life.Perception
+Avls.MindLab  Compile=4  PackageReference=0  Projects=Avls.Framework,Avls.Life.Activity,Avls.Life.Mind,Avls.Life.Memory,Avls.Life.Dm,Avls.Life.Agent,Avls.Life.Conductor,Avls.Life.World,Avls.Life.Body,Avls.Life.Transit,Avls.Life.Commerce,Avls.Life.Messenger
+Avls.Benchmarks  Compile=3  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting,Avls.Framework
+Dependency checks passed.
+
+文档与源码
+Avls.Framework  XML=250
+Avls.Framework.Generators  XML=3
+Avls.Hosting  XML=39
+Avls.Kernel  XML=701
+Avls.Life.Activity  handwritten=16
+Avls.Life.Activity  XML=319
+Avls.Life.Agent  handwritten=5
+Avls.Life.Agent  XML=95
+Avls.Life.Body  handwritten=1
+Avls.Life.Body  XML=10
+Avls.Life.Commerce  handwritten=1
+Avls.Life.Commerce  XML=30
+Avls.Life.Conductor  handwritten=3
+Avls.Life.Conductor  XML=21
+Avls.Life.Dm  handwritten=5
+Avls.Life.Dm  XML=53
+Avls.Life.Memory  handwritten=2
+Avls.Life.Memory  XML=2
+Avls.Life.Messenger  handwritten=1
+Avls.Life.Messenger  XML=9
+Avls.Life.Mind  handwritten=5
+Avls.Life.Mind  XML=126
+Avls.Life.Participation  handwritten=1
+Avls.Life.Participation  XML=16
+Avls.Life.Transit  handwritten=1
+Avls.Life.Transit  XML=11
+Avls.Life.World  handwritten=1
+Avls.Life.World  XML=14
+Avls.DeviceSimulation  XML=108
+Avls.Life.Attention  XML=6
+Avls.Life.Health  XML=21
+Avls.Life.Perception  XML=3
+Avls.Life.Work  XML=11
+Avls.LifeCorePrototype  XML=289
+Avls.MindLab  handwritten=4
+Avls.MindLab  XML=8
+Avls.Benchmarks  XML=15
+Avls.Life.Activity.Tests  handwritten=20
+Avls.Life.Activity.Tests  XML=172
+Avls.Life.Mind.Tests  handwritten=13
+Avls.Life.Mind.Tests  XML=115
+Chinese XML, source headers and handbook structure passed.
+
+手册编译运行
+0 个警告
+    0 个错误
+
+已用时间 00:00:02.70
+dispatch_dev_doc
+execution_dev_doc
+framework_dev_doc
+framework_dev_doc
+framework_generators_dev_doc
+hosting_dev_doc
+3
+primitives_dev_doc
+10
+scheduling_dev_doc
+state_dev_doc
+0 7
+transactions_dev_doc
+batch_r41
+policy_r41
+1
+Committed
+activity
+stamp completed S1
+mind
+mind_memory
+mind_dm
+mind_agent
+mind_participation
+mind_environment
+mind_commerce
+mind_im
+README
+
+现有样例，受限环境中 Windows 宿主启动失败，经批准在沙箱外执行同一 Release 样例成功
+[Avls.DeviceSimulation:L06] Stop=Completed, Now=09:00:00, Rev=9, Commits=7, Temp=75.0C, Mode=Processing, Power=800/1000W, Processed=388.8, Maint=1, Wear=388.8 (Alerts=1)
+[Avls.DeviceSimulation:CaseD] OperatorExports(Run=3, Overheated=1, Recovered=3), ObserverExports=1, QueryStatus=Succeeded, RejectedScheduled=1
+[L01-L05] Health=20.0, Capacity=40->25, Progress=50.0, Mode=Paused, Requests=1
+[Case A] Visible=False, Emergency=True, Confirmed=True, Recovered=False, Progress=5
+[Case B] Profession=Unemployed, Consumed=1
+[Case C] Stale=Rejected, Location=Clinic, Health=80.0, Paused=True, Catch=1
+[R4] Checkpoint=09:01:00, Severe=09:01:30, Progress=1.5, Paused=True, Now=09:02:00, LateTool=Rejected
+[L07] EventCounts { Seconds = 70, Minutes = 168, Hours = 161, Days = 7, Recharges = 62 }
+[R4.1] Decisions=4, Meals=24, Rests=24, Sleeps=8
+
+独立进程离线重演，7 次，每次完整重演 life-04 的 17 轮，含进程启动，不含在线时间
+首次测量 {"runs_ms": [1789.6, 1835.0, 2068.2, 1790.9, 1393.1, 1780.3, 1729.7], "median_ms": 1789.6, "frames_per_run": 17}
+复核代码整理后复测 {"runs_ms": [895.9, 914.0, 1042.2, 986.6, 958.5, 941.2, 960.6], "median_ms": 958.5, "frames_per_run": 17}
+
+Mind 180 项测试
+001  Avls.Life.Mind.Tests.AgentBoundaryTests.BoundedCorrection(category: "multiple", bad: "{\"first\":1,\"then\":0}", corrected: "{\"first\":2,\"then\":1}", accept: True)
+002  Avls.Life.Mind.Tests.AgentBoundaryTests.BoundedCorrection(category: "multiple", bad: "{\"first\":1,\"then\":1}", corrected: "{\"first\":0,\"then\":0}", accept: True)
+003  Avls.Life.Mind.Tests.AgentBoundaryTests.BoundedCorrection(category: "multiple", bad: "{\"first\":1,\"then\":3}", corrected: "{\"first\":1,\"then\":1}", accept: False)
+004  Avls.Life.Mind.Tests.AgentBoundaryTests.BoundedCorrection(category: "recall", bad: "{\"cue\":-1}", corrected: "{\"cue\":3}", accept: False)
+005  Avls.Life.Mind.Tests.AgentBoundaryTests.BoundedCorrection(category: "recall", bad: "{\"cue\":3}", corrected: "{\"cue\":2}", accept: True)
+006  Avls.Life.Mind.Tests.AgentBoundaryTests.DmContextIsOneQuestion(condition: "other")
+007  Avls.Life.Mind.Tests.AgentBoundaryTests.DmContextIsOneQuestion(condition: "replaced")
+008  Avls.Life.Mind.Tests.AgentBoundaryTests.DmContextIsOneQuestion(condition: "same")
+009  Avls.Life.Mind.Tests.AgentBoundaryTests.DmContextIsOneQuestion(condition: "timeout")
+010  Avls.Life.Mind.Tests.AgentBoundaryTests.DmContextIsOneQuestion(condition: "words")
+011  Avls.Life.Mind.Tests.AgentBoundaryTests.FailedMeaningDoesNotCommitNotes
+012  Avls.Life.Mind.Tests.AgentBoundaryTests.RecoverOneDecision(budget: 2)
+013  Avls.Life.Mind.Tests.AgentBoundaryTests.RecoverOneDecision(budget: 3)
+014  Avls.Life.Mind.Tests.AgentBoundaryTests.RecoverOneDecision(budget: 4)
+015  Avls.Life.Mind.Tests.AgentProtocolTests.CannotRepeatOrInventConfirmation(args: "{\"intention\":\"上次含糊的原话。\",\"words\":\"\"}")
+016  Avls.Life.Mind.Tests.AgentProtocolTests.CannotRepeatOrInventConfirmation(args: "{\"intention\":\"我要说话\",\"words\":\"这句话」然后继续\"}")
+017  Avls.Life.Mind.Tests.AgentProtocolTests.CannotRepeatOrInventConfirmation(args: "{\"intention\":\"我说「这样」\",\"words\":\"那样\"}")
+018  Avls.Life.Mind.Tests.AgentProtocolTests.CannotRepeatOrInventConfirmation(args: "{\"intention\":\"确认这样做\",\"words\":\"\"}")
+019  Avls.Life.Mind.Tests.AgentProtocolTests.MeterRequiresBothSides
+020  Avls.Life.Mind.Tests.AgentProtocolTests.PlanWithoutStepsIsOpen(choose: False)
+021  Avls.Life.Mind.Tests.AgentProtocolTests.PlanWithoutStepsIsOpen(choose: True)
+022  Avls.Life.Mind.Tests.AgentProtocolTests.RepairHasABudget(correct: False)
+023  Avls.Life.Mind.Tests.AgentProtocolTests.RepairHasABudget(correct: True)
+024  Avls.Life.Mind.Tests.AgentProtocolTests.SpeakerSuppliesMissingWords
+025  Avls.Life.Mind.Tests.AgentProtocolTests.ToolEnvelope
+026  Avls.Life.Mind.Tests.AgentReviewTests.ClosingDuringFinalReplyLeavesNoPreparedNote
+027  Avls.Life.Mind.Tests.AgentReviewTests.CompareRealPrimaryReadings
+028  Avls.Life.Mind.Tests.AgentReviewTests.DialogRejectsConcurrentAdvancement
+029  Avls.Life.Mind.Tests.AgentReviewTests.InvalidPickNeverRetried
+030  Avls.Life.Mind.Tests.AgentReviewTests.PortableInstructions
+031  Avls.Life.Mind.Tests.AgentReviewTests.RejectMalformedText(message: "{\"role\":\"assistant\",\"content\":\"\\udfff\"}")
+032  Avls.Life.Mind.Tests.AgentReviewTests.RejectMalformedText(message: "{\"role\":\"assistant\",\"content\":\"撤回\",\"conte"···)
+033  Avls.Life.Mind.Tests.AgentReviewTests.RejectMalformedText(message: "{\"role\":\"assistant\",\"content\":\"继续\",\"funct"···)
+034  Avls.Life.Mind.Tests.AgentReviewTests.RejectMalformedText(message: "{\"role\":\"assistant\",\"content\":\"继续\",\"serve"···)
+035  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "always", review: True)
+036  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "ambiguous", review: True)
+037  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "can_speak", review: True)
+038  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "duplicate", review: True)
+039  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "exact", review: True)
+040  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "has_body", review: True)
+041  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "later", review: False)
+042  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "multiple", review: True)
+043  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "negative", review: False)
+044  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "phrase", review: False)
+045  Avls.Life.Mind.Tests.AgentReviewTests.ReviewFollowsScope(condition: "question", review: True)
+046  Avls.Life.Mind.Tests.AgentTests.AmbiguityAndVigilance
+047  Avls.Life.Mind.Tests.AgentTests.CloseCannotSubmitLateText
+048  Avls.Life.Mind.Tests.AgentTests.InvalidReplyBudget
+049  Avls.Life.Mind.Tests.AgentTests.LanguageOnlyAndNoDraftLeak
+050  Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "{\"action\":\"touch\",\"target\":\"origin\"}")
+051  Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "如果能碰一下就好了")
+052  Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "我不想碰一下")
+053  Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "我先去月球")
+054  Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "我决定碰一下？")
+055  Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "碰一下再离开")
+056  Avls.Life.Mind.Tests.AgentTests.RecoveryUsesIssuedWork(history: 0)
+057  Avls.Life.Mind.Tests.AgentTests.RecoveryUsesIssuedWork(history: 256)
+058  Avls.Life.Mind.Tests.AgentTests.ResponseEnvelope
+059  Avls.Life.Mind.Tests.AgentTests.SingleFlightAndLateResponse
+060  Avls.Life.Mind.Tests.BoundaryTests.AdmissionIsNotAnEffect
+061  Avls.Life.Mind.Tests.BoundaryTests.BoundedReplayAndStrongDistraction
+062  Avls.Life.Mind.Tests.BoundaryTests.ChangedAfterAdmissionBeforeClaim
+063  Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "decline", expected: 0)
+064  Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "replaced", expected: 0)
+065  Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "same", expected: 1)
+066  Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "timeout", expected: 0)
+067  Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "unavailable", expected: 0)
+068  Avls.Life.Mind.Tests.BoundaryTests.DeliberateRecallAndForgetting
+069  Avls.Life.Mind.Tests.BoundaryTests.GrantsAndProvenance
+070  Avls.Life.Mind.Tests.BoundaryTests.LocalSupersessionAndWithdrawal
+071  Avls.Life.Mind.Tests.BoundaryTests.MemoryCannotAuthorize
+072  Avls.Life.Mind.Tests.BoundaryTests.RejectionAndUnknown(code: "No", stage: "Declined")
+073  Avls.Life.Mind.Tests.BoundaryTests.RejectionAndUnknown(code: "Unknown", stage: "Unconfirmed")
+074  Avls.Life.Mind.Tests.BoundaryTests.RollbackAndExpiry
+075  Avls.Life.Mind.Tests.LifeTests.BlockedStartDoesNotTrapTheOnlyDecision
+076  Avls.Life.Mind.Tests.LifeTests.EarnedNotPromised
+077  Avls.Life.Mind.Tests.LifeTests.EditDuringReading
+078  Avls.Life.Mind.Tests.LifeTests.EightDaysWithoutDecisions
+079  Avls.Life.Mind.Tests.LifeTests.InterruptedStudyCannotGrantSkill
+080  Avls.Life.Mind.Tests.LifeTests.LiveLanguageRegression
+081  Avls.Life.Mind.Tests.LifeTests.LocationHasOneOwner
+082  Avls.Life.Mind.Tests.LifeTests.NoticeReadThenAnswer
+083  Avls.Life.Mind.Tests.LifeTests.PartitionIndependentAndOffline
+084  Avls.Life.Mind.Tests.LifeTests.QualifiedExpressionNeedsAnotherDecision
+085  Avls.Life.Mind.Tests.LifeTests.RestRequiresARealInterval
+086  Avls.Life.Mind.Tests.LifeTests.WaterAndCapacity
+087  Avls.Life.Mind.Tests.LongHorizonTests.AimLimitDoesNotSilentlyOverwrite
+088  Avls.Life.Mind.Tests.LongHorizonTests.CompletionMustMatchAim(same: False)
+089  Avls.Life.Mind.Tests.LongHorizonTests.CompletionMustMatchAim(same: True)
+090  Avls.Life.Mind.Tests.LongHorizonTests.DistantMemoryIsNeitherCurrentNorImmortal
+091  Avls.Life.Mind.Tests.LongHorizonTests.ExpiredOrUnconfirmedHasNoReminder(confirmed: False)
+092  Avls.Life.Mind.Tests.LongHorizonTests.ExpiredOrUnconfirmedHasNoReminder(confirmed: True)
+093  Avls.Life.Mind.Tests.LongHorizonTests.FeedbackAfterAbsenceIsDated
+094  Avls.Life.Mind.Tests.LongHorizonTests.OldCuesStayDatedUntilReplaced
+095  Avls.Life.Mind.Tests.LongHorizonTests.ReminderWakesButCannotResurrectAnAction
+096  Avls.Life.Mind.Tests.LongHorizonTests.ResultKeepsItsProvenance(code: "No", description: "我没能完成")
+097  Avls.Life.Mind.Tests.LongHorizonTests.ResultKeepsItsProvenance(code: "OK", description: "我做完了")
+098  Avls.Life.Mind.Tests.LongHorizonTests.SpacedIndependentEvidence(newVersion: False, interval: 72000000000, retained: False)
+099  Avls.Life.Mind.Tests.LongHorizonTests.SpacedIndependentEvidence(newVersion: True, interval: 35999999999, retained: False)
+100  Avls.Life.Mind.Tests.LongHorizonTests.SpacedIndependentEvidence(newVersion: True, interval: 36000000000, retained: True)
+101  Avls.Life.Mind.Tests.LongHorizonTests.StrengthSaturatesAcrossMonths
+102  Avls.Life.Mind.Tests.LongHorizonTests.UnchangedCueDoesNotResurrectAnExpiredEpisode
+103  Avls.Life.Mind.Tests.RecallTests.InvalidRecallIsNotASelection(advice: "{\"cue\":-1}")
+104  Avls.Life.Mind.Tests.RecallTests.InvalidRecallIsNotASelection(advice: "{\"cue\":0,\"cue\":1}")
+105  Avls.Life.Mind.Tests.RecallTests.InvalidRecallIsNotASelection(advice: "{\"cue\":1,\"pick\":1}")
+106  Avls.Life.Mind.Tests.RecallTests.InvalidRecallIsNotASelection(advice: "{\"cue\":2}")
+107  Avls.Life.Mind.Tests.RecallTests.InvalidRecallIsNotASelection(advice: "{\"cue\":\"1\"}")
+108  Avls.Life.Mind.Tests.RecallTests.RecallCannotMakeAnAction(withdraw: False)
+109  Avls.Life.Mind.Tests.RecallTests.RecallCannotMakeAnAction(withdraw: True)
+110  Avls.Life.Mind.Tests.RecallTests.RecordedRecallUsesTheSameHistory
+111  Avls.Life.Mind.Tests.SemanticTests.BudgetRecoveryKeepsTheResolvedWork
+112  Avls.Life.Mind.Tests.SemanticTests.CloseDuringInterpretation
+113  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: " ")
+114  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"confirm\",\"pick\":1}")
+115  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"later\",\"pick\":2}")
+116  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"now\",\"pick\":0}")
+117  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"now\",\"pick\":1")
+118  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"now\",\"pick\":1,\"target\":\"x\"}")
+119  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"now\",\"pick\":1.5}")
+120  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"now\",\"pick\":1} extra")
+121  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"now\",\"pick\":2,\"pick\":1}")
+122  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"now\",\"pick\":\"1\"}")
+123  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"now\",\"pick\":true}")
+124  Avls.Life.Mind.Tests.SemanticTests.ClosedProtocol(json: "{\"kind\":\"wait\",\"pick\":1}")
+125  Avls.Life.Mind.Tests.SemanticTests.IsolatedReadback
+126  Avls.Life.Mind.Tests.SemanticTests.LateMeaning(cause: "expiry")
+127  Avls.Life.Mind.Tests.SemanticTests.LateMeaning(cause: "replacement")
+128  Avls.Life.Mind.Tests.SemanticTests.LateMeaning(cause: "sleep")
+129  Avls.Life.Mind.Tests.SemanticTests.NoFallbackOnMissingService
+130  Avls.Life.Mind.Tests.SemanticTests.OnlyMindSelectsReviewMode
+131  Avls.Life.Mind.Tests.SemanticTests.OnlyTheSpeakerOwnsQuotedWords(slotOnly: False, suffix: False)
+132  Avls.Life.Mind.Tests.SemanticTests.OnlyTheSpeakerOwnsQuotedWords(slotOnly: False, suffix: True)
+133  Avls.Life.Mind.Tests.SemanticTests.OnlyTheSpeakerOwnsQuotedWords(slotOnly: True, suffix: False)
+134  Avls.Life.Mind.Tests.SemanticTests.RequestIsBoundAndSingleUse
+135  Avls.Life.Mind.Tests.SemanticTests.RetryUsesOriginalSentence
+136  Avls.Life.Mind.Tests.SemanticTests.WrongAdviceIsNotAuthority(utterance: "千万不要碰它", duplicate: False, stage: "Proposed")
+137  Avls.Life.Mind.Tests.SemanticTests.WrongAdviceIsNotAuthority(utterance: "碰一下", duplicate: True, stage: "Ambiguous")
+138  Avls.Life.Mind.Tests.SemanticTests.WrongAdviceIsNotAuthority(utterance: "碰一下：然后做别的", duplicate: False, stage: "Clarify")
+139  Avls.Life.Mind.Tests.SemanticTests.WrongAdviceIsNotAuthority(utterance: "触碰", duplicate: False, stage: "Proposed")
+140  Avls.Life.Mind.Tests.SequenceTests.ClassificationCanBeMeasuredAlone
+141  Avls.Life.Mind.Tests.SequenceTests.DecliningBothLeavesNoProspect
+142  Avls.Life.Mind.Tests.SequenceTests.FirstOutcomeGatesTheReminder(code: "No", stage: "Declined")
+143  Avls.Life.Mind.Tests.SequenceTests.FirstOutcomeGatesTheReminder(code: "OK", stage: "Completed")
+144  Avls.Life.Mind.Tests.SequenceTests.FirstOutcomeGatesTheReminder(code: "Unknown", stage: "Unconfirmed")
+145  Avls.Life.Mind.Tests.SequenceTests.InvalidOrderFailsClosed(second: "{\"first\":1,\"then\":0}")
+146  Avls.Life.Mind.Tests.SequenceTests.InvalidOrderFailsClosed(second: "{\"first\":1,\"then\":1}")
+147  Avls.Life.Mind.Tests.SequenceTests.InvalidOrderFailsClosed(second: "{\"first\":1,\"then\":2,\"run\":true}")
+148  Avls.Life.Mind.Tests.SequenceTests.InvalidOrderFailsClosed(second: "{\"first\":1,\"then\":2,\"then\":1}")
+149  Avls.Life.Mind.Tests.SequenceTests.InvalidOrderFailsClosed(second: "{\"first\":1,\"then\":3}")
+150  Avls.Life.Mind.Tests.SequenceTests.RecordedOrderNeedsASecondDecision(id: "pair-live-08", travelFirst: True)
+151  Avls.Life.Mind.Tests.SequenceTests.RecordedOrderNeedsASecondDecision(id: "pair-live-12", travelFirst: False)
+152  Avls.Life.Mind.Tests.SequenceTests.WithdrawalOfLaterStep(before: False)
+153  Avls.Life.Mind.Tests.SequenceTests.WithdrawalOfLaterStep(before: True)
+154  Avls.Life.Mind.Tests.ToolTests.KeepReportedToolOrder(lookFirst: False)
+155  Avls.Life.Mind.Tests.ToolTests.KeepReportedToolOrder(lookFirst: True)
+156  Avls.Life.Mind.Tests.ToolTests.PrefixAndDeferredRecall
+157  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\",\"edit\":\"complete\",\"goal\":\"\""···)
+158  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\",\"edit\":\"keep\",\"goal\":\"\",\"s"···)
+159  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\",\"edit\":\"revise\",\"goal\":\"\",\"···)
+160  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\",\"edit\":\"start\",\"goal\":\"目标\","···)
+161  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\",\"edit\":\"start\",\"goal\":\"目标\","···)
+162  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\",\"edit\":\"start\",\"goal\":\"目标\","···)
+163  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\",\"edit\":\"start\",\"goal\":\"目标\","···)
+164  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\",\"memo\":\"a\",\"edit\":\"keep\",\""···)
+165  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"\\ud800\",\"edit\":\"keep\",\"goal\":\"···)
+166  Avls.Life.Mind.Tests.ToolTests.RejectInventedState(args: "{\"memo\":\"a\\nb\",\"edit\":\"keep\",\"goal\":\"\"···)
+167  Avls.Life.Mind.Tests.ToolTests.ReviewIsOneCall
+168  Avls.Life.Mind.Tests.ToolTests.StopOrReuse(reuse: False)
+169  Avls.Life.Mind.Tests.ToolTests.StopOrReuse(reuse: True)
+170  Avls.Life.Mind.Tests.ToolTests.ValidateCompleteBatchFirst(name: "check_reading")
+171  Avls.Life.Mind.Tests.ToolTests.ValidateCompleteBatchFirst(name: "lc.dm.intend")
+172  Avls.Life.Mind.Tests.ToolTests.ValidateCompleteBatchFirst(name: "read_earlier")
+173  Avls.Life.Mind.Tests.WorkingMemoryTests.AgendaProgressBelongsToMatchingOutcomes
+174  Avls.Life.Mind.Tests.WorkingMemoryTests.AtomicUntilAccepted
+175  Avls.Life.Mind.Tests.WorkingMemoryTests.BoundedContextAcrossNinetySixTurns
+176  Avls.Life.Mind.Tests.WorkingMemoryTests.FailedAttemptKeepsTask
+177  Avls.Life.Mind.Tests.WorkingMemoryTests.LimitedByTimeAndCount
+178  Avls.Life.Mind.Tests.WorkingMemoryTests.NoteNeedsTheSameSentence(stale: False)
+179  Avls.Life.Mind.Tests.WorkingMemoryTests.NoteNeedsTheSameSentence(stale: True)
+180  Avls.Life.Mind.Tests.WorkingMemoryTests.ProgressRequiresSameTarget

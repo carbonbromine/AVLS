@@ -1,0 +1,22 @@
+[
+  {
+    "Id": "trace",
+    "Title": "图纸描校",
+    "Skill": "描图",
+    "Minimum": 0,
+    "StudyMinutes": 15,
+    "WorkMinutes": 4,
+    "PayFen": 400,
+    "EstimatedPayFen": 1600
+  },
+  {
+    "Id": "label",
+    "Title": "卷宗编号",
+    "Skill": "编目",
+    "Minimum": 0,
+    "StudyMinutes": 9,
+    "WorkMinutes": 3,
+    "PayFen": 300,
+    "EstimatedPayFen": 1200
+  }
+]

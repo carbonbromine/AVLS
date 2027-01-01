@@ -1,0 +1,428 @@
+{
+  "WithHistory": {
+    "Calls": 14,
+    "Total": 48626,
+    "Prompt": 48069,
+    "Completion": 557,
+    "Hit": 42752,
+    "Miss": 5317,
+    "Reported": 14
+  },
+  "WithoutHistory": {
+    "Calls": 14,
+    "Total": 19482,
+    "Prompt": 18604,
+    "Completion": 878,
+    "Hit": 13824,
+    "Miss": 4780,
+    "Reported": 14
+  },
+  "Pairs": [
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 1,
+        "Bytes": 1582,
+        "Dropped": 0
+      },
+      "OriginalHash": "48164155A6151BB8AA878808B1D0A8811DD2FAC609DCACCA3A719482CF7D8355",
+      "ControlHash": "766A8908AD09A8CD3CC57419F9FEDF90548A35860F220234889A7234AF33AC64",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 1598,
+        "Prompt": 1595,
+        "Completion": 3,
+        "Hit": 1152,
+        "Miss": 443,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1220,
+        "Prompt": 1218,
+        "Completion": 2,
+        "Hit": 1024,
+        "Miss": 194,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "arrange",
+      "Window": {
+        "Turns": 2,
+        "Bytes": 3022,
+        "Dropped": 0
+      },
+      "OriginalHash": "0F8F7F3084C13B2DC12B98F97853E0133C3871DE43B92EB6D3DAC299809B107E",
+      "ControlHash": "17F05A0BF595EAB0949C0953D3791707FE75A2B527C0522A8F1EAE85342074D7",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 2004,
+        "Prompt": 1908,
+        "Completion": 96,
+        "Hit": 1536,
+        "Miss": 372,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1321,
+        "Prompt": 1220,
+        "Completion": 101,
+        "Hit": 1024,
+        "Miss": 196,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 2,
+        "Bytes": 3022,
+        "Dropped": 0
+      },
+      "OriginalHash": "C408423D1CFBF4A260B21F9C8117BF125FC5CEEB308D37700A514790FCB42704",
+      "ControlHash": "F9473E1F9AA01884D4F64D7AC21BA3DE0B43889D2E9F69A437B57D6B6873B8AA",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 2047,
+        "Prompt": 2039,
+        "Completion": 8,
+        "Hit": 1792,
+        "Miss": 247,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1362,
+        "Prompt": 1351,
+        "Completion": 11,
+        "Hit": 1152,
+        "Miss": 199,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 3,
+        "Bytes": 5012,
+        "Dropped": 0
+      },
+      "OriginalHash": "D20B5BBB056B50A846E55ADC613109639D8D1886B77FAD563F6E2AD6AA7F5C47",
+      "ControlHash": "A6A7A7308D5AF84646E5C1BF85357BC738A7705C635C5F7B1E1EBEF7C5D044C4",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 2408,
+        "Prompt": 2405,
+        "Completion": 3,
+        "Hit": 1920,
+        "Miss": 485,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1366,
+        "Prompt": 1268,
+        "Completion": 98,
+        "Hit": 1024,
+        "Miss": 244,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": false
+    },
+    {
+      "Choice": "required",
+      "Window": {
+        "Turns": 4,
+        "Bytes": 6720,
+        "Dropped": 0
+      },
+      "OriginalHash": "AB57BE6677D7D7579F6763519630CD8236D086D5C07578CC690F06E694617B94",
+      "ControlHash": "87B7E38982E02B8106BA8259F44BB926C78D5E86340B8ACCD7CBF6C4BAF1E3AA",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 2866,
+        "Prompt": 2769,
+        "Completion": 97,
+        "Hit": 2304,
+        "Miss": 465,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1367,
+        "Prompt": 1271,
+        "Completion": 96,
+        "Hit": 768,
+        "Miss": 503,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 4,
+        "Bytes": 6720,
+        "Dropped": 0
+      },
+      "OriginalHash": "C5BCCF1E38DD9B3CA7578FF8132C0CC5C66919C9E32981C80A847B15792FB1DA",
+      "ControlHash": "B0BD345C7958931E25D4F2C1DB8C3F0D053D68E8B0C85B1C6BAEFD6DD16EB149",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 2922,
+        "Prompt": 2901,
+        "Completion": 21,
+        "Hit": 2688,
+        "Miss": 213,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1419,
+        "Prompt": 1403,
+        "Completion": 16,
+        "Hit": 1152,
+        "Miss": 251,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 5,
+        "Bytes": 8993,
+        "Dropped": 0
+      },
+      "OriginalHash": "2FD1BCC872E67061C1C9C0893AD5F41E86153A31A2E4F6D229A965371B5E3667",
+      "ControlHash": "302236DB1C522405A1EBD255B3EA456044B167F9703404EFC04CC7E8354C9ED6",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 3330,
+        "Prompt": 3327,
+        "Completion": 3,
+        "Hit": 2816,
+        "Miss": 511,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1318,
+        "Prompt": 1315,
+        "Completion": 3,
+        "Hit": 768,
+        "Miss": 547,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "required",
+      "Window": {
+        "Turns": 6,
+        "Bytes": 10870,
+        "Dropped": 0
+      },
+      "OriginalHash": "336A948C883B4CEEF292CCB327C2360C96B2098D0AC29184864359154998AA00",
+      "ControlHash": "8052E83A0201D11ACD72FF742B5949FED8D86914894537BB5B476C8A12E65B21",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 3789,
+        "Prompt": 3694,
+        "Completion": 95,
+        "Hit": 3328,
+        "Miss": 366,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1372,
+        "Prompt": 1274,
+        "Completion": 98,
+        "Hit": 768,
+        "Miss": 506,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 6,
+        "Bytes": 10870,
+        "Dropped": 0
+      },
+      "OriginalHash": "5B702A6C922C0CEEEABA22DDC8F3FF4DA034920989B5534C3F235308B6A2DD8E",
+      "ControlHash": "B54C07F74F9BFA94B2EB8DAE01D5346C752D0B729A481DF8246AE3E9030DA0C2",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 3828,
+        "Prompt": 3824,
+        "Completion": 4,
+        "Hit": 3584,
+        "Miss": 240,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1413,
+        "Prompt": 1404,
+        "Completion": 9,
+        "Hit": 1152,
+        "Miss": 252,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 7,
+        "Bytes": 13081,
+        "Dropped": 0
+      },
+      "OriginalHash": "9F8A81FD17286B745032F57ADE713FB809200368F6CA2ABC6CD791117AA8949F",
+      "ControlHash": "EB4CF29B2885D78AF6FC602649CE486CFE94BE90ADF16D1974C228EC518F04BE",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 4193,
+        "Prompt": 4190,
+        "Completion": 3,
+        "Hit": 3712,
+        "Miss": 478,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1368,
+        "Prompt": 1272,
+        "Completion": 96,
+        "Hit": 768,
+        "Miss": 504,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": false
+    },
+    {
+      "Choice": "required",
+      "Window": {
+        "Turns": 8,
+        "Bytes": 14771,
+        "Dropped": 0
+      },
+      "OriginalHash": "7F38BE65481B971328D665F5CBC4C6B571F2AB8409EFDE2BC5AE25213E6C6638",
+      "ControlHash": "5F0BD8A2E87F2558EFD717668D6E2FE46A279E045EDA5463B304C4B055A408AC",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 4661,
+        "Prompt": 4557,
+        "Completion": 104,
+        "Hit": 4096,
+        "Miss": 461,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1395,
+        "Prompt": 1274,
+        "Completion": 121,
+        "Hit": 768,
+        "Miss": 506,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "arrange",
+      "Window": {
+        "Turns": 8,
+        "Bytes": 14771,
+        "Dropped": 0
+      },
+      "OriginalHash": "516456D48C07752048A45CF0961831EC71E8FE4D52EE7AC959D7C82BF9FDFD35",
+      "ControlHash": "2EC3CE0FEA28B0CA69D33E8066FC361220996D8638804B4C22CC5A950AF5A294",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 4818,
+        "Prompt": 4707,
+        "Completion": 111,
+        "Hit": 4480,
+        "Miss": 227,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1535,
+        "Prompt": 1424,
+        "Completion": 111,
+        "Hit": 1280,
+        "Miss": 144,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 8,
+        "Bytes": 14771,
+        "Dropped": 0
+      },
+      "OriginalHash": "D844B7951F2433ED82AF1A1D90D420AE9767C1C219403B980443E7EAC92758C2",
+      "ControlHash": "A78509B02D0E6365FBA2A8AC0B85863324497B7FB54C157834B3841908169557",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 4870,
+        "Prompt": 4864,
+        "Completion": 6,
+        "Hit": 4608,
+        "Miss": 256,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1594,
+        "Prompt": 1581,
+        "Completion": 13,
+        "Hit": 1408,
+        "Miss": 173,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": true
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 9,
+        "Bytes": 17627,
+        "Dropped": 0
+      },
+      "OriginalHash": "97B2AD735EBE38B62BE1AFC612CA31A85B9C441728829C713A057D062C66563C",
+      "ControlHash": "8773BA5A5F3130E74CFE088B165F88E9A7A8D5B47382DF2D844DC547BED3FEC3",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 5292,
+        "Prompt": 5289,
+        "Completion": 3,
+        "Hit": 4736,
+        "Miss": 553,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1432,
+        "Prompt": 1329,
+        "Completion": 103,
+        "Hit": 768,
+        "Miss": 561,
+        "Reported": 1
+      },
+      "ControlEnvelopeValid": false
+    }
+  ]
+}

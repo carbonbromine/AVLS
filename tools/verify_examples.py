@@ -11,6 +11,12 @@ docs = sorted((ROOT / "docs/dev").glob("*_dev_doc.md"))
 if len(docs) != 9:
     raise ValueError(f"Expected nine handbooks, found {len(docs)}")
 docs.extend(ROOT / "docs/dev" / name for name in ("batch_r41.md", "policy_r41.md", "activity.md"))
+docs.extend(ROOT / "docs/dev" / name for name in (
+    "mind.md", "mind_memory.md", "mind_dm.md", "mind_agent.md", "mind_participation.md",
+    "mind_environment.md", "mind_commerce.md", "mind_im.md", "mind_life_loop.md", "mind_motivation.md",
+    "mind_purpose.md", "mind_value.md", "mind_interruption.md", "mind_resumption.md", "mind_portfolio.md",
+    "mind_reflection.md", "mind_identity.md", "mind_values.md", "mind_subjective.md", "mind_habitat.md",
+    "mind_economy.md", "mind_roster.md", "mind_community.md", "mind_society.md"))
 docs.append(ROOT / "src/Avls.Kernel/Foundation/Primitives/README.md")
 for path in docs:
     examples = re.findall(r"```csharp\n([\s\S]*?)```", path.read_text(encoding="utf-8-sig"))
@@ -35,6 +41,7 @@ project.write_text("""<Project Sdk="Microsoft.NET.Sdk">
     <ProjectReference Include="../../src/Avls.Hosting/Avls.Hosting.csproj" />
     <ProjectReference Include="../../src/Avls.Framework/Avls.Framework.csproj" />
     <ProjectReference Include="../../src/Avls.Life.Activity/Avls.Life.Activity.csproj" />
+    <ProjectReference Include="../../samples/Avls.MindLab/Avls.MindLab.csproj" />
     <ProjectReference Include="../../src/Avls.Framework.Generators/Avls.Framework.Generators.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

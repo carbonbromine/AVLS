@@ -1,0 +1,22 @@
+[
+  {
+    "Id": "notes",
+    "Title": "录音校订",
+    "Skill": "听写",
+    "Minimum": 0,
+    "StudyMinutes": 4,
+    "WorkMinutes": 4,
+    "PayFen": 650,
+    "EstimatedPayFen": 650
+  },
+  {
+    "Id": "print",
+    "Title": "样页核对",
+    "Skill": "排版",
+    "Minimum": 0,
+    "StudyMinutes": 5,
+    "WorkMinutes": 5,
+    "PayFen": 850,
+    "EstimatedPayFen": 850
+  }
+]

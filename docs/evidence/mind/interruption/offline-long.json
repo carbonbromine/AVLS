@@ -1,0 +1,2650 @@
+{
+  "Protocol": 5,
+  "Source": "Offline",
+  "Minutes": 60,
+  "Rounds": 8,
+  "Start": "09:00:00",
+  "Delivery": "09:30:00",
+  "Parts": [
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Reconsider",
+        "Now": "09:01:00",
+        "Target": "10:00:00",
+        "Steps": 7,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:00:00",
+            "Cause": "NewImpression",
+            "Latest": {
+              "Turn": 1,
+              "Stage": "Admitted",
+              "ActivityId": 1,
+              "OperationKey": 0,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 1,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。\n我现在注意到：我的余额为0.00元。资料整理需录入0级，我有0级，每份12.00元。\n我现在注意到：有些口渴。精神还行。\n我现在注意到：我在住处。手边有能喝的水。\n这段时间我打算让以后的日子更有保障。我可以考虑“做一份资料整理”。可能要分几次投入，每次都要重新看条件和效果。按我看到的，可用余额是0元。离“可用余额至少24元”还差24元。“做一份资料整理”可能让可用余额增加12元，一次估计要用约40分钟。若选“做一份资料整理”，估计还得成功约2次，每次都要看实际情况。\n此刻我想得到的做法有：练习录入、做一份资料整理、喝一口水。\n我也可以先等等，或回想一下。",
+              "Intention": "练习录入",
+              "Interpretation": null,
+              "Verifying": false
+            }
+          },
+          {
+            "At": "09:00:00",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 1,
+              "Stage": "Running",
+              "ActivityId": 1,
+              "OperationKey": 1,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:00:30",
+            "Cause": "Reorient",
+            "Latest": {
+              "Turn": 1,
+              "Stage": "Running",
+              "ActivityId": 1,
+              "OperationKey": 1,
+              "Action": "engage"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 0,
+              "FromTurn": 1,
+              "At": 324300000000,
+              "Cause": "Reorient",
+              "Pulse": {
+                "OperationKey": 1,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 300000000,
+                "Expected": 19200000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "transit",
+                  "Topic": "routes",
+                  "Priority": "Overdue",
+                  "Salience": 30,
+                  "Interest": 16,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 1,
+                  "Novelty": 25
+                },
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Normal",
+                  "Salience": 55,
+                  "Interest": 49,
+                  "Commitment": 32,
+                  "Continuity": 12,
+                  "Familiarity": 12,
+                  "History": 0,
+                  "Emotion": 3,
+                  "Novelty": 10
+                },
+                {
+                  "Source": "body",
+                  "Topic": "feeling",
+                  "Priority": "Normal",
+                  "Salience": 65,
+                  "Interest": 44,
+                  "Commitment": 0,
+                  "Continuity": 12,
+                  "Familiarity": 12,
+                  "History": 0,
+                  "Emotion": 4,
+                  "Novelty": 10
+                }
+              ],
+              "Feeling": {
+                "Valence": -20,
+                "Arousal": 26,
+                "Control": 0
+              },
+              "Current": {
+                "Phrase": "练习录入",
+                "Need": "growth",
+                "Pressure": 51,
+                "Benefit": 22,
+                "Cost": 12,
+                "Risk": 0,
+                "Net": 10,
+                "Effort": 18900000000
+              },
+              "Best": {
+                "Other": {
+                  "Phrase": "做一份资料整理",
+                  "Need": "security",
+                  "Pressure": 68,
+                  "Benefit": 29,
+                  "Cost": 13,
+                  "Risk": 0,
+                  "Net": 16,
+                  "Effort": 24000000000
+                },
+                "Until": 9223372036854775807,
+                "AtRisk": false,
+                "DelayCost": 12,
+                "Advantage": -13
+              },
+              "Friction": 15,
+              "Margin": 6,
+              "PreferSwitch": false,
+              "Voice": "我正在“练习录入”。已经投入了约30秒。估计还需投入约31.5分钟。此刻还想到“做一份资料整理”，估计要用约40分钟。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。"
+            }
+          },
+          {
+            "At": "09:01:00",
+            "Cause": "Urgent",
+            "Latest": {
+              "Turn": 1,
+              "Stage": "Running",
+              "ActivityId": 1,
+              "OperationKey": 1,
+              "Action": "engage"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 2,
+              "FromTurn": 1,
+              "At": 324600000000,
+              "Cause": "Urgent",
+              "Pulse": {
+                "OperationKey": 1,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 600000000,
+                "Expected": 19200000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "body",
+                  "Topic": "feeling",
+                  "Priority": "Urgent",
+                  "Salience": 95,
+                  "Interest": 44,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 23,
+                  "History": 0,
+                  "Emotion": 6,
+                  "Novelty": 15
+                },
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Normal",
+                  "Salience": 55,
+                  "Interest": 49,
+                  "Commitment": 32,
+                  "Continuity": 12,
+                  "Familiarity": 23,
+                  "History": 0,
+                  "Emotion": 3,
+                  "Novelty": 10
+                },
+                {
+                  "Source": "world",
+                  "Topic": "surroundings",
+                  "Priority": "Normal",
+                  "Salience": 50,
+                  "Interest": 41,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 11,
+                  "History": 0,
+                  "Emotion": 3,
+                  "Novelty": 20
+                }
+              ],
+              "Feeling": {
+                "Valence": -32,
+                "Arousal": 45,
+                "Control": 0
+              },
+              "Current": {
+                "Phrase": "练习录入",
+                "Need": "growth",
+                "Pressure": 52,
+                "Benefit": 23,
+                "Cost": 12,
+                "Risk": 0,
+                "Net": 11,
+                "Effort": 18600000000
+              },
+              "Best": {
+                "Other": {
+                  "Phrase": "喝一口水",
+                  "Need": "comfort",
+                  "Pressure": 100,
+                  "Benefit": 47,
+                  "Cost": 0,
+                  "Risk": 0,
+                  "Net": 47,
+                  "Effort": 0
+                },
+                "Until": 9223372036854775807,
+                "AtRisk": false,
+                "DelayCost": 45,
+                "Advantage": 20
+              },
+              "Friction": 14,
+              "Margin": 6,
+              "PreferSwitch": true,
+              "Voice": "我正在“练习录入”。已经投入了约1分钟。估计还需投入约31分钟。此刻还想到“喝一口水”。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更想先停下来重新安排。"
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Reconsider",
+          "Cause": "Reconsider",
+          "At": 324600000000,
+          "Latest": {
+            "Turn": 1,
+            "Stage": "Running",
+            "ActivityId": 1,
+            "OperationKey": 1,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": null,
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "录入",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 54000000000,
+        "AwakeTime": 600000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 1,
+        "At": 324000000000,
+        "Lead": "security",
+        "Rival": "comfort",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 55,
+            "Strength": 55
+          },
+          {
+            "Key": "connection",
+            "Internal": 62,
+            "Felt": 0,
+            "Strength": 54
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 45,
+            "Felt": 0,
+            "Strength": 29
+          },
+          {
+            "Key": "growth",
+            "Internal": 60,
+            "Felt": 0,
+            "Strength": 46
+          },
+          {
+            "Key": "security",
+            "Internal": 68,
+            "Felt": 0,
+            "Strength": 62
+          }
+        ],
+        "Feeling": {
+          "Valence": -20,
+          "Arousal": 27,
+          "Control": 0
+        },
+        "Width": 3,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 49,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Normal",
+            "Salience": 65,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          }
+        ],
+        "Voice": "我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。"
+      },
+      "Purpose": {
+        "Turn": 1,
+        "At": 324000000000,
+        "Focus": "security",
+        "Context": "Uneasy",
+        "Goals": [
+          {
+            "Need": "comfort",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 55,
+            "Current": 55,
+            "Score": 61,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 0,
+            "Anticipated": false
+          },
+          {
+            "Need": "connection",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 54,
+            "Current": 54,
+            "Score": 56,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 88,
+            "Anticipated": false
+          },
+          {
+            "Need": "growth",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 46,
+            "Current": 46,
+            "Score": 51,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 78,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 62,
+            "Current": 62,
+            "Score": 68,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 92,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [],
+        "Paths": [],
+        "Update": null,
+        "Route": "Repeat",
+        "Steps": [
+          "做一份资料整理",
+          "做一份资料整理"
+        ],
+        "Review": false,
+        "Voice": "这段时间我打算让以后的日子更有保障。我可以考虑“做一份资料整理”。可能要分几次投入，每次都要重新看条件和效果。按我看到的，可用余额是0元。离“可用余额至少24元”还差24元。“做一份资料整理”可能让可用余额增加12元，一次估计要用约40分钟。若选“做一份资料整理”，估计还得成功约2次，每次都要看实际情况。"
+      },
+      "Valuation": {
+        "Turn": 1,
+        "At": 324000000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 0,
+            "Remaining": 2400,
+            "Version": 1,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份资料整理",
+            "Delta": 1200,
+            "EffortTicks": 24000000000,
+            "Samples": 0,
+            "Confidence": 50,
+            "Benefit": 50,
+            "Cost": 13,
+            "Risk": 0,
+            "Net": 12,
+            "Repetitions": 2
+          }
+        ],
+        "Received": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:01:02",
+        "Target": "10:00:00",
+        "Steps": 2,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:01:00",
+            "Cause": "Reconsider",
+            "Latest": {
+              "Turn": 1,
+              "Stage": "Stopped",
+              "ActivityId": 1,
+              "OperationKey": 1,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 2,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我的心思有些变化。我迫切地想让身体舒服些。我心里有点闷。\n我现在注意到：嗓子干得很难受。精神还行。\n我现在注意到：我的余额为0.00元。资料整理需录入0级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我正在“练习录入”。已经投入了约1分钟。估计还需投入约31分钟。此刻还想到“喝一口水”。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更想先停下来重新安排。\n现在只决定是否停下。请回答“我决定继续当前行动”或“我决定中断当前行动”。",
+              "Intention": "我决定中断当前行动",
+              "Interpretation": null,
+              "Verifying": false
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 324620000000,
+          "Latest": {
+            "Turn": 1,
+            "Stage": "Stopped",
+            "ActivityId": 1,
+            "OperationKey": 1,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": null,
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "录入",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 54000000000,
+        "AwakeTime": 620000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:01:04",
+        "Target": "10:00:00",
+        "Steps": 4,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:01:02",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 3,
+              "Stage": "Admitted",
+              "ActivityId": 2,
+              "OperationKey": 0,
+              "Action": "drink"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 3,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我的心思有些变化。我迫切地想让身体舒服些。我心里有点闷。\n我现在注意到：嗓子干得很难受。精神还行。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：我的余额为0.00元。资料整理需录入0级，我有0级，每份12.00元。\n刚才，我决定中断“练习录入”，这次已经停下，没有做完。\n我记得约1分钟前的经历（现在可能已变）：有些口渴。精神还行。\n先把原来在意的事搁一搁。刚才是我自己停下的，现在要按眼前的情况重新安排。这段时间我打算让身体舒服些。我可以考虑“喝一口水”。之前想到的“喝一口水”现在仍然可以重新考虑。\n此刻我想得到的做法有：喝一口水、练习录入、做一份资料整理。\n我也可以先等等，或回想一下。",
+              "Intention": "喝一口水",
+              "Interpretation": null,
+              "Verifying": false
+            }
+          },
+          {
+            "At": "09:01:02",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 3,
+              "Stage": "Completed",
+              "ActivityId": 2,
+              "OperationKey": 2,
+              "Action": "drink"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 324640000000,
+          "Latest": {
+            "Turn": 3,
+            "Stage": "Completed",
+            "ActivityId": 2,
+            "OperationKey": 2,
+            "Action": "drink"
+          }
+        }
+      },
+      "Agent": null,
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "录入",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 20000000,
+        "AwakeTime": 640000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 3,
+        "At": 324620000000,
+        "Lead": "comfort",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 95,
+            "Strength": 95
+          },
+          {
+            "Key": "connection",
+            "Internal": 62,
+            "Felt": 0,
+            "Strength": 54
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 45,
+            "Felt": 0,
+            "Strength": 29
+          },
+          {
+            "Key": "growth",
+            "Internal": 60,
+            "Felt": 0,
+            "Strength": 46
+          },
+          {
+            "Key": "security",
+            "Internal": 68,
+            "Felt": 0,
+            "Strength": 62
+          }
+        ],
+        "Feeling": {
+          "Valence": -32,
+          "Arousal": 45,
+          "Control": 0
+        },
+        "Width": 3,
+        "Selected": [
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Normal",
+            "Salience": 95,
+            "Interest": 76,
+            "Commitment": 0,
+            "Continuity": 15,
+            "Familiarity": 35,
+            "History": 0,
+            "Emotion": 10,
+            "Novelty": 0
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 72,
+            "Commitment": 28,
+            "Continuity": 15,
+            "Familiarity": 23,
+            "History": 0,
+            "Emotion": 5,
+            "Novelty": 0
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 49,
+            "Commitment": 32,
+            "Continuity": 15,
+            "Familiarity": 35,
+            "History": 0,
+            "Emotion": 6,
+            "Novelty": 0
+          }
+        ],
+        "Voice": "我的心思有些变化。我迫切地想让身体舒服些。我心里有点闷。"
+      },
+      "Purpose": {
+        "Turn": 3,
+        "At": 324620000000,
+        "Focus": "comfort",
+        "Context": "Uneasy",
+        "Goals": [
+          {
+            "Need": "comfort",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 55,
+            "Current": 95,
+            "Score": 110,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 0,
+            "Anticipated": false
+          },
+          {
+            "Need": "connection",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 54,
+            "Current": 54,
+            "Score": 57,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 88,
+            "Anticipated": false
+          },
+          {
+            "Need": "growth",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 46,
+            "Current": 46,
+            "Score": 36,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 78,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 62,
+            "Current": 62,
+            "Score": 70,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 92,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [],
+        "Paths": [],
+        "Update": {
+          "FromTurn": 1,
+          "Decided": 324000000000,
+          "Settled": 324600000000,
+          "Phrase": "练习录入",
+          "Kind": "Interrupted",
+          "Error": 0,
+          "Relief": 0,
+          "Reinforced": false
+        },
+        "Route": "Direct",
+        "Steps": [
+          "喝一口水"
+        ],
+        "Review": false,
+        "Voice": "先把原来在意的事搁一搁。刚才是我自己停下的，现在要按眼前的情况重新安排。这段时间我打算让身体舒服些。我可以考虑“喝一口水”。之前想到的“喝一口水”现在仍然可以重新考虑。"
+      },
+      "Valuation": {
+        "Turn": 3,
+        "At": 324620000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 0,
+            "Remaining": 2400,
+            "Version": 1,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份资料整理",
+            "Delta": 1200,
+            "EffortTicks": 24000000000,
+            "Samples": 0,
+            "Confidence": 50,
+            "Benefit": 50,
+            "Cost": 13,
+            "Risk": 0,
+            "Net": 12,
+            "Repetitions": 2
+          }
+        ],
+        "Received": null
+      },
+      "Revision": {
+        "Turn": 3,
+        "FromTurn": 1,
+        "ReviewTurn": 2,
+        "At": 324620000000,
+        "Interrupted": true,
+        "Original": "练习录入",
+        "Alternative": "喝一口水",
+        "Availability": "Visible",
+        "PreviousFocus": "security",
+        "Focus": "comfort",
+        "Plan": "Refocused",
+        "Steps": [
+          "喝一口水"
+        ]
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Reconsider",
+        "Now": "09:18:00",
+        "Target": "10:00:00",
+        "Steps": 7,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:01:04",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Admitted",
+              "ActivityId": 3,
+              "OperationKey": 0,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 4,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我的心思有些变化。我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我有些激动，很难分神。我觉得自己还应付得来。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：我的余额为0.00元。资料整理需录入0级，我有0级，每份12.00元。\n我现在注意到：现在不渴。精神还行。\n刚才，我做完了“喝一口水”这件事。\n我记得刚才的经历（现在可能已变）：嗓子干得很难受。精神还行。\n我记得刚才的经历（现在可能已变）：我决定中断“练习录入”，这次已经停下，没有做完。\n之前想让身体舒服些的心情缓和了。这段时间我打算让以后的日子更有保障。我可以考虑“做一份资料整理”。可能要分几次投入，每次都要重新看条件和效果。按我看到的，可用余额是0元。离“可用余额至少24元”还差24元。“做一份资料整理”可能让可用余额增加12元，一次估计要用约40分钟。若选“做一份资料整理”，估计还得成功约2次，每次都要看实际情况。\n此刻我想得到的做法有：喝一口水、练习录入、做一份资料整理。\n我也可以先等等，或回想一下。",
+              "Intention": "做一份资料整理",
+              "Interpretation": null,
+              "Verifying": false
+            }
+          },
+          {
+            "At": "09:01:04",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:11:04",
+            "Cause": "Progress",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 0,
+              "FromTurn": 4,
+              "At": 330640000000,
+              "Cause": "Progress",
+              "Pulse": {
+                "OperationKey": 3,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 6000000000,
+                "Expected": 24000000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "transit",
+                  "Topic": "routes",
+                  "Priority": "Overdue",
+                  "Salience": 30,
+                  "Interest": 18,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Overdue",
+                  "Salience": 55,
+                  "Interest": 51,
+                  "Commitment": 32,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "world",
+                  "Topic": "surroundings",
+                  "Priority": "Overdue",
+                  "Salience": 50,
+                  "Interest": 0,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 12,
+                  "Emotion": 0,
+                  "Novelty": 100
+                }
+              ],
+              "Feeling": {
+                "Valence": 23,
+                "Arousal": 12,
+                "Control": 22
+              },
+              "Current": {
+                "Phrase": "做一份资料整理",
+                "Need": "security",
+                "Pressure": 70,
+                "Benefit": 30,
+                "Cost": 12,
+                "Risk": 0,
+                "Net": 18,
+                "Effort": 18000000000
+              },
+              "Best": {
+                "Other": {
+                  "Phrase": "练习录入",
+                  "Need": "growth",
+                  "Pressure": 55,
+                  "Benefit": 24,
+                  "Cost": 12,
+                  "Risk": 0,
+                  "Net": 12,
+                  "Effort": 19200000000
+                },
+                "Until": 9223372036854775807,
+                "AtRisk": false,
+                "DelayCost": 8,
+                "Advantage": -18
+              },
+              "Friction": 8,
+              "Margin": 6,
+              "PreferSwitch": false,
+              "Voice": "我正在“做一份资料整理”。已经投入了约10分钟。估计还需投入约30分钟。此刻还想到“练习录入”，估计要用约32分钟。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。"
+            }
+          },
+          {
+            "At": "09:18:00",
+            "Cause": "Need",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 5,
+              "FromTurn": 4,
+              "At": 334800000000,
+              "Cause": "Need",
+              "Pulse": {
+                "OperationKey": 3,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 10160000000,
+                "Expected": 24000000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "body",
+                  "Topic": "feeling",
+                  "Priority": "Overdue",
+                  "Salience": 15,
+                  "Interest": 0,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Normal",
+                  "Salience": 55,
+                  "Interest": 52,
+                  "Commitment": 32,
+                  "Continuity": 0,
+                  "Familiarity": 4,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "world",
+                  "Topic": "surroundings",
+                  "Priority": "Normal",
+                  "Salience": 50,
+                  "Interest": 0,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 4,
+                  "History": 12,
+                  "Emotion": 0,
+                  "Novelty": 100
+                }
+              ],
+              "Feeling": {
+                "Valence": 15,
+                "Arousal": 0,
+                "Control": 19
+              },
+              "Current": {
+                "Phrase": "做一份资料整理",
+                "Need": "security",
+                "Pressure": 70,
+                "Benefit": 30,
+                "Cost": 10,
+                "Risk": 0,
+                "Net": 20,
+                "Effort": 13840000000
+              },
+              "Best": {
+                "Other": {
+                  "Phrase": "练习录入",
+                  "Need": "growth",
+                  "Pressure": 56,
+                  "Benefit": 25,
+                  "Cost": 12,
+                  "Risk": 0,
+                  "Net": 13,
+                  "Effort": 19200000000
+                },
+                "Until": 9223372036854775807,
+                "AtRisk": false,
+                "DelayCost": 8,
+                "Advantage": -20
+              },
+              "Friction": 8,
+              "Margin": 6,
+              "PreferSwitch": false,
+              "Voice": "我正在“做一份资料整理”。已经投入了约16.9分钟。估计还需投入约23.1分钟。此刻还想到“练习录入”，估计要用约32分钟。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。"
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Reconsider",
+          "Cause": "Reconsider",
+          "At": 334800000000,
+          "Latest": {
+            "Turn": 4,
+            "Stage": "Running",
+            "ActivityId": 3,
+            "OperationKey": 3,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": null,
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "录入",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 10180000000,
+        "AwakeTime": 10800000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 4,
+        "At": 324640000000,
+        "Lead": "security",
+        "Rival": "connection",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 62,
+            "Felt": 0,
+            "Strength": 54
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 45,
+            "Felt": 0,
+            "Strength": 29
+          },
+          {
+            "Key": "growth",
+            "Internal": 60,
+            "Felt": 0,
+            "Strength": 46
+          },
+          {
+            "Key": "security",
+            "Internal": 68,
+            "Felt": 0,
+            "Strength": 62
+          }
+        ],
+        "Feeling": {
+          "Valence": 34,
+          "Arousal": 68,
+          "Control": 26
+        },
+        "Width": 3,
+        "Selected": [
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 72,
+            "Commitment": 14,
+            "Continuity": 0,
+            "Familiarity": 35,
+            "History": 17,
+            "Emotion": 3,
+            "Novelty": 15
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 49,
+            "Commitment": 0,
+            "Continuity": 15,
+            "Familiarity": 40,
+            "History": 0,
+            "Emotion": 4,
+            "Novelty": 0
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Normal",
+            "Salience": 15,
+            "Interest": 76,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 40,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 15
+          }
+        ],
+        "Voice": "我的心思有些变化。我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我有些激动，很难分神。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 4,
+        "At": 324640000000,
+        "Focus": "security",
+        "Context": "Activated",
+        "Goals": [
+          {
+            "Need": "comfort",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 0,
+            "Initial": 55,
+            "Current": 0,
+            "Score": 8,
+            "Progress": 1,
+            "Setbacks": 0,
+            "Status": "Eased",
+            "Forecast": 0,
+            "Anticipated": false
+          },
+          {
+            "Need": "connection",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 54,
+            "Current": 54,
+            "Score": 59,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 88,
+            "Anticipated": false
+          },
+          {
+            "Need": "growth",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 46,
+            "Current": 46,
+            "Score": 38,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 78,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 62,
+            "Current": 62,
+            "Score": 71,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 92,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Option": "drink",
+            "Target": "home",
+            "Phrase": "喝一口水",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 0,
+            "LastAt": 324640000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": {
+          "FromTurn": 3,
+          "Decided": 324620000000,
+          "Settled": 324620000000,
+          "Phrase": "喝一口水",
+          "Kind": "Succeeded",
+          "Error": 50,
+          "Relief": 0,
+          "Reinforced": true
+        },
+        "Route": "Repeat",
+        "Steps": [
+          "做一份资料整理",
+          "做一份资料整理"
+        ],
+        "Review": false,
+        "Voice": "之前想让身体舒服些的心情缓和了。这段时间我打算让以后的日子更有保障。我可以考虑“做一份资料整理”。可能要分几次投入，每次都要重新看条件和效果。按我看到的，可用余额是0元。离“可用余额至少24元”还差24元。“做一份资料整理”可能让可用余额增加12元，一次估计要用约40分钟。若选“做一份资料整理”，估计还得成功约2次，每次都要看实际情况。"
+      },
+      "Valuation": {
+        "Turn": 4,
+        "At": 324640000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 0,
+            "Remaining": 2400,
+            "Version": 1,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份资料整理",
+            "Delta": 1200,
+            "EffortTicks": 24000000000,
+            "Samples": 0,
+            "Confidence": 50,
+            "Benefit": 50,
+            "Cost": 13,
+            "Risk": 0,
+            "Net": 12,
+            "Repetitions": 2
+          }
+        ],
+        "Received": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Reconsider",
+        "Now": "09:30:00",
+        "Target": "10:00:00",
+        "Steps": 7,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:18:00",
+            "Cause": "Reconsider",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Continued",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 5,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。\n我现在注意到：现在不渴。精神还行。\n我现在注意到：我的余额为0.00元。资料整理需录入0级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我正在“做一份资料整理”。已经投入了约16.9分钟。估计还需投入约23.1分钟。此刻还想到“练习录入”，估计要用约32分钟。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。\n现在只决定是否停下。请回答“我决定继续当前行动”或“我决定中断当前行动”。",
+              "Intention": "我决定继续当前行动",
+              "Interpretation": null,
+              "Verifying": false
+            }
+          },
+          {
+            "At": "09:18:00",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:28:00",
+            "Cause": "Progress",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 0,
+              "FromTurn": 4,
+              "At": 340800000000,
+              "Cause": "Progress",
+              "Pulse": {
+                "OperationKey": 3,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 16160000000,
+                "Expected": 24000000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "transit",
+                  "Topic": "routes",
+                  "Priority": "Overdue",
+                  "Salience": 30,
+                  "Interest": 21,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Overdue",
+                  "Salience": 55,
+                  "Interest": 53,
+                  "Commitment": 32,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "world",
+                  "Topic": "surroundings",
+                  "Priority": "Overdue",
+                  "Salience": 50,
+                  "Interest": 0,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 12,
+                  "Emotion": 0,
+                  "Novelty": 100
+                }
+              ],
+              "Feeling": {
+                "Valence": 4,
+                "Arousal": 0,
+                "Control": 15
+              },
+              "Current": {
+                "Phrase": "做一份资料整理",
+                "Need": "security",
+                "Pressure": 71,
+                "Benefit": 30,
+                "Cost": 7,
+                "Risk": 0,
+                "Net": 23,
+                "Effort": 7840000000
+              },
+              "Best": {
+                "Other": {
+                  "Phrase": "练习录入",
+                  "Need": "growth",
+                  "Pressure": 56,
+                  "Benefit": 25,
+                  "Cost": 12,
+                  "Risk": 0,
+                  "Net": 13,
+                  "Effort": 19200000000
+                },
+                "Until": 9223372036854775807,
+                "AtRisk": false,
+                "DelayCost": 6,
+                "Advantage": -25
+              },
+              "Friction": 8,
+              "Margin": 6,
+              "PreferSwitch": false,
+              "Voice": "我正在“做一份资料整理”。已经投入了约26.9分钟。估计还需投入约13.1分钟。此刻还想到“练习录入”，估计要用约32分钟。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。"
+            }
+          },
+          {
+            "At": "09:30:00",
+            "Cause": "NewImpression",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 6,
+              "FromTurn": 4,
+              "At": 342000000000,
+              "Cause": "NewImpression",
+              "Pulse": {
+                "OperationKey": 3,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 17360000000,
+                "Expected": 24000000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "body",
+                  "Topic": "feeling",
+                  "Priority": "Overdue",
+                  "Salience": 15,
+                  "Interest": 0,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Normal",
+                  "Salience": 55,
+                  "Interest": 54,
+                  "Commitment": 32,
+                  "Continuity": 0,
+                  "Familiarity": 10,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 40
+                },
+                {
+                  "Source": "im",
+                  "Topic": "alert",
+                  "Priority": "Normal",
+                  "Salience": 80,
+                  "Interest": 44,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 15
+                }
+              ],
+              "Feeling": {
+                "Valence": 2,
+                "Arousal": 18,
+                "Control": 14
+              },
+              "Current": {
+                "Phrase": "做一份资料整理",
+                "Need": "security",
+                "Pressure": 72,
+                "Benefit": 30,
+                "Cost": 6,
+                "Risk": 0,
+                "Net": 24,
+                "Effort": 6640000000
+              },
+              "Best": {
+                "Other": {
+                  "Phrase": "查看手机消息",
+                  "Need": "connection",
+                  "Pressure": 69,
+                  "Benefit": 29,
+                  "Cost": 0,
+                  "Risk": 0,
+                  "Net": 29,
+                  "Effort": 50000000
+                },
+                "Until": 9223372036854775807,
+                "AtRisk": false,
+                "DelayCost": 16,
+                "Advantage": -16
+              },
+              "Friction": 8,
+              "Margin": 6,
+              "PreferSwitch": false,
+              "Voice": "我正在“做一份资料整理”。已经投入了约28.9分钟。估计还需投入约11.1分钟。此刻还想到“查看手机消息”，估计要用约5秒。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。"
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Reconsider",
+          "Cause": "Reconsider",
+          "At": 342000000000,
+          "Latest": {
+            "Turn": 4,
+            "Stage": "Running",
+            "ActivityId": 3,
+            "OperationKey": 3,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": null,
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "录入",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 17380000000,
+        "AwakeTime": 18000000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Reconsider",
+        "Now": "09:31:00",
+        "Target": "10:00:00",
+        "Steps": 4,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:30:00",
+            "Cause": "Reconsider",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Continued",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 6,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。\n我现在注意到：现在不渴。精神还行。\n我现在注意到：我的余额为0.00元。资料整理需录入0级，我有0级，每份12.00元。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我正在“做一份资料整理”。已经投入了约28.9分钟。估计还需投入约11.1分钟。此刻还想到“查看手机消息”，估计要用约5秒。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。\n现在只决定是否停下。请回答“我决定继续当前行动”或“我决定中断当前行动”。",
+              "Intention": "我决定继续当前行动",
+              "Interpretation": null,
+              "Verifying": false
+            }
+          },
+          {
+            "At": "09:30:00",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:31:00",
+            "Cause": "Reminder",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 7,
+              "FromTurn": 4,
+              "At": 342600000000,
+              "Cause": "Reminder",
+              "Pulse": {
+                "OperationKey": 3,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 17960000000,
+                "Expected": 24000000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Normal",
+                  "Salience": 55,
+                  "Interest": 54,
+                  "Commitment": 32,
+                  "Continuity": 8,
+                  "Familiarity": 20,
+                  "History": 0,
+                  "Emotion": 1,
+                  "Novelty": 20
+                },
+                {
+                  "Source": "im",
+                  "Topic": "alert",
+                  "Priority": "Normal",
+                  "Salience": 80,
+                  "Interest": 44,
+                  "Commitment": 0,
+                  "Continuity": 8,
+                  "Familiarity": 11,
+                  "History": 0,
+                  "Emotion": 1,
+                  "Novelty": 20
+                },
+                {
+                  "Source": "world",
+                  "Topic": "surroundings",
+                  "Priority": "Normal",
+                  "Salience": 50,
+                  "Interest": 0,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 9,
+                  "History": 12,
+                  "Emotion": 1,
+                  "Novelty": 60
+                }
+              ],
+              "Feeling": {
+                "Valence": 1,
+                "Arousal": 17,
+                "Control": 14
+              },
+              "Current": {
+                "Phrase": "做一份资料整理",
+                "Need": "security",
+                "Pressure": 72,
+                "Benefit": 30,
+                "Cost": 6,
+                "Risk": 0,
+                "Net": 24,
+                "Effort": 6040000000
+              },
+              "Best": {
+                "Other": {
+                  "Phrase": "查看手机消息",
+                  "Need": "connection",
+                  "Pressure": 69,
+                  "Benefit": 29,
+                  "Cost": 0,
+                  "Risk": 0,
+                  "Net": 29,
+                  "Effort": 50000000
+                },
+                "Until": 9223372036854775807,
+                "AtRisk": false,
+                "DelayCost": 16,
+                "Advantage": -16
+              },
+              "Friction": 8,
+              "Margin": 6,
+              "PreferSwitch": false,
+              "Voice": "我正在“做一份资料整理”。已经投入了约29.9分钟。估计还需投入约10.1分钟。此刻还想到“查看手机消息”，估计要用约5秒。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。"
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Reconsider",
+          "Cause": "Reconsider",
+          "At": 342600000000,
+          "Latest": {
+            "Turn": 4,
+            "Stage": "Running",
+            "ActivityId": 3,
+            "OperationKey": 3,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": null,
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "录入",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 17980000000,
+        "AwakeTime": 18600000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:41:04",
+        "Target": "10:00:00",
+        "Steps": 6,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:31:00",
+            "Cause": "Reconsider",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Continued",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 7,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。\n我现在注意到：我的余额为0.00元。资料整理需录入0级，我有0级，每份12.00元。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我现在注意到：我在住处。手边有能喝的水。\n我正在“做一份资料整理”。已经投入了约29.9分钟。估计还需投入约10.1分钟。此刻还想到“查看手机消息”，估计要用约5秒。等手里的事结束再处理，得多忍耐一阵。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。还有一件挂心的事到了该考虑的时候了，我曾想“练习录入”。\n现在只决定是否停下。请回答“我决定继续当前行动”或“我决定中断当前行动”。",
+              "Intention": "我决定继续当前行动",
+              "Interpretation": null,
+              "Verifying": false
+            }
+          },
+          {
+            "At": "09:31:00",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:41:00",
+            "Cause": "Progress",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 0,
+              "FromTurn": 4,
+              "At": 348600000000,
+              "Cause": "Progress",
+              "Pulse": {
+                "OperationKey": 3,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 23960000000,
+                "Expected": 24000000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "transit",
+                  "Topic": "routes",
+                  "Priority": "Overdue",
+                  "Salience": 30,
+                  "Interest": 24,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "body",
+                  "Topic": "feeling",
+                  "Priority": "Overdue",
+                  "Salience": 15,
+                  "Interest": 0,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Overdue",
+                  "Salience": 55,
+                  "Interest": 55,
+                  "Commitment": 32,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                }
+              ],
+              "Feeling": {
+                "Valence": 0,
+                "Arousal": 2,
+                "Control": 9
+              },
+              "Current": {
+                "Phrase": "做一份资料整理",
+                "Need": "security",
+                "Pressure": 73,
+                "Benefit": 30,
+                "Cost": 0,
+                "Risk": 0,
+                "Net": 30,
+                "Effort": 40000000
+              },
+              "Best": {
+                "Other": {
+                  "Phrase": "坐班车去共享工作室",
+                  "Need": "curiosity",
+                  "Pressure": 47,
+                  "Benefit": 16,
+                  "Cost": 5,
+                  "Risk": 0,
+                  "Net": 11,
+                  "Effort": 4800000000
+                },
+                "Until": 9223372036854775807,
+                "AtRisk": false,
+                "DelayCost": 0,
+                "Advantage": -38
+              },
+              "Friction": 8,
+              "Margin": 6,
+              "PreferSwitch": false,
+              "Voice": "我正在“做一份资料整理”。已经投入了约39.9分钟。估计还需投入约4秒。此刻还想到“坐班车去共享工作室”，估计要用约8分钟。我觉得稍后再考虑也来得及。中途停下会丢掉这次尚未做完的进度，换件事也得重新收心。权衡过后，我更倾向于把手里的事情做完。"
+            }
+          },
+          {
+            "At": "09:41:04",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Completed",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 348640000000,
+          "Latest": {
+            "Turn": 4,
+            "Stage": "Completed",
+            "ActivityId": 3,
+            "OperationKey": 3,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": null,
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 1200,
+        "Treasury": 8800,
+        "Skills": [
+          {
+            "Name": "录入",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "draft",
+            "Fen": 1200,
+            "At": 348640000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 24020000000,
+        "AwakeTime": 24640000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Urgent",
+        "Now": "09:41:09",
+        "Target": "10:00:00",
+        "Steps": 5,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:41:04",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 8,
+              "Stage": "Admitted",
+              "ActivityId": 4,
+              "OperationKey": 0,
+              "Action": "read"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 8,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我的心思有些变化。我很想和在意的人保持联系，可我也想让自己有点长进，有些拿不定主意。我觉得自己还应付得来。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：我的余额为12.00元。资料整理需录入0级，我有0级，每份12.00元。\n刚才，我做完了“做一份资料整理”这件事。那次可用余额增加了12元。\n我记得约40分钟前的经历（现在可能已变）：我做完了“喝一口水”这件事。\n我记得约40分钟前的经历（现在可能已变）：我决定中断“练习录入”，这次已经停下，没有做完。\n先把原来在意的事搁一搁。上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。之前想到的“查看手机消息”现在仍然可以重新考虑。那次实际投入了约40分钟。按我看到的，可用余额是12元。离“可用余额至少24元”还差12元。\n此刻我想得到的做法有：查看手机消息、喝一口水、练习录入、做一份资料整理。\n我也可以先等等，或回想一下。",
+              "Intention": "查看手机消息",
+              "Interpretation": null,
+              "Verifying": false
+            }
+          },
+          {
+            "At": "09:41:04",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 8,
+              "Stage": "Running",
+              "ActivityId": 4,
+              "OperationKey": 4,
+              "Action": "read"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:41:09",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 8,
+              "Stage": "Completed",
+              "ActivityId": 4,
+              "OperationKey": 4,
+              "Action": "read"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Urgent",
+          "At": 348690000000,
+          "Latest": {
+            "Turn": 8,
+            "Stage": "Completed",
+            "ActivityId": 4,
+            "OperationKey": 4,
+            "Action": "read"
+          }
+        }
+      },
+      "Agent": null,
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 1200,
+        "Treasury": 8800,
+        "Skills": [
+          {
+            "Name": "录入",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "draft",
+            "Fen": 1200,
+            "At": 348640000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 24070000000,
+        "AwakeTime": 24690000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 8,
+        "At": 348640000000,
+        "Lead": "connection",
+        "Rival": "growth",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 79,
+            "Felt": 0,
+            "Strength": 69
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 67,
+            "Felt": 0,
+            "Strength": 43
+          },
+          {
+            "Key": "growth",
+            "Internal": 71,
+            "Felt": 0,
+            "Strength": 55
+          },
+          {
+            "Key": "security",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 37
+          }
+        ],
+        "Feeling": {
+          "Valence": 9,
+          "Arousal": 12,
+          "Control": 29
+        },
+        "Width": 3,
+        "Selected": [
+          {
+            "Source": "im",
+            "Topic": "alert",
+            "Priority": "Overdue",
+            "Salience": 80,
+            "Interest": 46,
+            "Commitment": 28,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 100
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Overdue",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 12,
+            "Emotion": 0,
+            "Novelty": 100
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 39,
+            "Commitment": 32,
+            "Continuity": 0,
+            "Familiarity": 12,
+            "History": 12,
+            "Emotion": 0,
+            "Novelty": 15
+          }
+        ],
+        "Voice": "我的心思有些变化。我很想和在意的人保持联系，可我也想让自己有点长进，有些拿不定主意。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 8,
+        "At": 348640000000,
+        "Focus": "connection",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "connection",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 54,
+            "Current": 69,
+            "Score": 74,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 88,
+            "Anticipated": false
+          },
+          {
+            "Need": "growth",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 46,
+            "Current": 55,
+            "Score": 60,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 78,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 540000000000,
+            "Initial": 62,
+            "Current": 37,
+            "Score": 48,
+            "Progress": 1,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 92,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Option": "drink",
+            "Target": "home",
+            "Phrase": "喝一口水",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 0,
+            "LastAt": 324640000000,
+            "RetryAt": 0
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_draft",
+            "Phrase": "做一份资料整理",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 0,
+            "LastAt": 348640000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": {
+          "FromTurn": 4,
+          "Decided": 324640000000,
+          "Settled": 348640000000,
+          "Phrase": "做一份资料整理",
+          "Kind": "Succeeded",
+          "Error": 50,
+          "Relief": 35,
+          "Reinforced": true
+        },
+        "Route": "Direct",
+        "Steps": [
+          "查看手机消息"
+        ],
+        "Review": false,
+        "Voice": "先把原来在意的事搁一搁。上回那次确实让我少挂心了一些。这段时间我打算和在意的人保持联系。我可以考虑“查看手机消息”。之前想到的“查看手机消息”现在仍然可以重新考虑。那次实际投入了约40分钟。按我看到的，可用余额是12元。离“可用余额至少24元”还差12元。"
+      },
+      "Valuation": {
+        "Turn": 8,
+        "At": 348640000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 1200,
+            "Remaining": 1200,
+            "Version": 2,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份资料整理",
+            "Delta": 1200,
+            "EffortTicks": 24000000000,
+            "Samples": 1,
+            "Confidence": 75,
+            "Benefit": 50,
+            "Cost": 13,
+            "Risk": 0,
+            "Net": 24,
+            "Repetitions": 1
+          }
+        ],
+        "Received": {
+          "Need": "security",
+          "FromTurn": 4,
+          "Version": 2,
+          "Expected": 1200,
+          "Delta": 1200,
+          "EffortTicks": 24000000000,
+          "Relief": 35,
+          "Surprise": 0,
+          "LearnedDelta": 1200,
+          "LearnedEffort": 24000000000
+        }
+      },
+      "Revision": {
+        "Turn": 8,
+        "FromTurn": 4,
+        "ReviewTurn": 7,
+        "At": 348640000000,
+        "Interrupted": false,
+        "Original": "做一份资料整理",
+        "Alternative": "查看手机消息",
+        "Availability": "Visible",
+        "PreviousFocus": "security",
+        "Focus": "connection",
+        "Plan": "Refocused",
+        "Steps": [
+          "查看手机消息"
+        ]
+      }
+    }
+  ],
+  "Role": {
+    "Calls": 0,
+    "Total": 0,
+    "Prompt": 0,
+    "Completion": 0,
+    "Hit": 0,
+    "Miss": 0,
+    "Reported": 0
+  },
+  "Meaning": {
+    "Calls": 0,
+    "Total": 0,
+    "Prompt": 0,
+    "Completion": 0,
+    "Hit": 0,
+    "Miss": 0,
+    "Reported": 0
+  },
+  "Profile": {
+    "Needs": [
+      {
+        "Key": "comfort",
+        "Wish": "让身体舒服些",
+        "Importance": 100,
+        "Initial": 0,
+        "Rise": null
+      },
+      {
+        "Key": "security",
+        "Wish": "让以后的日子更有保障",
+        "Importance": 92,
+        "Initial": 68,
+        "Rise": "08:00:00"
+      },
+      {
+        "Key": "connection",
+        "Wish": "和在意的人保持联系",
+        "Importance": 88,
+        "Initial": 62,
+        "Rise": "04:00:00"
+      },
+      {
+        "Key": "growth",
+        "Wish": "让自己有点长进",
+        "Importance": 78,
+        "Initial": 60,
+        "Rise": "06:00:00"
+      },
+      {
+        "Key": "curiosity",
+        "Wish": "接触一点新鲜事",
+        "Importance": 65,
+        "Initial": 45,
+        "Rise": "03:00:00"
+      }
+    ],
+    "Links": [
+      {
+        "Need": "comfort",
+        "Source": "body",
+        "Topic": "feeling",
+        "Relevance": 100,
+        "Option": null,
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "body",
+        "Topic": "feeling",
+        "Relevance": 90,
+        "Option": "rest",
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "world",
+        "Topic": "surroundings",
+        "Relevance": 95,
+        "Option": "drink",
+        "Relief": 0
+      },
+      {
+        "Need": "security",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 70,
+        "Option": null,
+        "Relief": 0
+      },
+      {
+        "Need": "security",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 100,
+        "Option": "work",
+        "Relief": 0
+      },
+      {
+        "Need": "growth",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 90,
+        "Option": "practice",
+        "Relief": 48
+      },
+      {
+        "Need": "connection",
+        "Source": "im",
+        "Topic": "alert",
+        "Relevance": 85,
+        "Option": "read",
+        "Relief": 10
+      },
+      {
+        "Need": "connection",
+        "Source": "im",
+        "Topic": "letter",
+        "Relevance": 100,
+        "Option": "reply",
+        "Relief": 45
+      },
+      {
+        "Need": "curiosity",
+        "Source": "transit",
+        "Topic": "routes",
+        "Relevance": 70,
+        "Option": "ride",
+        "Relief": 32
+      }
+    ],
+    "Breadth": 3,
+    "Persistence": 15,
+    "Reactivity": 75,
+    "Planning": {
+      "FormAt": 50,
+      "SettleAt": 24,
+      "ReviewMinutes": 360,
+      "HorizonDays": 14,
+      "PracticeMinutes": 30,
+      "MemoryDays": 30
+    },
+    "Criteria": [
+      {
+        "Need": "security",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Metric": "balance_fen",
+        "Label": "可用余额",
+        "Unit": "元",
+        "Baseline": 0,
+        "Target": 2400,
+        "FullRelief": 70,
+        "Decimals": 2,
+        "TimeWeight": 24
+      }
+    ],
+    "Engagement": {
+      "ReviewMinutes": 10,
+      "QuietSeconds": 20,
+      "SwitchCost": 8,
+      "Margin": 6,
+      "RetryMinutes": 3
+    }
+  },
+  "Jobs": [
+    {
+      "Id": "draft",
+      "Title": "资料整理",
+      "Skill": "录入",
+      "Minimum": 0,
+      "StudyMinutes": 32,
+      "WorkMinutes": 40,
+      "PayFen": 1200
+    }
+  ],
+  "Initial": {
+    "DryMinutes": 89,
+    "AwakeMinutes": 0,
+    "DeliveryTicks": 18000000000
+  }
+}

@@ -45,6 +45,7 @@ internal static class Arguments
             spec.Rules.Any(r => r.Effect is Effect.Running or Effect.Accepted) && spec.IdPath is null ||
             spec.Modes.Length is < 1 or > 4 || spec.Modes.Select(m => m.Name).Distinct().Count() != spec.Modes.Length ||
             spec.Modes.Any(m => !Name(m.Name) || m.Minimum < 0 || m.Minimum > m.Ideal || !Enum.IsDefined(m.Hands)) ||
+            spec.InterruptCommand is { } stop && (!Name(stop) || !spec.Rules.Any(r => r.Effect == Effect.Running)) ||
             spec.CheckQuery is { } query && (!query.Contains('.') ||
                 query[..query.LastIndexOf('.')] != spec.Command[..spec.Command.LastIndexOf('.')]))
             throw new ArgumentException("动作清单中的模式、结果、保护字段或能力名不合法。", nameof(spec));

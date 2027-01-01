@@ -1,0 +1,4 @@
+[
+  { "Id": "layout", "Title": "资料排版", "Skill": "排版", "Minimum": 0, "StudyMinutes": 3, "WorkMinutes": 6, "PayFen": 650 },
+  { "Id": "sign", "Title": "招牌绘制", "Skill": "绘画", "Minimum": 0, "StudyMinutes": 4, "WorkMinutes": 5, "PayFen": 1450, "RequiredTool": "绘图板" }
+]

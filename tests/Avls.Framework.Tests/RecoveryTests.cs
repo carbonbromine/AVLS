@@ -48,6 +48,29 @@ public sealed class RecoveryTests
     private static AvlsApplicationBuilder Setup() => AvlsApplication.CreateBuilder().UseManualClock()
         .AddPlugin<BudgetMeter>().AddPrincipal("owner").AddPrincipal("other");
 
+    /// <summary>查询后已经提交了输入时，旧版本条件不能推动逻辑时间，重新查询后恢复。</summary>
+    /// <returns>检查拒用旧预测时没有占用提交和步骤。</returns>
+    [Fact]
+    public async Task AdvanceOneHonorsObservationRevision()
+    {
+        await using var app = Setup().Build();
+        await app.StartAsync();
+        var owner = app.Client("owner");
+        var basis = owner.Query(new("meter.count"));
+        var input = await owner.ExecuteAsync(new("meter.hit"), new { number = 0 });
+        var target = TimeSpan.FromDays(2);
+        var stale = await app.AdvanceOneAsync(target, basis.Revision);
+        Assert.Equal(CallStatus.NotAvailable, stale.Status);
+        Assert.False(stale.CanContinue);
+        Assert.Empty(stale.Commits);
+        Assert.Equal(0, stale.Steps);
+        Assert.Equal(input.Revision, app.Revision);
+        Assert.Equal(TimeSpan.Zero, app.Now);
+        var fresh = owner.Query(new("meter.count"));
+        Assert.Equal(CallStatus.Succeeded, (await app.AdvanceOneAsync(target, fresh.Revision)).Status);
+        Assert.Equal(target, app.Now);
+    }
+
     private static async Task<WorkRef> Schedule(CapabilityClient client, int count)
     {
         WorkRef? last = null;
@@ -68,6 +91,74 @@ public sealed class RecoveryTests
             timeout.Token.ThrowIfCancellationRequested();
             await Task.Yield();
         }
+    }
+
+    /// <summary>手动单步保留原上界，每次只交付一个真实边界或一条同刻工作，空查询不增加提交。</summary>
+    /// <returns>核对时间步、同刻步、剩余预算和常规批量推进。</returns>
+    [Fact]
+    public async Task AdvanceOneReturnsAtTheFirstBoundaryAndPreservesFifo()
+    {
+        await using var app = Setup().Build();
+        await app.StartAsync();
+        Assert.True(app.IsManualClock);
+        var owner = app.Client("owner");
+        await Schedule(owner, 2);
+        var target = TimeSpan.FromDays(5);
+        var boundary = await app.AdvanceOneAsync(target);
+        Assert.True(boundary.CanContinue);
+        Assert.Equal(TimeSpan.FromSeconds(1), boundary.Now);
+        Assert.Equal(target, boundary.Target);
+        Assert.Single(boundary.Commits);
+        Assert.Equal(0, owner.Query(new("meter.count")).Result.GetInt32());
+        var first = await app.AdvanceOneAsync(app.Now);
+        Assert.True(first.CanContinue);
+        Assert.Single(first.Commits);
+        Assert.Equal(1, owner.Query(new("meter.count")).Result.GetInt32());
+        var second = await app.AdvanceOneAsync(app.Now);
+        Assert.Equal(CallStatus.Succeeded, second.Status);
+        Assert.False(second.CanContinue);
+        Assert.Equal(2, owner.Query(new("meter.count")).Result.GetInt32());
+        Assert.Empty((await app.AdvanceOneAsync(app.Now)).Commits);
+        Assert.Equal(second.Revision, app.Revision);
+        Assert.Equal(CallStatus.Succeeded, (await app.AdvanceToAsync(target)).Status);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => app.AdvanceOneAsync(TimeSpan.Zero));
+    }
+
+    /// <summary>同刻额度和单步预算同时耗尽时必须停下，恢复凭据仍由原宿主管理。</summary>
+    /// <returns>核对受阻位置与唯一一次恢复。</returns>
+    [Fact]
+    public async Task AdvanceOneCannotMaskHardLimit()
+    {
+        await using var app = Setup().WithRuntimeLimits(maxSameInstantWork: 1).Build();
+        await app.StartAsync();
+        await Schedule(app.Client("owner"), 2);
+        var target = TimeSpan.FromSeconds(2);
+        Assert.True((await app.AdvanceOneAsync(target)).CanContinue);
+        var blocked = await app.AdvanceOneAsync(app.Now);
+        Assert.Equal(CallStatus.BudgetExhausted, blocked.Status);
+        Assert.True(blocked.Limit.HasFlag(BudgetLimit.SameInstant));
+        Assert.False(blocked.CanContinue);
+        Assert.Equal(1, blocked.RemainingDue);
+        var block = Assert.IsType<WorkBlock>(app.Blocked);
+        Assert.Equal(CallStatus.Succeeded, (await app.RecoverAsync(block, 1))?.Status);
+        Assert.Equal(TimeSpan.FromSeconds(1), app.Now);
+        Assert.Equal(CallStatus.Succeeded, (await app.AdvanceOneAsync(target)).Status);
+    }
+
+    /// <summary>自动时钟不能与外部单步混用。预取消的手动调用没有逻辑效果。</summary>
+    /// <returns>分别验证两种装配政策。</returns>
+    [Fact]
+    public async Task SingleStepRequiresManualClockAndHonorsCancellation()
+    {
+        await using var scheduled = Setup().UseRealTimeClock(TimeSpan.FromDays(1)).Build();
+        await scheduled.StartAsync();
+        Assert.False(scheduled.IsManualClock);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => scheduled.AdvanceOneAsync(TimeSpan.Zero));
+        await using var manual = Setup().Build();
+        await manual.StartAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            manual.AdvanceOneAsync(TimeSpan.FromDays(2), ct: new CancellationToken(true)));
+        Assert.Equal(TimeSpan.Zero, manual.Now);
     }
 
     /// <summary>A01、A02 同刻有限工作完成一次，恰好耗完时还能走正时间边界。</summary>

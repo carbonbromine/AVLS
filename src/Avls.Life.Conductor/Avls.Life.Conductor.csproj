@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Avls.Framework/Avls.Framework.csproj" />
+    <ProjectReference Include="../Avls.Life.Mind/Avls.Life.Mind.csproj" />
+    <ProjectReference Include="../Avls.Life.Agent/Avls.Life.Agent.csproj" />
+    <ProjectReference Include="../Avls.Life.Dm/Avls.Life.Dm.csproj" />
+  </ItemGroup>
+</Project>

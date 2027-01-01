@@ -88,6 +88,8 @@ internal sealed partial class Engine
         if (!book.Allocations.SequenceEqual(next))
         {
             states.Set(_store.Ledger, book with { Allocations = next, GrantVersion = version });
+            int load = Workload(next);
+            if (states.Get(_store.Workload) != load) states.Set(_store.Workload, load);
             foreach (var (provider, view) in _store.Views)
             {
                 var items = Project(next, provider);
@@ -119,6 +121,10 @@ internal sealed partial class Engine
         }
     }
 
+    // 不推断业务类型。注意力点数与实际占用的手形成匿名负荷，瞬时试占不会跨到下个区间。
+    private static int Workload(Allocation[] rows) => (int)Math.Min(120L,
+        rows.Sum(r => (long)r.Grant.Points + (r.Grant.Left ? 10 : 0) + (r.Grant.Right ? 10 : 0)));
+
     private static Grant[] Project(Allocation[] rows, string provider) =>
         [.. rows.Where(r => r.Provider == provider).Select(r => r.Grant)];
 
@@ -128,6 +134,8 @@ internal sealed partial class Engine
         var capacity = CapacityOf(states);
         var rows = states.Get(_store.Ledger).Allocations;
         var plans = _store.All(states);
+        if (states.Get(_store.Workload) != Workload(rows))
+            throw new InvalidOperationException("身体负荷投影与实际获配不一致。");
         if (rows.Sum(x => (long)x.Grant.Points) > capacity.Points ||
             rows.Count(x => x.Grant.Left) > (capacity.Left ? 1 : 0) ||
             rows.Count(x => x.Grant.Right) > (capacity.Right ? 1 : 0) ||

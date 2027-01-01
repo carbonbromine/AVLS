@@ -47,11 +47,13 @@ public sealed class TransitionContext
 {
     private readonly TransactionValidationView _view;
     private readonly Bindings _table;
+    private readonly string _owner;
 
     internal TransitionContext(Bindings table, string owner, TransactionValidationView view)
     {
         _view = view;
         _table = table;
+        _owner = owner;
         Before = new PluginReadContext(table, owner, view.Before).States;
         Current = new PluginReadContext(table, owner, view.Current).States;
     }
@@ -63,6 +65,10 @@ public sealed class TransitionContext
     /// <summary>获取待校验的最终草稿。</summary>
     /// <value>仅含本约束获准访问的状态。</value>
     public ReadStates Current { get; }
+
+    /// <summary>获取待校验草稿的绝对逻辑时刻，用于核对业务凭据的发生时间。</summary>
+    /// <value>与当前只读视图相同的时间。访问受该校验帧生命周期约束。</value>
+    public TimeSpan Now => TimeSpan.FromTicks(Current.Instant.Ticks);
 
     /// <summary>获取两端时刻差。</summary>
     /// <value>离散动作与初始验证为零。</value>
@@ -76,7 +82,7 @@ public sealed class TransitionContext
         {
             var keys = _view.WrittenKeys;
             return _table.States.Where(slot => keys.Contains(slot.Handle))
-                .Select(slot => slot.Contract.Name).Order(StringComparer.Ordinal).ToArray();
+                .Select(slot => _table.Relative(_owner, slot.Contract.Name)).Order(StringComparer.Ordinal).ToArray();
         }
     }
 }

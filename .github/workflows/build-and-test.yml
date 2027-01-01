@@ -21,7 +21,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +51,28 @@ jobs:
         run: python3 tools/verify_boundaries.py "${{ runner.temp }}/avls-test-results/msbuild"
       - name: Compile and run handbook examples
         run: python3 tools/verify_examples.py
+      - name: Check life plugin contracts and replay recorded decisions offline
+        run: |
+          python3 tools/verify_activity.py
+          python3 tools/verify_mind.py
+          python3 -B tools/verify_agent.py
+          python3 -B tools/verify_history.py
+          python3 -B tools/verify_life_loop.py
+          python3 -B tools/verify_motivation.py
+          python3 -B tools/verify_purpose.py
+          python3 -B tools/verify_value.py
+          python3 -B tools/verify_interruption.py
+          python3 -B tools/verify_resumption.py
+          python3 -B tools/verify_portfolio.py
+          python3 -B tools/verify_reflection.py
+          python3 -B tools/verify_identity.py
+          python3 -B tools/verify_values.py
+          python3 -B tools/verify_subjective.py
+          python3 -B tools/verify_habitat.py
+          python3 -B tools/verify_economy.py
+          python3 -B tools/verify_roster.py
+          python3 -B tools/verify_community.py
+          python3 -B tools/verify_society.py
       - name: Repeat real generator compilation and negative diagnostics
         run: dotnet test tests/Avls.Framework.Generators.Tests -c Release --no-build --no-restore
       - name: Measure Release workloads

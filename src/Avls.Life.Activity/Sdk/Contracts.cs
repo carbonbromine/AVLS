@@ -39,7 +39,11 @@ public enum Control
     /// <summary>重新核对参与条件。</summary>
     Resume,
     /// <summary>清除未来安排，不撤销业务单据。</summary>
-    Withdraw
+    Withdraw,
+    /// <summary>当前提供者明确支持时，按原键结束正在参与的业务并关闭本安排。</summary>
+    Interrupt,
+    /// <summary>按原键释放已暂停且承诺保留进度的会话。仍需提供者确认未完成终态。</summary>
+    ReleasePaused
 }
 
 /// <summary>可见活动阶段，排期失败和业务阻塞由原因字段进一步区分。</summary>
@@ -123,7 +127,28 @@ public sealed record Receipt(bool Accepted, string Code, long ActivityId, long R
 /// <param name="ResourceBlock">等待投入的具体原因，其他阶段为空，不包含竞争者身份。</param>
 public sealed record Progress(long ActivityId, long Revision, Phase? Phase, string Reason, int Cursor,
     string? StepId, long OperationKey, string? ReceiptRef, string Scheduling, bool Reminded,
-    string? ResultCode = null, string? ResourceBlock = null);
+    string? ResultCode = null, string? ResourceBlock = null)
+{
+    /// <summary>仅向所属控制者投影已核验的进行中会话。</summary>
+    /// <value>空值表示未确认持续关系。不能据此推断已完成。</value>
+    public ParticipationView? Participation { get; init; }
+}
+
+/// <summary>会话此刻的参与方式、可选控制与本人可获得的计时。</summary>
+/// <param name="Passive">是否为已经受理、无需持续分配的过程。</param>
+/// <param name="Engaged">主动行动此刻确实有正式分配。</param>
+/// <param name="CanInterrupt">当前模式和提供者是否都允许主动放弃。</param>
+/// <param name="Effort">来源明确的个人读数。</param>
+public sealed record ParticipationView(bool Passive, bool Engaged, bool CanInterrupt, EffortReading? Effort)
+{
+    /// <summary>只有允许保留进度、分配模式允许停止且授权覆盖整个期限时才提供截止刻度。</summary>
+    /// <value>空值不能用来推断会话可以主动搁置。</value>
+    public long? FinishBy { get; init; }
+
+    /// <summary>保留承诺所属的会话版本，连续投入不改变版本。</summary>
+    /// <value>不支持保留进度时为空。恢复前后必须仍是同一版本。</value>
+    public long? SessionVersion { get; init; }
+}
 
 /// <summary>某个尝试最近一次可核实的判定，不包含原始响应或其他步骤的单据。</summary>
 /// <param name="StepId">判定时的步骤标识。</param>

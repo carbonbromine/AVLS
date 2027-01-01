@@ -1,0 +1,159 @@
+{
+  "Needs": [
+    {
+      "Key": "comfort",
+      "Wish": "让身体舒服些",
+      "Importance": 100,
+      "Initial": 0,
+      "Rise": null
+    },
+    {
+      "Key": "security",
+      "Wish": "让以后的日子更有保障",
+      "Importance": 92,
+      "Initial": 68,
+      "Rise": "08:00:00"
+    },
+    {
+      "Key": "connection",
+      "Wish": "和在意的人保持联系",
+      "Importance": 88,
+      "Initial": 62,
+      "Rise": "04:00:00"
+    },
+    {
+      "Key": "growth",
+      "Wish": "让自己有点长进",
+      "Importance": 78,
+      "Initial": 60,
+      "Rise": "06:00:00"
+    },
+    {
+      "Key": "curiosity",
+      "Wish": "接触一点新鲜事",
+      "Importance": 65,
+      "Initial": 45,
+      "Rise": "03:00:00"
+    },
+    {
+      "Key": "energy",
+      "Wish": "恢复精神",
+      "Importance": 100,
+      "Initial": 0,
+      "Rise": "02:30:00"
+    }
+  ],
+  "Links": [
+    {
+      "Need": "comfort",
+      "Source": "body",
+      "Topic": "feeling",
+      "Relevance": 100,
+      "Option": null,
+      "Relief": 0
+    },
+    {
+      "Need": "energy",
+      "Source": "body",
+      "Topic": "feeling",
+      "Relevance": 90,
+      "Option": "rest",
+      "Relief": 0
+    },
+    {
+      "Need": "comfort",
+      "Source": "world",
+      "Topic": "surroundings",
+      "Relevance": 95,
+      "Option": "drink",
+      "Relief": 0
+    },
+    {
+      "Need": "security",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Relevance": 70,
+      "Option": null,
+      "Relief": 0
+    },
+    {
+      "Need": "security",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Relevance": 100,
+      "Option": "work",
+      "Relief": 0
+    },
+    {
+      "Need": "growth",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Relevance": 90,
+      "Option": "practice",
+      "Relief": 48
+    },
+    {
+      "Need": "connection",
+      "Source": "im",
+      "Topic": "alert",
+      "Relevance": 85,
+      "Option": "read",
+      "Relief": 10
+    },
+    {
+      "Need": "connection",
+      "Source": "im",
+      "Topic": "letter",
+      "Relevance": 100,
+      "Option": "reply",
+      "Relief": 45
+    },
+    {
+      "Need": "curiosity",
+      "Source": "transit",
+      "Topic": "routes",
+      "Relevance": 70,
+      "Option": "ride",
+      "Relief": 32
+    }
+  ],
+  "Breadth": 4,
+  "Persistence": 15,
+  "Reactivity": 75,
+  "Planning": {
+    "FormAt": 50,
+    "SettleAt": 24,
+    "ReviewMinutes": 360,
+    "HorizonDays": 14,
+    "PracticeMinutes": 30,
+    "MemoryDays": 30
+  },
+  "Criteria": [
+    {
+      "Need": "security",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Metric": "balance_fen",
+      "Label": "可用余额",
+      "Unit": "元",
+      "Baseline": 0,
+      "Target": 2400,
+      "FullRelief": 70,
+      "Decimals": 2,
+      "TimeWeight": 24
+    },
+    {
+      "Need": "energy",
+      "Source": "body",
+      "Topic": "feeling",
+      "Metric": "tired",
+      "Label": "疲惫程度",
+      "Unit": "级",
+      "Baseline": 1,
+      "Target": 0,
+      "FullRelief": 70,
+      "Decimals": 0,
+      "TimeWeight": 24
+    }
+  ]
+}

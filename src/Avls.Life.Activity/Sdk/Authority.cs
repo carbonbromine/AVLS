@@ -47,7 +47,22 @@ public sealed record Fact(string Name, string Subject, long Version);
 /// <param name="Version">会话变更时递增的正版本。</param>
 /// <param name="Eligible">业务条件是否仍允许主动参与。</param>
 /// <param name="Completed">成功结束为真，失败结束为假，未决为空。</param>
-public sealed record Session(string Id, long OperationKey, long Version, bool Eligible, bool? Completed = null);
+public sealed record Session(string Id, long OperationKey, long Version, bool Eligible, bool? Completed = null)
+{
+    /// <summary>提供者愿意告知本人的投入表。连续读数不改变用于通知终态的会话版本。</summary>
+    /// <value>空值表示本人无法获知，不能按墙上时钟补齐。</value>
+    public EffortReading? Effort { get; init; }
+
+    /// <summary>业务方明确承诺暂停期间保留同一份进度，并最迟在这个逻辑时刻给出终态。</summary>
+    /// <value>填写时，业务方也承诺投入表的总量是做完所需的确定投入，暂停期间总量与已投入量均保持稳定。
+    /// 只有粗略预测时须留空，不能据估计放弃业务。最后可恢复时刻从期限扣除剩余投入得到。</value>
+    public long? FinishBy { get; init; }
+}
+
+/// <summary>本人实际参与的逻辑时长和提供者给出的总时长估计。</summary>
+/// <param name="Effective">已投入的刻度，未获分配的时间不计入主动行动。</param>
+/// <param name="Expected">预期总刻度，未知时为空。不是完成证明。</param>
+public sealed record EffortReading(long Effective, long? Expected);
 
 /// <summary>提供者专门授权 Activity 读取的有限证据集。</summary>
 /// <param name="Facts">允许建立条件等待的事实。</param>

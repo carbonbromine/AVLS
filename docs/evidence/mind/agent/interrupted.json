@@ -1,0 +1,93 @@
+{
+  "Source": "人工转录自中断时的控制台计量，只包含通过外层响应检查的请求。没有保留对话，不能重演。",
+  "Attempts": [
+    {
+      "Turn": 1,
+      "Stage": "InvalidReply",
+      "Role": {
+        "Calls": 1,
+        "Total": 1070,
+        "Prompt": 971,
+        "Completion": 99,
+        "Hit": 0,
+        "Miss": 971,
+        "Reported": 1
+      },
+      "Dm": {
+        "Calls": 0,
+        "Total": 0,
+        "Prompt": 0,
+        "Completion": 0,
+        "Hit": 0,
+        "Miss": 0,
+        "Reported": 0
+      }
+    },
+    {
+      "Turn": 1,
+      "Stage": "InvalidReply",
+      "Role": {
+        "Calls": 1,
+        "Total": 1076,
+        "Prompt": 971,
+        "Completion": 105,
+        "Hit": 768,
+        "Miss": 203,
+        "Reported": 1
+      },
+      "Dm": {
+        "Calls": 0,
+        "Total": 0,
+        "Prompt": 0,
+        "Completion": 0,
+        "Hit": 0,
+        "Miss": 0,
+        "Reported": 0
+      }
+    },
+    {
+      "Turn": 11,
+      "Stage": "InvalidReply",
+      "Role": {
+        "Calls": 1,
+        "Total": 1214,
+        "Prompt": 1108,
+        "Completion": 106,
+        "Hit": 640,
+        "Miss": 468,
+        "Reported": 1
+      },
+      "Dm": {
+        "Calls": 0,
+        "Total": 0,
+        "Prompt": 0,
+        "Completion": 0,
+        "Hit": 0,
+        "Miss": 0,
+        "Reported": 0
+      }
+    },
+    {
+      "Turn": 13,
+      "Stage": "InvalidMeaning",
+      "Role": {
+        "Calls": 5,
+        "Total": 4681,
+        "Prompt": 4471,
+        "Completion": 210,
+        "Hit": 2304,
+        "Miss": 2167,
+        "Reported": 5
+      },
+      "Dm": {
+        "Calls": 5,
+        "Total": 3082,
+        "Prompt": 2957,
+        "Completion": 125,
+        "Hit": 1536,
+        "Miss": 1421,
+        "Reported": 5
+      }
+    }
+  ]
+}

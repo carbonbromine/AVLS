@@ -32,6 +32,7 @@ internal sealed partial class Dm(string version = "1.0", bool hasTrip = false) :
         builder.Grant("handoff", "tester", Access.Query);
         builder.Grant("submit", "tester", Access.Execute);
         builder.Grant("control", "tester", Access.Execute);
+        builder.Grant("try_control", "tester", Access.Execute);
         builder.Grant("status", "tester", Access.Query);
         builder.Grant("schema", "tester", Access.Execute);
         builder.Grant("filled", "tester", Access.Execute);

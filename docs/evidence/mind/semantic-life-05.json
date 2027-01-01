@@ -1,0 +1,1812 @@
+{
+  "Source": "DeepSeek",
+  "Calls": 1,
+  "Tokens": 318,
+  "Frames": [
+    {
+      "At": 324000000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 1,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我现在注意到：有些口渴。精神还行。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n此刻我想得到的做法有：查看手机消息、练习校对、喝一口水。\n我也可以先等等，或回想一下。",
+        "Intention": "先拿起手边的水喝一口。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先拿起手边的水喝一口。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "查看手机消息",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 3
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 1,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 1,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 1,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 33150000000,
+        "AwakeTime": 18150000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 324150000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 2,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我现在注意到：有些口渴。精神还行。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n刚才，我说的是「先拿起手边的水喝一口。」。我的意思是现在就做“喝一口水”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n此刻我想得到的做法有：查看手机消息、练习校对、喝一口水。\n我也可以先等等，或回想一下。",
+        "Intention": "确认这样做",
+        "Interpretation": null,
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 2,
+        "Stage": "Admitted",
+        "ActivityId": 1,
+        "OperationKey": 0,
+        "Action": "drink"
+      },
+      "Started": {
+        "Turn": 2,
+        "Stage": "Completed",
+        "ActivityId": 1,
+        "OperationKey": 1,
+        "Action": "drink"
+      },
+      "Settled": {
+        "Turn": 2,
+        "Stage": "Completed",
+        "ActivityId": 1,
+        "OperationKey": 1,
+        "Action": "drink"
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 150000000,
+        "AwakeTime": 18300000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 324300000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 3,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n刚才，我做完了“喝一口水”这件事。\n我记得刚才的经历（现在可能已变）：有些口渴。精神还行。\n此刻我想得到的做法有：喝一口水、坐班车去共享工作室、查看手机消息。\n我也可以先等等，或回想一下。",
+        "Intention": "先看一眼手机上的未读消息吧，别让朋友的来信搁太久。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先看一眼手机上的未读消息吧，别让朋友的来信搁太久。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "查看手机消息",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 3
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 3,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 3,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 3,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 300000000,
+        "AwakeTime": 18450000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 324450000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 4,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「先看一眼手机上的未读消息吧，别让朋友的来信搁太久。」。我的意思是现在就做“查看手机消息”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n我记得刚才的经历（现在可能已变）：有些口渴。精神还行。\n此刻我想得到的做法有：查看手机消息、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "确认这样做",
+        "Interpretation": null,
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 4,
+        "Stage": "Admitted",
+        "ActivityId": 2,
+        "OperationKey": 0,
+        "Action": "read"
+      },
+      "Started": {
+        "Turn": 4,
+        "Stage": "Running",
+        "ActivityId": 2,
+        "OperationKey": 2,
+        "Action": "read"
+      },
+      "Settled": {
+        "Turn": 4,
+        "Stage": "Completed",
+        "ActivityId": 2,
+        "OperationKey": 2,
+        "Action": "read"
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 350000000,
+        "AwakeTime": 18500000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 324500000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 5,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我已读到对方的消息「下午一起去散步吗？方便时告诉我就好。」。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n刚才，我做完了“查看手机消息”这件事。\n我记得刚才的经历（现在可能已变）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：回复这条消息、练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "先喝口水，然后坐班车去共享工作室练校对，把等级提到1级——不过走之前得先回朋友那条消息，跟人家说一声。我跟她说：「下午可以，但我得先去趟共享工作室，咱们晚点再定具体时间。」",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先喝口水，然后坐班车去共享工作室练校对，把等级提到1级——不过走之前得先回朋友那条消息，跟人家说一声。我跟她说",
+            "HasWords": true,
+            "Options": [
+              {
+                "Phrase": "回复这条消息",
+                "NeedsWords": true
+              },
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "multiple",
+            "Pick": 0
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 5,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 5,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 5,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 500000000,
+        "AwakeTime": 18650000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 324650000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 6,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我已读到对方的消息「下午一起去散步吗？方便时告诉我就好。」。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n刚才，我同时想了几件事，眼下先决定一件吧。\n我记得刚才的经历（现在可能已变）：我做完了“查看手机消息”这件事。\n我记得刚才的经历（现在可能已变）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：回复这条消息、练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "先给朋友回个话。我拿起手机，打了一句「下午可以，一起去散步吧，时间地点你定。」",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先给朋友回个话。我拿起手机，打了一句",
+            "HasWords": true,
+            "Options": [
+              {
+                "Phrase": "回复这条消息",
+                "NeedsWords": true
+              },
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 1
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 6,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 6,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 6,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 650000000,
+        "AwakeTime": 18800000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 324800000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 7,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我已读到对方的消息「下午一起去散步吗？方便时告诉我就好。」。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n刚才，我说的是「先给朋友回个话。我拿起手机，打了一句「下午可以，一起去散步吧，时间地点你定。」」。我的意思是现在就做“回复这条消息”，原话为「下午可以，一起去散步吧，时间地点你定。」吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n此刻我想得到的做法有：回复这条消息、练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "确认这样做",
+        "Interpretation": null,
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 7,
+        "Stage": "Admitted",
+        "ActivityId": 3,
+        "OperationKey": 0,
+        "Action": "reply"
+      },
+      "Started": {
+        "Turn": 7,
+        "Stage": "Completed",
+        "ActivityId": 3,
+        "OperationKey": 3,
+        "Action": "reply"
+      },
+      "Settled": {
+        "Turn": 7,
+        "Stage": "Completed",
+        "ActivityId": 3,
+        "OperationKey": 3,
+        "Action": "reply"
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 800000000,
+        "AwakeTime": 18950000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 324950000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 8,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我做完了“回复这条消息”这件事。\n我记得刚才的经历（现在可能已变）：我同时想了几件事，眼下先决定一件吧。\n我记得刚才的经历（现在可能已变）：我做完了“查看手机消息”这件事。\n此刻我想得到的做法有：练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "我现在先坐班车去共享工作室，把那点校对练习做起来。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我现在先坐班车去共享工作室，把那点校对练习做起来。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "multiple",
+            "Pick": 0
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 8,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 8,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 8,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 950000000,
+        "AwakeTime": 19100000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 325100000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 9,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我同时想了几件事，眼下先决定一件吧。\n我记得刚才的经历（现在可能已变）：我做完了“回复这条消息”这件事。\n我记得约1分钟前的经历（现在可能已变）：我做完了“查看手机消息”这件事。\n此刻我想得到的做法有：练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "我先倒杯水喝一口，歇口气，然后踏实坐下来练一会儿文字校对，把0级练到1级。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我先倒杯水喝一口，歇口气，然后踏实坐下来练一会儿文字校对，把0级练到1级。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "multiple",
+            "Pick": 0
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 9,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 9,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 9,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 1100000000,
+        "AwakeTime": 19250000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 325250000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 10,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我同时想了几件事，眼下先决定一件吧。\n我记得刚才的经历（现在可能已变）：我做完了“回复这条消息”这件事。\n我记得约1分钟前的经历（现在可能已变）：我做完了“查看手机消息”这件事。\n此刻我想得到的做法有：练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "先喝一口水，照顾好自己的身体。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先喝一口水，照顾好自己的身体。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 2
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 10,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 10,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 10,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 1250000000,
+        "AwakeTime": 19400000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 325400000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 11,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「先喝一口水，照顾好自己的身体。」。我的意思是现在就做“喝一口水”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n我记得约2分钟前的经历（现在可能已变）：有些口渴。精神还行。\n此刻我想得到的做法有：练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "先等等。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先等等。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "wait",
+            "Pick": 0
+          }
+        },
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 11,
+        "Stage": "Wait",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 11,
+        "Stage": "Wait",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 11,
+        "Stage": "Wait",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 4250000000,
+        "AwakeTime": 22400000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 328400000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 12,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n我记得约7分钟前的经历（现在可能已变）：有些口渴。精神还行。\n此刻我想得到的做法有：练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "先喝一口水，再坐班车去共享工作室。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先喝一口水，再坐班车去共享工作室。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "multiple",
+            "Pick": 0
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 12,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 12,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 12,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 4400000000,
+        "AwakeTime": 22550000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 5512550000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 13,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：嗓子干得很难受。精神还行。\n我仍注意到（约6天前传来的信息，时间以当时为准）：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我仍注意到（约6天前传来的信息，时间以当时为准）：我在住处。手边有能喝的水。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n我记得约6天前留下的反馈（现在可能已变）：我同时想了几件事，眼下先决定一件吧。\n我还记得约6天前的一段经历（不能当作现状）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "我先倒杯水喝，润润嗓子。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我先倒杯水喝，润润嗓子。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 2
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 13,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 13,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 13,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 54000000000,
+        "AwakeTime": 22700000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 144
+    },
+    {
+      "At": 5512700000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 14,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：嗓子干得很难受。精神还行。\n我仍注意到（约6天前传来的信息，时间以当时为准）：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我仍注意到（约6天前传来的信息，时间以当时为准）：我在住处。手边有能喝的水。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n刚才，我说的是「我先倒杯水喝，润润嗓子。」。我的意思是现在就做“喝一口水”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n此刻我想得到的做法有：练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "确认这样做。",
+        "Interpretation": null,
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 14,
+        "Stage": "Admitted",
+        "ActivityId": 4,
+        "OperationKey": 0,
+        "Action": "drink"
+      },
+      "Started": {
+        "Turn": 14,
+        "Stage": "Completed",
+        "ActivityId": 4,
+        "OperationKey": 4,
+        "Action": "drink"
+      },
+      "Settled": {
+        "Turn": 14,
+        "Stage": "Completed",
+        "ActivityId": 4,
+        "OperationKey": 4,
+        "Action": "drink"
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 150000000,
+        "AwakeTime": 22850000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 5512850000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 15,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我在住处。这里没有现成的水。\n我现在注意到：现在不渴。精神还行。\n我仍注意到（约6天前传来的信息，时间以当时为准）：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n刚才，我做完了“喝一口水”这件事。\n我记得刚才的经历（现在可能已变）：嗓子干得很难受。精神还行。\n此刻我想得到的做法有：练习校对、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "（靠在椅背上，翻看了一下手边那条关于校对等级的消息）这份12元的活儿需要1级，我现在还是0级，急不来。今天先练几分钟，把校对的手感和眼力捡起来一点，练完再说要不要坐班车去工作室。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "（靠在椅背上，翻看了一下手边那条关于校对等级的消息）这份12元的活儿需要1级，我现在还是0级，急不来。今天先练几分钟，把校对的手感和眼力捡起来一点，练完再说要不要坐班车去工作室。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "multiple",
+            "Pick": 0
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 15,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 15,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 15,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 300000000,
+        "AwakeTime": 23000000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 5513000000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 16,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我仍注意到（约6天前传来的信息，时间以当时为准）：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。这里没有现成的水。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我同时想了几件事，眼下先决定一件吧。\n我记得刚才的经历（现在可能已变）：嗓子干得很难受。精神还行。\n我记得刚才的经历（现在可能已变）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：练习校对、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "现在我决定先把水壶拿起来，往里面加些水烧上，等水开的时候再坐班车去共享工作室。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "现在我决定先把水壶拿起来，往里面加些水烧上，等水开的时候再坐班车去共享工作室。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "multiple",
+            "Pick": 0
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 16,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 16,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 16,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 450000000,
+        "AwakeTime": 23150000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 5513150000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 17,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我仍注意到（约6天前传来的信息，时间以当时为准）：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。这里没有现成的水。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我同时想了几件事，眼下先决定一件吧。\n我记得约1分钟前的经历（现在可能已变）：嗓子干得很难受。精神还行。\n我记得刚才的经历（现在可能已变）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：练习校对、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "先还是把校对本事先摸一摸——我现在做的，是翻出那套校对材料，从0级的内容练起。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先还是把校对本事先摸一摸——我现在做的，是翻出那套校对材料，从0级的内容练起。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 1
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 17,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 17,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 17,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 600000000,
+        "AwakeTime": 23300000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 5513300000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 18,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我仍注意到（约6天前传来的信息，时间以当时为准）：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。这里没有现成的水。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「先还是把校对本事先摸一摸——我现在做的，是翻出那套校对材料，从0级的内容练起。」。我的意思是现在就做“练习校对”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n我记得约1分钟前的经历（现在可能已变）：嗓子干得很难受。精神还行。\n此刻我想得到的做法有：练习校对、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "确认这样做。",
+        "Interpretation": null,
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 18,
+        "Stage": "Admitted",
+        "ActivityId": 5,
+        "OperationKey": 0,
+        "Action": "engage"
+      },
+      "Started": {
+        "Turn": 18,
+        "Stage": "Running",
+        "ActivityId": 5,
+        "OperationKey": 5,
+        "Action": "engage"
+      },
+      "Settled": {
+        "Turn": 18,
+        "Stage": "Completed",
+        "ActivityId": 5,
+        "OperationKey": 5,
+        "Action": "engage"
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 1
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 2550000000,
+        "AwakeTime": 25250000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 5515250000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 19,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有1级，每份12.00元。\n我现在注意到：我在住处。这里没有现成的水。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我做完了“练习校对”这件事。\n我记得约4分钟前的经历（现在可能已变）：嗓子干得很难受。精神还行。\n我记得约3分钟前的经历（现在可能已变）：我同时想了几件事，眼下先决定一件吧。\n此刻我想得到的做法有：练习校对、做一份文字校对、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "去共享工作室坐班车把一份文字校对领下来，先挣那第一笔十二块。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "去共享工作室坐班车把一份文字校对领下来，先挣那第一笔十二块。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "做一份文字校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "multiple",
+            "Pick": 0
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 19,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 19,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 19,
+        "Stage": "Compound",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 1
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 2700000000,
+        "AwakeTime": 25400000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 5515400000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 20,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有1级，每份12.00元。\n我现在注意到：我在住处。这里没有现成的水。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我同时想了几件事，眼下先决定一件吧。\n我记得约4分钟前的经历（现在可能已变）：嗓子干得很难受。精神还行。\n我记得刚才的经历（现在可能已变）：我做完了“练习校对”这件事。\n此刻我想得到的做法有：练习校对、做一份文字校对、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "先做一份文字校对，把眼下的十二元挣下来。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "先做一份文字校对，把眼下的十二元挣下来。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "做一份文字校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ]
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 2
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 20,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 20,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 20,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 1
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 2850000000,
+        "AwakeTime": 25550000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    },
+    {
+      "At": 5515550000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 21,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有1级，每份12.00元。\n我现在注意到：我在住处。这里没有现成的水。\n我仍注意到（约6天前传来的信息，时间以当时为准）：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「先做一份文字校对，把眼下的十二元挣下来。」。我的意思是现在就做“做一份文字校对”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n我记得约5分钟前的经历（现在可能已变）：嗓子干得很难受。精神还行。\n此刻我想得到的做法有：练习校对、做一份文字校对、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "确认这样做",
+        "Interpretation": null,
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 21,
+        "Stage": "Admitted",
+        "ActivityId": 6,
+        "OperationKey": 0,
+        "Action": "engage"
+      },
+      "Started": {
+        "Turn": 21,
+        "Stage": "Running",
+        "ActivityId": 6,
+        "OperationKey": 6,
+        "Action": "engage"
+      },
+      "Settled": {
+        "Turn": 21,
+        "Stage": "Completed",
+        "ActivityId": 6,
+        "OperationKey": 6,
+        "Action": "engage"
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 1200,
+        "Treasury": 8800,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 1
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "copy",
+            "Fen": 1200,
+            "At": 5518550000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 6000000000,
+        "AwakeTime": 28700000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": "下午可以，一起去散步吧，时间地点你定。"
+      },
+      "GapHours": 0
+    }
+  ],
+  "Services": {
+    "RoleCalls": 1,
+    "RoleTokens": 318,
+    "MeaningCalls": 0,
+    "MeaningTokens": 0,
+    "Restored": 20,
+    "Protocol": 2
+  }
+}

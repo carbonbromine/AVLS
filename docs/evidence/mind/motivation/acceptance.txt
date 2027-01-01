@@ -1,0 +1,450 @@
+2026-12-29 | .NET SDK 9.0.311 | Release | test-activity 3d97af6 + LC 第六阶段工作区
+
+构建 29 个项目
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:01.83
+
+全量测试，按每个项目最新一份 TRX 的 Counters 统计
+Avls.Framework.Generators.Tests passed=26 failed=0 skipped=0
+Avls.Framework.Tests passed=100 failed=0 skipped=0
+Avls.Kernel.Tests passed=211 failed=0 skipped=0
+Avls.Life.Activity.Tests passed=122 failed=0 skipped=0
+Avls.Life.Mind.Tests passed=286 failed=0 skipped=0
+total=745 failed=0 skipped=0
+单独重复代码生成器测试
+已通过! - 失败:     0，通过:    26，已跳过:     0，总计:    26，持续时间: 2 s - Avls.Framework.Generators.Tests.dll (net9.0)
+
+第六阶段两种离线运行、三段真实回答重演与计量校核，重演不产生网络调用
+offline turns=9 completed=7 steps=39 stop=Horizon at=09:25:00 recorded_calls=0
+offline-connection turns=8 completed=6 steps=36 stop=Horizon at=09:25:00 recorded_calls=0
+deepseek turns=10 completed=4 steps=32 stop=TurnLimit at=09:03:21 recorded_calls=23
+deepseek-connection turns=10 completed=5 steps=35 stop=TurnLimit at=09:08:19 recorded_calls=21
+deepseek-narrow turns=10 completed=4 steps=33 stop=TurnLimit at=09:11:19 recorded_calls=20
+Recorded calls=64 prompt=149766 completion=2615 total=152381 hit=126464 miss=23302 hit_rate=84.44%
+Rejected 10 evidence mutations and 9 invalid profiles or modes.
+Mind motivation, appraisal, attention and both paired replays passed offline. No online requests.
+
+默认个人倾向的离线样例
+自主运行 Offline，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  09:00:00  NewImpression  练习校对  Admitted
+  09:00:00  Handoff  核对  Running
+  09:03:00  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  09:03:00  Feedback  坐班车去共享工作室  Admitted
+  09:03:00  Handoff  核对  Accepted
+  09:11:00  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  09:11:00  Feedback  做一份文字校对  Admitted
+  09:11:00  Handoff  核对  Running
+  09:16:00  Handoff  核对  Completed
+  心境  我的心思有些变化。我很想和在意的人保持联系，可我也想让身体舒服些，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  09:16:00  Feedback  喝一口水  Admitted
+  09:16:00  Handoff  核对  Completed
+  心境  我很想和在意的人保持联系，可我也想让身体舒服些，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  09:16:02  Feedback  查看手机消息  Admitted
+  09:16:02  Handoff  核对  Running
+  09:16:07  Handoff  核对  Completed
+  心境  我很想和在意的人保持联系。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  09:16:07  Urgent  回复这条消息「我看到消息了。」  Admitted
+  09:16:07  Handoff  核对  Completed
+  心境  我的心思有些变化。我有些想让以后的日子更有保障。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  09:16:09  Feedback  坐班车回住处  Admitted
+  09:16:09  Handoff  核对  Accepted
+  09:23:09  Handoff  核对  Completed
+  心境  我有些想让以后的日子更有保障。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  09:23:09  Feedback  先等等  Wait
+  心境  我有些想让以后的日子更有保障。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  09:23:11  NewImpression  先等等  Wait
+停于 09:25:00，Horizon，共 9 轮，余额 1200 分，已读 True，已回复 True。
+
+提高联系需求的离线样例
+自主运行 Offline，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  心境  我迫切地想和在意的人保持联系。我心里有点闷。  注意 3/3
+  09:00:00  NewImpression  练习校对  Admitted
+  09:00:00  Handoff  核对  Running
+  09:03:00  Handoff  核对  Completed
+  心境  我迫切地想和在意的人保持联系。我觉得自己还应付得来。  注意 3/3
+  09:03:00  Feedback  坐班车去共享工作室  Admitted
+  09:03:00  Handoff  核对  Accepted
+  09:11:00  Handoff  核对  Completed
+  心境  我迫切地想和在意的人保持联系。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  09:11:00  Feedback  做一份文字校对  Admitted
+  09:11:00  Handoff  核对  Running
+  09:16:00  Handoff  核对  Completed
+  心境  我迫切地想和在意的人保持联系。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  09:16:00  Feedback  喝一口水  Admitted
+  09:16:00  Handoff  核对  Completed
+  心境  我迫切地想和在意的人保持联系。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  09:16:02  Feedback  查看手机消息  Admitted
+  09:16:02  Handoff  核对  Running
+  09:16:07  Handoff  核对  Completed
+  心境  我很想和在意的人保持联系。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  09:16:07  Urgent  回复这条消息「我看到消息了。」  Admitted
+  09:16:07  Handoff  核对  Completed
+  心境  我有些想和在意的人保持联系，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  09:16:09  Feedback  先等等  Wait
+  心境  我有些想和在意的人保持联系，可我也想让以后的日子更有保障，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 3/3
+  09:21:09  Revisit  坐班车回住处  Admitted
+  09:21:09  Handoff  核对  Accepted
+停于 09:25:00，Horizon，共 8 轮，余额 1200 分，已读 True，已回复 True。
+
+默认真实回答重建，服务计量为原记录
+自主运行 DeepSeek，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  09:00:00  NewImpression  我先喝一口水，润润嗓子。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 3/3
+  09:00:02  Feedback  确认这样做。  Admitted
+  09:00:02  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  09:00:04  Feedback  我现在先练习校对。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 3/3
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Running
+  09:03:06  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  09:03:06  Feedback  我先查看手机上的未读消息。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 3/3
+  09:03:08  Feedback  确认这样做。  Admitted
+  09:03:08  Handoff  核对  Running
+  09:03:13  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 3/3
+  09:03:13  Urgent  我先回复朋友这条消息。  Ambiguous
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  09:03:15  Feedback  回复朋友那条约去河边散步的消息「有空，晚点河边见。我先把手上这点事做完，出门前给你发消息。」  Proposed
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  09:03:17  Feedback  确认这样做。  Admitted
+  09:03:17  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障。我心里挺高兴。我有些激动，很难分神。我觉得自己还应付得来。  注意 2/2
+  09:03:19  Feedback  我现在去做一份文字校对。  Proposed
+停于 09:03:21，TurnLimit，共 10 轮，余额 0 分，已读 True，已回复 True。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 45666，输出 647，缓存命中 36992，未命中 8674，命中率 81.0%，有明细 15/15 次。
+解释 输入 5862，输出 312，缓存命中 3712，未命中 2150，命中率 63.3%，有明细 8/8 次。
+自主运行重演一致，未调用在线模型。
+
+较窄视野下的真实回答重建，服务计量为原记录
+自主运行 DeepSeek，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 2/2
+  09:00:00  NewImpression  我先去倒杯水喝，缓一缓，再回来练习校对。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 2/2
+  09:00:02  Feedback  确认这样做。  Deferred
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 2/2
+  09:00:04  Feedback  我先喝一口水，润润嗓子。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我心里有点闷。  注意 2/2
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 2/2
+  09:00:08  Feedback  水喝过了，我现在开始练习校对。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想让身体舒服些，有些拿不定主意。我觉得自己还应付得来。  注意 2/2
+  09:00:10  Feedback  确认这样做。  Admitted
+  09:00:10  Handoff  核对  Running
+  09:03:10  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 2/2
+  09:03:10  Feedback  我现在坐班车去共享工作室看看。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。  注意 2/2
+  09:03:12  Feedback  确认这样做。  Admitted
+  09:03:12  Handoff  核对  Accepted
+  09:11:12  Handoff  核对  Completed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 2/2
+  09:11:12  Feedback  我先看看手机上的未读消息。  Proposed
+  心境  我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我心里挺高兴。我觉得自己还应付得来。  注意 2/2
+  09:11:14  Feedback  确认这样做。  Admitted
+  09:11:14  Handoff  核对  Running
+  09:11:19  Handoff  核对  Completed
+停于 09:11:19，TurnLimit，共 10 轮，余额 0 分，已读 True，已回复 False。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 44669，输出 585，缓存命中 39808，未命中 4861，命中率 89.1%，有明细 15/15 次。
+解释 输入 3875，输出 245，缓存命中 2944，未命中 931，命中率 76.0%，有明细 5/5 次。
+自主运行重演一致，未调用在线模型。
+
+第五阶段兼容运行与错误记录拒绝
+offline turns=8 completed=7 steps=37 stop=Horizon at=09:25:00
+archive turns=6 completed=3 steps=20 stop=TurnLimit at=09:00:15
+minutes=1 turns=1 stop=Horizon at=09:01:00 next=Activity
+minutes=180 turns=12 stop=TurnLimit at=09:48:09 next=Mind
+Rejected 12 evidence mutations, a divergent seventh request, overwrites and invalid modes.
+Life loop and strict replay passed offline. No online requests.
+
+基础策略离线运行二十五个逻辑分钟
+自主运行 Offline，起点 09:00:00，外界来信 09:00:37.1234567，目标 09:25:00。
+  09:00:00  NewImpression  练习校对  Admitted
+  09:00:00  Handoff  核对  Running
+  09:03:00  Handoff  核对  Completed
+  09:03:00  Feedback  查看手机消息  Admitted
+  09:03:00  Handoff  核对  Running
+  09:03:05  Handoff  核对  Completed
+  09:03:05  Urgent  回复这条消息「我看到消息了。」  Admitted
+  09:03:05  Handoff  核对  Completed
+  09:03:07  Feedback  做一份文字校对  Admitted
+  09:03:07  Handoff  核对  Running
+  09:08:07  Handoff  核对  Completed
+  09:08:07  Feedback  喝一口水  Admitted
+  09:08:07  Handoff  核对  Completed
+  09:08:09  Feedback  坐班车去共享工作室  Admitted
+  09:08:09  Handoff  核对  Accepted
+  09:16:09  Handoff  核对  Completed
+  09:16:09  Feedback  坐班车回住处  Admitted
+  09:16:09  Handoff  核对  Accepted
+  09:23:09  Handoff  核对  Completed
+  09:23:09  Feedback  先等等  Wait
+停于 09:25:00，Horizon，共 8 轮，余额 1200 分，已读 True，已回复 True。
+
+复用既有公开回答，时间与业务结果全部重算
+自主运行 Archive，起点 09:00:00，外界来信 09:00:00，目标 09:25:00。
+  09:00:00  NewImpression  我先喝一口手边的水。  Proposed
+  09:00:02  Feedback  确认这样做。  Admitted
+  09:00:02  Handoff  核对  Completed
+  09:00:04  Feedback  我现在查看手机上的未读消息。  Proposed
+  09:00:06  Feedback  确认这样做。  Admitted
+  09:00:06  Handoff  核对  Running
+  09:00:11  Handoff  核对  Completed
+  09:00:11  Urgent  我先回复朋友这条消息：「下午可以，散步前我想先练一会儿校对，时间你定。」  Proposed
+  09:00:13  Feedback  确认这样做。  Admitted
+  09:00:13  Handoff  核对  Completed
+停于 09:00:15，TurnLimit，共 6 轮，余额 0 分，已读 True，已回复 True。
+下列用量来自既有记录，本次没有发起网络请求。
+角色 输入 19346，输出 351，缓存命中 16128，未命中 3218，命中率 83.4%，有明细 9/9 次。
+解释 输入 2962，输出 156，缓存命中 2176，未命中 786，命中率 73.5%，有明细 4/4 次。
+
+第四阶段完整重演、历史窗口、配对对照与篡改检查
+initial: calls=24 tokens=53541 hits=33664/52539 (64.1%) misses=18875
+  history turns [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+initial/WithHistory: calls=14 tokens=45346 hits=29056/44768 (64.9%) misses=15712
+  input-equivalent=16293.12 total-equivalent=18605.12
+initial/WithoutHistory: calls=14 tokens=15041 hits=6528/14424 (45.3%) misses=7896
+  input-equivalent=8026.56 total-equivalent=10494.56
+default: calls=22 tokens=55963 hits=48128/55032 (87.5%) misses=6904
+  history turns [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+default/WithHistory: calls=14 tokens=48626 hits=42752/48069 (88.9%) misses=5317
+  input-equivalent=6172.04 total-equivalent=8400.04
+default/WithoutHistory: calls=14 tokens=19482 hits=13824/18604 (74.3%) misses=4780
+  input-equivalent=5056.48 total-equivalent=8568.48
+continued: calls=8 tokens=40131 hits=37376/39686 (94.2%) misses=2310
+  history turns [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+expired: calls=6 tokens=7801 hits=5760/7467 (77.1%) misses=1707
+  history turns [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1]
+small: calls=8 tokens=12426 hits=9344/12077 (77.4%) misses=2733
+  history turns [0, 1, 2, 3]
+small-continued: calls=13 tokens=28078 hits=19968/27361 (73.0%) misses=7393
+  history turns [0, 1, 2, 3, 4, 5, 2, 3]
+thinking/role: calls=12 tokens=40816 hits=29696/39222 (75.7%) misses=9526
+thinking/dm: calls=11 tokens=7260 hits=4480/6961 (64.4%) misses=2481
+History verification passed offline.
+
+私有轨迹三段重演校验，仅展示验证结论
+Private replay and aggregate metrics match.
+
+第三阶段兼容性与旧证据计量
+pilot-01.json: calls=11 tokens=8255 hits=2304/7881 (29.2%) misses=5577
+pilot-02.json: calls=26 tokens=22719 hits=10368/21704 (47.8%) misses=11336
+life-03.json: calls=27 tokens=22326 hits=9856/21348 (46.2%) misses=11492
+life-04.json: calls=16 tokens=13961 hits=6400/13421 (47.7%) misses=7021
+life-05.json: calls=12 tokens=10069 hits=5632/9621 (58.5%) misses=3989
+life-06.json: calls=21 tokens=18562 hits=9984/17722 (56.3%) misses=7738
+Verified nine role sections, two local arrange results and a separate DM projection.
+matched classic: calls=22 tokens=7025 hits=1792/6758 (26.5%) misses=4966
+Evaluation: exact=23/24 pick=24/24 unchanged by second pass=24/24
+offline subset only: calls=23 tokens=20057 hits=8832/19115 (46.2%) misses=10283
+offline subset only: calls=13 tokens=12200 hits=5632/11687 (48.2%) misses=6055
+offline subset only: calls=11 tokens=9504 hits=5376/9065 (59.3%) misses=3689
+Rejected 8 altered sessions, an altered evaluation and offline --resume.
+Stage 3 including interrupted attempts: calls=196 tokens=147752 hits=72832/141237 (51.6%) misses=68405
+
+前两阶段兼容性与旧证据计量
+deepseek-01.json calls=16 tokens=4511 completed=0
+deepseek-02.json calls=16 tokens=4749 completed=2
+deepseek-03.json calls=16 tokens=4827 completed=6
+deepseek-04.json calls=16 tokens=4384 completed=2
+deepseek-05.json calls=16 tokens=4714 completed=4
+Recorded service totals: calls=80 tokens=23185
+semantic-evaluation.json exact=22/24 calls=24 tokens=9171
+semantic-order.json exact=10/10 calls=18 tokens=6272
+semantic-recall.json exact=5/6 calls=11 tokens=3477
+semantic-life-01 restored=0 new=12 role=24 dm=8 tokens=10459
+semantic-life-02 restored=12 new=8 role=16 dm=1 tokens=5247
+semantic-life-03 restored=0 new=12 role=20 dm=9 tokens=9341
+semantic-life-04 restored=12 new=8 role=14 dm=6 tokens=6934
+semantic-life-05 restored=20 new=1 role=1 dm=0 tokens=318
+semantic-life-06 restored=12 new=12 role=20 dm=8 tokens=9645
+Semantic evidence: calls=180 tokens=60864, 4 full replays, 5 tamper checks passed.
+Verified replay of runs 03 and 05, altered ledger rejection and offline round trip.
+
+程序集与源代码依赖
+Avls.Framework  Compile=17  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting
+Avls.Framework.Generators  Compile=2  PackageReference=0  Projects=-
+Avls.Hosting  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Kernel  Compile=45  PackageReference=0  Projects=-
+Avls.Life.Activity  Compile=16  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Agent  Compile=6  PackageReference=0  Projects=-
+Avls.Life.Body  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Commerce  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Conductor  Compile=8  PackageReference=0  Projects=Avls.Framework,Avls.Life.Mind,Avls.Life.Agent,Avls.Life.Dm
+Avls.Life.Dm  Compile=7  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity
+Avls.Life.Memory  Compile=2  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind
+Avls.Life.Messenger  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Mind  Compile=11  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Participation  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Activity
+Avls.Life.Transit  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.World  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity
+Avls.DeviceSimulation  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Life.Attention  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Health  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Perception  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Work  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.LifeCorePrototype  Compile=14  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Health,Avls.Life.Attention,Avls.Life.Work,Avls.Life.Perception
+Avls.MindLab  Compile=6  PackageReference=0  Projects=Avls.Framework,Avls.Life.Activity,Avls.Life.Mind,Avls.Life.Memory,Avls.Life.Dm,Avls.Life.Agent,Avls.Life.Conductor,Avls.Life.World,Avls.Life.Body,Avls.Life.Transit,Avls.Life.Commerce,Avls.Life.Messenger
+Avls.Benchmarks  Compile=3  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting,Avls.Framework
+Dependency checks passed.
+
+中文文档与手写源码
+Avls.Framework  XML=253
+Avls.Framework.Generators  XML=3
+Avls.Hosting  XML=40
+Avls.Kernel  XML=701
+Avls.Life.Activity  handwritten=16
+Avls.Life.Activity  XML=319
+Avls.Life.Agent  handwritten=6
+Avls.Life.Agent  XML=96
+Avls.Life.Body  handwritten=1
+Avls.Life.Body  XML=10
+Avls.Life.Commerce  handwritten=1
+Avls.Life.Commerce  XML=30
+Avls.Life.Conductor  handwritten=8
+Avls.Life.Conductor  XML=86
+Avls.Life.Dm  handwritten=7
+Avls.Life.Dm  XML=80
+Avls.Life.Memory  handwritten=2
+Avls.Life.Memory  XML=2
+Avls.Life.Messenger  handwritten=1
+Avls.Life.Messenger  XML=9
+Avls.Life.Mind  handwritten=11
+Avls.Life.Mind  XML=232
+Avls.Life.Participation  handwritten=1
+Avls.Life.Participation  XML=16
+Avls.Life.Transit  handwritten=1
+Avls.Life.Transit  XML=11
+Avls.Life.World  handwritten=1
+Avls.Life.World  XML=14
+Avls.DeviceSimulation  XML=108
+Avls.Life.Attention  XML=6
+Avls.Life.Health  XML=21
+Avls.Life.Perception  XML=3
+Avls.Life.Work  XML=11
+Avls.LifeCorePrototype  XML=289
+Avls.MindLab  handwritten=6
+Avls.MindLab  XML=12
+Avls.Benchmarks  XML=15
+Avls.Life.Activity.Tests  handwritten=20
+Avls.Life.Activity.Tests  XML=172
+Avls.Life.Mind.Tests  handwritten=23
+Avls.Life.Mind.Tests  XML=195
+Chinese XML, source headers and handbook structure passed.
+
+开发手册示例编译运行
+0 个警告
+    0 个错误
+
+已用时间 00:00:02.44
+dispatch_dev_doc
+execution_dev_doc
+framework_dev_doc
+framework_dev_doc
+framework_generators_dev_doc
+hosting_dev_doc
+3
+primitives_dev_doc
+10
+scheduling_dev_doc
+state_dev_doc
+0 7
+transactions_dev_doc
+batch_r41
+policy_r41
+1
+Committed
+activity
+stamp completed S1
+mind
+mind_memory
+mind_dm
+mind_agent
+mind_participation
+mind_environment
+mind_commerce
+mind_im
+mind_life_loop
+mind_motivation
+README
+
+设备模拟
+[Avls.DeviceSimulation:L06] Stop=Completed, Now=09:00:00, Rev=9, Commits=7, Temp=75.0C, Mode=Processing, Power=800/1000W, Processed=388.8, Maint=1, Wear=388.8 (Alerts=1)
+[Avls.DeviceSimulation:CaseD] OperatorExports(Run=3, Overheated=1, Recovered=3), ObserverExports=1, QueryStatus=Succeeded, RejectedScheduled=1
+
+生命原型
+[L01-L05] Health=20.0, Capacity=40->25, Progress=50.0, Mode=Paused, Requests=1
+[Case A] Visible=False, Emergency=True, Confirmed=True, Recovered=False, Progress=5
+[Case B] Profession=Unemployed, Consumed=1
+[Case C] Stale=Rejected, Location=Clinic, Health=80.0, Paused=True, Catch=1
+[R4] Checkpoint=09:01:00, Severe=09:01:30, Progress=1.5, Paused=True, Now=09:02:00, LateTool=Rejected
+[L07] EventCounts { Seconds = 70, Minutes = 168, Hours = 161, Days = 7, Recharges = 62 }
+[R4.1] Decisions=4, Meals=24, Rests=24, Sleeps=8
+
+无网络八轮探针
+模式 Offline，工具对话 False，新增 8 轮
+ 1  09:00:00  查看手机消息     Admitted → Running → Completed  余额 0 分
+ 2  09:00:05  回复这条消息「我看到消息了。」     Admitted → Completed → Completed  余额 0 分
+ 3  09:00:20  练习校对     Admitted → Running → Completed  余额 0 分
+ 4  09:03:35  做一份文字校对     Admitted → Running → Completed  余额 1200 分
+ 5  09:08:50  喝一口水     Admitted → Completed → Completed  余额 1200 分
+ 6  09:09:05  坐班车去共享工作室     Admitted → Accepted → Completed  余额 1200 分
+ 7  09:17:20  坐班车回住处     Admitted → Accepted → Completed  余额 1200 分
+ 8  09:24:35  先等等     Wait → Wait → Wait  余额 1200 分
+调用 0 次，其中 DM 0 次，共 0 tokens。
+
+独立进程重演，一次预热，七次计时。包含进程启动、模拟重建和逐段比对。不含网络，单位毫秒。
+deepseek.json  turns=10  steps=32  ms=[1038.9, 1578.3, 1372.0, 1052.7, 1010.7, 1387.2, 1147.0]  median_ms=1147.0
+deepseek-connection.json  turns=10  steps=35  ms=[1136.6, 1240.7, 1272.3, 1240.6, 1200.2, 1266.8, 1014.0]  median_ms=1240.6
+deepseek-narrow.json  turns=10  steps=33  ms=[1062.4, 908.5, 1015.7, 1043.1, 897.5, 891.4, 883.8]  median_ms=908.5
+
+新增 37 项测试，含全天与睡中交接新增的两组个人倾向对照
+01  Avls.Life.Mind.Tests.AppraisalTests.ClaimsAndUncertainOutcomesHaveNoReward(unknown: False)
+02  Avls.Life.Mind.Tests.AppraisalTests.ClaimsAndUncertainOutcomesHaveNoReward(unknown: True)
+03  Avls.Life.Mind.Tests.AppraisalTests.ExpectedSuccessLosesSurprise
+04  Avls.Life.Mind.Tests.AppraisalTests.FeedbackBelongsToItsOriginalOpportunity(code: "No", success: False)
+05  Avls.Life.Mind.Tests.AppraisalTests.FeedbackBelongsToItsOriginalOpportunity(code: "OK", success: True)
+06  Avls.Life.Mind.Tests.AppraisalTests.PersistentFeelingIsNotARepeatedShock
+07  Avls.Life.Mind.Tests.AppraisalTests.SatisfiedDriveCanWakeAgainWithoutRestoringOpportunity
+08  Avls.Life.Mind.Tests.AttentionCompetitionTests.ClarificationHoldsTheActualSubjectOfTheQuestion(replace: False)
+09  Avls.Life.Mind.Tests.AttentionCompetitionTests.ClarificationHoldsTheActualSubjectOfTheQuestion(replace: True)
+10  Avls.Life.Mind.Tests.AttentionCompetitionTests.CompareOverdueDeadlinesAcrossUnconsciousness(arrival: 569, first: "b")
+11  Avls.Life.Mind.Tests.AttentionCompetitionTests.CompareOverdueDeadlinesAcrossUnconsciousness(arrival: 571, first: "a")
+12  Avls.Life.Mind.Tests.AttentionCompetitionTests.EmotionCanNarrowButNeverGrantAwareness(reactivity: 0, width: 3)
+13  Avls.Life.Mind.Tests.AttentionCompetitionTests.EmotionCanNarrowButNeverGrantAwareness(reactivity: 100, width: 2)
+14  Avls.Life.Mind.Tests.AttentionCompetitionTests.InertiaDefersButCannotPreserveExpiredSignals(persistence: 0, lifetime: 300000001, delay: 0)
+15  Avls.Life.Mind.Tests.AttentionCompetitionTests.InertiaDefersButCannotPreserveExpiredSignals(persistence: 30, lifetime: 300000000, delay: -1)
+16  Avls.Life.Mind.Tests.AttentionCompetitionTests.InertiaDefersButCannotPreserveExpiredSignals(persistence: 30, lifetime: 300000001, delay: 30)
+17  Avls.Life.Mind.Tests.AttentionCompetitionTests.LeadHasHysteresisAndCanChange
+18  Avls.Life.Mind.Tests.AttentionCompetitionTests.OnlyTheActiveBoundStepCanDrawAttention(replace: False)
+19  Avls.Life.Mind.Tests.AttentionCompetitionTests.OnlyTheActiveBoundStepCanDrawAttention(replace: True)
+20  Avls.Life.Mind.Tests.AttentionCompetitionTests.ReleaseOfArousalCanFreeASlot(alive: False)
+21  Avls.Life.Mind.Tests.AttentionCompetitionTests.ReleaseOfArousalCanFreeASlot(alive: True)
+22  Avls.Life.Mind.Tests.AttentionCompetitionTests.StoppingTheClockCannotCauseAFreeReorientation(expires: False)
+23  Avls.Life.Mind.Tests.AttentionCompetitionTests.StoppingTheClockCannotCauseAFreeReorientation(expires: True)
+24  Avls.Life.Mind.Tests.AttentionCompetitionTests.UrgencyInvalidatesTheOldWindow
+25  Avls.Life.Mind.Tests.AutonomousLifeTests.FullDayKeepsTheSameSubjectiveTimeline(motivated: True)
+26  Avls.Life.Mind.Tests.AutonomousLifeTests.SettleDuringSleepAndPerceiveOnWaking(motivated: True)
+27  Avls.Life.Mind.Tests.MotivationTests.InvalidLinksCannotWriteDrives
+28  Avls.Life.Mind.Tests.MotivationTests.LostWindowDoesNotConsumeANeed
+29  Avls.Life.Mind.Tests.MotivationTests.NeedAloneWakesAtExactBoundaries(split: False)
+30  Avls.Life.Mind.Tests.MotivationTests.NeedAloneWakesAtExactBoundaries(split: True)
+31  Avls.Life.Mind.Tests.MotivationTests.OnlyAttendedAndAuthorizedToneAffectsThePerson
+32  Avls.Life.Mind.Tests.MotivationTests.SameEvidenceDifferentPriorities(reverse: False, left: 70, right: 82, winner: "b")
+33  Avls.Life.Mind.Tests.MotivationTests.SameEvidenceDifferentPriorities(reverse: False, left: 82, right: 70, winner: "a")
+34  Avls.Life.Mind.Tests.MotivationTests.SameEvidenceDifferentPriorities(reverse: False, left: 82, right: 96, winner: "b")
+35  Avls.Life.Mind.Tests.MotivationTests.SameEvidenceDifferentPriorities(reverse: True, left: 70, right: 82, winner: "b")
+36  Avls.Life.Mind.Tests.MotivationTests.SameEvidenceDifferentPriorities(reverse: True, left: 82, right: 70, winner: "a")
+37  Avls.Life.Mind.Tests.MotivationTests.SameEvidenceDifferentPriorities(reverse: True, left: 82, right: 96, winner: "b")

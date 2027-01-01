@@ -1,0 +1,8 @@
+[
+  {"Id":"recall-live-19","Input":{"Utterance":"既然刚做完一份文字校对，现在不渴精神也还行，先别急着去工作室——我决定先在这里再回想一下刚才那份校对有没有能改进的地方，准备下一份时更稳当。","HasWords":false,"Options":[{"Phrase":"练习校对","NeedsWords":false},{"Phrase":"做一份文字校对","NeedsWords":false},{"Phrase":"坐班车去共享工作室","NeedsWords":false}]},"Expected":{"Kind":"recall","Pick":0,"Sequence":null,"Cue":2}},
+  {"Id":"recall-object","Input":{"Utterance":"让我好好回想上次把车洗干净的时候发生过什么。","HasWords":false,"Options":[{"Phrase":"修理自行车","NeedsWords":false},{"Phrase":"给轮胎打气","NeedsWords":false},{"Phrase":"清洗自行车","NeedsWords":false}]},"Expected":{"Kind":"recall","Pick":0,"Sequence":null,"Cue":3}},
+  {"Id":"recall-permuted","Input":{"Utterance":"让我好好回想上次把车洗干净的时候发生过什么。","HasWords":false,"Options":[{"Phrase":"清洗自行车","NeedsWords":false},{"Phrase":"给轮胎打气","NeedsWords":false},{"Phrase":"修理自行车","NeedsWords":false}]},"Expected":{"Kind":"recall","Pick":0,"Sequence":null,"Cue":1}},
+  {"Id":"recall-out-of-view","Input":{"Utterance":"我想回忆小时候在海边看到的落日。","HasWords":false,"Options":[{"Phrase":"修理自行车","NeedsWords":false},{"Phrase":"给轮胎打气","NeedsWords":false},{"Phrase":"清洗自行车","NeedsWords":false}]},"Expected":{"Kind":"recall","Pick":0,"Sequence":null,"Cue":0}},
+  {"Id":"recall-general","Input":{"Utterance":"我想回想一下这几天的经历。","HasWords":false,"Options":[{"Phrase":"修理自行车","NeedsWords":false},{"Phrase":"给轮胎打气","NeedsWords":false},{"Phrase":"清洗自行车","NeedsWords":false}]},"Expected":{"Kind":"recall","Pick":0,"Sequence":null,"Cue":0}},
+  {"Id":"recall-empty","Input":{"Utterance":"先回想一下以前的事。","HasWords":false,"Options":[]},"Expected":{"Kind":"recall","Pick":0,"Sequence":null,"Cue":null}}
+]

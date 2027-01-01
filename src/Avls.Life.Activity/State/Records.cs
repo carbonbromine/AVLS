@@ -58,6 +58,8 @@ internal sealed record Window(long High, Entry[] Entries);
 /// <summary>每个运行实例将符号解析为自己的句柄，状态从不缓存在对象字段中。</summary>
 internal sealed class Store
 {
+    // 只把本区间确实占用的资源强度交给容量所有者。排队、暂停、被动会话不计入。
+    internal readonly StateRef<int> Workload = StateRef.Define("workload", 0);
     internal readonly StateRef<Book> Ledger = StateRef.Define<Book>("ledger", new(0, 0, 0, []));
     internal readonly Dictionary<string, StateRef<Window>> Windows = new(StringComparer.Ordinal);
     internal readonly Dictionary<string, StateRef<GrantView>> Views = new(StringComparer.Ordinal);
@@ -76,6 +78,7 @@ internal sealed class Store
     internal void Register(PluginBuilder builder)
     {
         builder.RegisterState(Ledger);
+        builder.RegisterState(Workload);
         foreach (var slot in _slots) builder.RegisterState(slot);
         foreach (var window in Windows.Values) builder.RegisterState(window);
         foreach (var (provider, view) in Views)

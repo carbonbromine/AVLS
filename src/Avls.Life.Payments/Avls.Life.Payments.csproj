@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Avls.Framework/Avls.Framework.csproj" />
+  </ItemGroup>
+</Project>

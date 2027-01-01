@@ -34,6 +34,7 @@ internal sealed partial class Production(int fault) : IAvlsPlugin
 {
     private static readonly StateRef<long> Total = StateRef.Define("total", 0L);
     private static readonly StateRef<long> Balance = StateRef.Define("balance", 100L);
+    internal TimeSpan CheckedAt { get; private set; }
     internal TransitionContext? Saved { get; private set; }
     internal IntervalContext? Interval { get; private set; }
 
@@ -54,6 +55,7 @@ internal sealed partial class Production(int fault) : IAvlsPlugin
         b.ValidateTransition(v =>
         {
             Saved = v;
+            CheckedAt = v.Now;
             if (v.Duration == TimeSpan.Zero)
             {
                 Assert.Empty(v.WrittenKeys);
@@ -104,6 +106,9 @@ public sealed class TransitionTests
         Assert.Equal(fault == 0 ? TimeSpan.FromSeconds(1) : TimeSpan.Zero, app.Now);
         Assert.Equal(fault == 0 ? 1 : 0, app.Revision);
         if (fault == 0) Assert.Equal(1, app.Client("audit").Query(new("production.read")).Result.GetInt64());
+        // 失败的转换仍在真实终点核对，回滚只能撤销发布，不能将校验凭据的时刻改回起点。
+        Assert.Equal(TimeSpan.FromSeconds(1), producer.CheckedAt);
+        Assert.Throws<InvalidOperationException>(() => producer.Saved!.Now);
         Assert.Throws<InvalidOperationException>(() => producer.Saved!.WrittenKeys);
         Assert.Throws<InvalidOperationException>(() => producer.Interval!.Duration);
     }

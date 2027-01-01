@@ -1,0 +1,2127 @@
+{
+  "Protocol": 12,
+  "Source": "DeepSeek",
+  "Minutes": 720,
+  "Rounds": 4,
+  "Start": "22:00:00",
+  "Delivery": "22:30:00",
+  "Parts": [
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "22:00:02",
+        "Target": "1.10:00:00",
+        "Steps": 2,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "22:00:00",
+            "Cause": "Urgent",
+            "Latest": {
+              "Turn": 1,
+              "Stage": "Proposed",
+              "ActivityId": 0,
+              "OperationKey": 0,
+              "Action": ""
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 1,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我迫切地想让身体舒服些。我心里有点闷。我有些紧绷，难以兼顾太多事。\n我现在注意到：不渴。现在不饿。困得快睁不开眼了。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我住在河畔的小镇。我在住处，现在是夜里，温度适宜，周围安静。木窗朝着内院。\n此刻我想得到的做法有：休息一会儿、躺下睡一觉、练习校对、仔细查看周围。\n我也可以先等等，或回想一下。",
+              "Intention": "我现在就躺下睡一觉，校对的事等醒了再说。",
+              "Interpretation": {
+                "Input": {
+                  "Utterance": "我现在就躺下睡一觉，校对的事等醒了再说。",
+                  "HasWords": false,
+                  "Options": [
+                    {
+                      "Phrase": "休息一会儿",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "躺下睡一觉",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "练习校对",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "仔细查看周围",
+                      "NeedsWords": false
+                    }
+                  ],
+                  "Clarifying": null
+                },
+                "Meaning": {
+                  "Kind": "now",
+                  "Pick": 2,
+                  "Sequence": null,
+                  "Cue": null
+                }
+              },
+              "Verifying": false
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 792020000000,
+          "Latest": {
+            "Turn": 1,
+            "Stage": "Proposed",
+            "ActivityId": 0,
+            "OperationKey": 0,
+            "Action": ""
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "",
+          "Mode": "empty",
+          "Recent": "",
+          "Memos": "",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "arrange",
+            "InputHash": "FE8D5C465784510C233BE2A3ED7E08CD276CC7AF4E4B588C28AAC11B4249CA91",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"困得睁不开眼，先睡；校对的事等醒了再说。\", \"edit\": \"start\", \"goal\": \"把身体照顾好，再慢慢攒点积蓄\", \"steps\": []}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1371,
+              "Prompt": 1264,
+              "Completion": 107,
+              "Hit": 896,
+              "Miss": 368,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [
+                "call_00_dlitYYRelAJd9OeBKlPm6208"
+              ],
+              "EmptyBody": "",
+              "Prior": {
+                "Turns": 0,
+                "Bytes": 0,
+                "Dropped": 0
+              },
+              "ReplyHash": "E760DE945C646A9F3E9E38A19A56BEEAA23C38DD7415E7851C64EA09F991E62B"
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "F1E6AFB6B657A68DB8E48F82776E3877697755F5E8F61628DE8E5C0FA5840F83",
+            "Tools": [],
+            "Text": "我现在就躺下睡一觉，校对的事等醒了再说。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1420,
+              "Prompt": 1406,
+              "Completion": 14,
+              "Hit": 1152,
+              "Miss": 254,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 0,
+                "Bytes": 0,
+                "Dropped": 0
+              },
+              "ReplyHash": "4623338024BD12842D2728AB58A9DC3E6DE39C4B1F41535A09AFC54F5C3CDA48"
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "9EF4EA3130F392D204E4D3DA8105D10E64C0593EE87D72682516695DE5158C17",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 2}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 863,
+              "Prompt": 814,
+              "Completion": 49,
+              "Hit": 512,
+              "Miss": 302,
+              "Reported": 1
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "park",
+            "Name": "河岸凉亭",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 0
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 20000000,
+        "AwakeTime": 20000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 1,
+        "At": 792000000000,
+        "Lead": "comfort",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 92,
+            "Strength": 92
+          },
+          {
+            "Key": "connection",
+            "Internal": 62,
+            "Felt": 0,
+            "Strength": 54
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 45,
+            "Felt": 0,
+            "Strength": 29
+          },
+          {
+            "Key": "growth",
+            "Internal": 60,
+            "Felt": 0,
+            "Strength": 46
+          },
+          {
+            "Key": "security",
+            "Internal": 68,
+            "Felt": 0,
+            "Strength": 62
+          }
+        ],
+        "Feeling": {
+          "Valence": -34,
+          "Arousal": 62,
+          "Control": 0
+        },
+        "Width": 3,
+        "Selected": [
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Urgent",
+            "Salience": 92,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 34,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 13,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          }
+        ],
+        "Voice": "我迫切地想让身体舒服些。我心里有点闷。我有些紧绷，难以兼顾太多事。"
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Journal": {
+        "Turn": 1,
+        "Memo": "困得睁不开眼，先睡；校对的事等醒了再说。",
+        "Goal": "把身体照顾好，再慢慢攒点积蓄",
+        "Remaining": [],
+        "Done": 0,
+        "Mode": "waiting",
+        "Outlook": null
+      },
+      "Habitat": {
+        "Started": 792000000000,
+        "Daylight": false,
+        "Climate": 0,
+        "Quiet": true,
+        "Grams": 0,
+        "Searched": [],
+        "Stocks": [
+          {
+            "Id": "bottle",
+            "Location": "home",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "bread",
+            "Location": "home",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": false,
+            "Discarded": 0
+          },
+          {
+            "Id": "fruit",
+            "Location": "park",
+            "Left": 3,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": false,
+            "Discarded": 0
+          },
+          {
+            "Id": "meal",
+            "Location": "studio",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "soup",
+            "Location": "studio",
+            "Left": 1,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "tap",
+            "Location": "park",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          }
+        ]
+      },
+      "Physiology": {
+        "State": {
+          "Water": 530960000000,
+          "Energy": 404980000000,
+          "PendingWater": 0,
+          "PendingEnergy": 0,
+          "Pressure": 567020000000,
+          "Strain": 0,
+          "IngestedWater": 0,
+          "IngestedEnergy": 0
+        },
+        "Capacity": {
+          "Points": 70,
+          "Left": true,
+          "Right": true,
+          "Awake": true,
+          "Swallow": true,
+          "Screen": true,
+          "Location": "home"
+        },
+        "Workload": 0,
+        "Resting": false
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "1.03:15:02.6666666",
+        "Target": "1.10:00:00",
+        "Steps": 15,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "22:00:02",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 2,
+              "Stage": "Admitted",
+              "ActivityId": 1,
+              "OperationKey": 0,
+              "Action": "sleep"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 2,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我迫切地想让身体舒服些。我心里有点闷。我有些紧绷，难以兼顾太多事。\n我现在注意到：不渴。现在不饿。困得快睁不开眼了。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n刚才，我说的是「我现在就躺下睡一觉，校对的事等醒了再说。」。我的意思是现在就做“躺下睡一觉”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n此刻我想得到的做法有：休息一会儿、躺下睡一觉、练习校对。\n我也可以先等等，或回想一下。",
+              "Intention": "确认这样做。",
+              "Interpretation": null,
+              "Verifying": true
+            }
+          },
+          {
+            "At": "22:00:02",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 2,
+              "Stage": "Completed",
+              "ActivityId": 1,
+              "OperationKey": 1,
+              "Action": "sleep"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 981026666666,
+          "Latest": {
+            "Turn": 2,
+            "Stage": "Completed",
+            "ActivityId": 1,
+            "OperationKey": 1,
+            "Action": "sleep"
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“把身体照顾好，再慢慢攒点积蓄”，已有0步得到完成反馈。只有目标，尚未安排步骤。遇到合适的做法时可重排余项。",
+          "Mode": "waiting",
+          "Recent": "不久前，我表达过「我现在就躺下睡一觉，校对的事等醒了再说。」。",
+          "Memos": "困得睁不开眼，先睡；校对的事等醒了再说。",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "6AAD1A2207C95AC85C116565EF9A9F2804CA0A2ACA016C30102FC528AEA95AEA",
+            "Tools": [],
+            "Text": "确认这样做。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1737,
+              "Prompt": 1734,
+              "Completion": 3,
+              "Hit": 1408,
+              "Miss": 326,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 1,
+                "Bytes": 1708,
+                "Dropped": 0
+              },
+              "ReplyHash": "3A36D5A1B768B52E3DA5D6157B31EB72BB7629B2905C6CDED814BAED179D3ED7"
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "park",
+            "Name": "河岸凉亭",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 0
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 189026666666,
+        "AwakeTime": 0,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 2,
+        "At": 792020000000,
+        "Lead": "comfort",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 92,
+            "Strength": 92
+          },
+          {
+            "Key": "connection",
+            "Internal": 62,
+            "Felt": 0,
+            "Strength": 54
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 45,
+            "Felt": 0,
+            "Strength": 29
+          },
+          {
+            "Key": "growth",
+            "Internal": 60,
+            "Felt": 0,
+            "Strength": 46
+          },
+          {
+            "Key": "security",
+            "Internal": 68,
+            "Felt": 0,
+            "Strength": 62
+          }
+        ],
+        "Feeling": {
+          "Valence": -34,
+          "Arousal": 62,
+          "Control": 0
+        },
+        "Width": 2,
+        "Selected": [
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Clarify",
+            "Salience": 92,
+            "Interest": 73,
+            "Commitment": 0,
+            "Continuity": 15,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 12,
+            "Novelty": 0
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Clarify",
+            "Salience": 55,
+            "Interest": 34,
+            "Commitment": 0,
+            "Continuity": 15,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 7,
+            "Novelty": 0
+          }
+        ],
+        "Voice": "我迫切地想让身体舒服些。我心里有点闷。我有些紧绷，难以兼顾太多事。"
+      },
+      "Projects": {
+        "Offered": [
+          "journal",
+          "sketch"
+        ],
+        "Finished": []
+      },
+      "Journal": {
+        "Turn": 2,
+        "Memo": "",
+        "Goal": "把身体照顾好，再慢慢攒点积蓄",
+        "Remaining": [],
+        "Done": 0,
+        "Mode": "waiting",
+        "Outlook": null
+      },
+      "Habitat": {
+        "Started": 792000000000,
+        "Daylight": false,
+        "Climate": 0,
+        "Quiet": true,
+        "Grams": 0,
+        "Searched": [],
+        "Stocks": [
+          {
+            "Id": "bottle",
+            "Location": "home",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "bread",
+            "Location": "home",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": false,
+            "Discarded": 0
+          },
+          {
+            "Id": "fruit",
+            "Location": "park",
+            "Left": 0,
+            "Used": 0,
+            "Lost": 3,
+            "Added": 0,
+            "Found": false,
+            "Discarded": 0
+          },
+          {
+            "Id": "meal",
+            "Location": "studio",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "soup",
+            "Location": "studio",
+            "Left": 0,
+            "Used": 0,
+            "Lost": 1,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "tap",
+            "Location": "park",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          }
+        ]
+      },
+      "Physiology": {
+        "State": {
+          "Water": 341953333334,
+          "Energy": 215973333334,
+          "PendingWater": 0,
+          "PendingEnergy": 0,
+          "Pressure": 2,
+          "Strain": 0,
+          "IngestedWater": 0,
+          "IngestedEnergy": 0
+        },
+        "Capacity": {
+          "Points": 100,
+          "Left": true,
+          "Right": true,
+          "Awake": true,
+          "Swallow": true,
+          "Screen": true,
+          "Location": "home"
+        },
+        "Workload": 0,
+        "Resting": false
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "1.03:15:04.6666666",
+        "Target": "1.10:00:00",
+        "Steps": 2,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "1.03:15:02.6666666",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 3,
+              "Stage": "Proposed",
+              "ActivityId": 0,
+              "OperationKey": 0,
+              "Action": ""
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 3,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。\n我现在注意到：这里有随身水壶，还剩2份，共700克。能解渴。\n我现在注意到：坐班车去共享工作室约需8分钟；坐车去河岸凉亭约需12分钟。\n我现在注意到：手边有个项目可以做，整理旅行手记，估计要投入16分钟。\n我记得约5小时前留下的反馈（现在可能已变）：我做完了“躺下睡一觉”这件事。\n此刻我想得到的做法有：喝一份壶里的水、带上随身水壶、坐班车去共享工作室、坐车去河岸凉亭、整理旅行手记。\n我也可以先等等，或回想一下。",
+              "Intention": "我先喝一份壶里的水，润润嗓子，再动手整理旅行手记。",
+              "Interpretation": {
+                "Input": {
+                  "Utterance": "我先喝一份壶里的水，润润嗓子，再动手整理旅行手记。",
+                  "HasWords": false,
+                  "Options": [
+                    {
+                      "Phrase": "喝一份壶里的水",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "带上随身水壶",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "坐班车去共享工作室",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "坐车去河岸凉亭",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "整理旅行手记",
+                      "NeedsWords": false
+                    }
+                  ],
+                  "Clarifying": null
+                },
+                "Meaning": {
+                  "Kind": "multiple",
+                  "Pick": 0,
+                  "Sequence": {
+                    "First": 1,
+                    "Then": 5
+                  },
+                  "Cue": null
+                }
+              },
+              "Verifying": false
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 981046666666,
+          "Latest": {
+            "Turn": 3,
+            "Stage": "Proposed",
+            "ActivityId": 0,
+            "OperationKey": 0,
+            "Action": ""
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“把身体照顾好，再慢慢攒点积蓄”，已有0步得到完成反馈。只有目标，尚未安排步骤。遇到合适的做法时可重排余项。",
+          "Mode": "waiting",
+          "Recent": "约5小时前，我表达过「我现在就躺下睡一觉，校对的事等醒了再说。」。\n约5小时前，我表达过「确认这样做。」。我做完了“躺下睡一觉”。",
+          "Memos": "困得睁不开眼，先睡；校对的事等醒了再说。",
+          "CanLookBack": false,
+          "Basis": "约5小时前，我做完了“躺下睡一觉”。"
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "arrange",
+            "InputHash": "9A614E1111009FB4FBE896472737BC931D3291BB7F99477CD32444CF922EF962",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"睡醒了，轻松些。先喝口水，再整理旅行手记，攒点钱。\", \"edit\": \"revise\", \"goal\": \"把身体照顾好，再慢慢攒点积蓄\", \"steps\": [1, 5], \"outlook\": \"睡一觉之后轻松了不少，原来我扛得住，只是得先顾好身体。攒钱的事慢慢来，不必一次全扛下。\"}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 2452,
+              "Prompt": 2288,
+              "Completion": 164,
+              "Hit": 1024,
+              "Miss": 1264,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [
+                "call_00_PbOsrcNCMJYe2DxgTuxv7725"
+              ],
+              "EmptyBody": "",
+              "Prior": {
+                "Turns": 2,
+                "Bytes": 3138,
+                "Dropped": 0
+              },
+              "ReplyHash": "5A571871744A146E66F3ED437A69AC10682D8A8AB5322131CA32859CF9CB0CEB"
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "arrange",
+            "InputHash": "2433AB6001A9B4C4B27499407E40348B90C49BDB856ECB09AB39CFCBA33E6272",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"睡醒了，轻松些。先喝口水，再整理旅行手记，攒点钱。\", \"edit\": \"revise\", \"goal\": \"\", \"steps\": [1, 5], \"outlook\": \"睡一觉之后轻松了不少，原来我扛得住，只是得先顾好身体。攒钱的事慢慢来，不必一次全扛下。\"}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 2715,
+              "Prompt": 2561,
+              "Completion": 154,
+              "Hit": 2304,
+              "Miss": 257,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [
+                "call_00_vzFq4SQ3yox7q17FX99U6412"
+              ],
+              "EmptyBody": "",
+              "Prior": {
+                "Turns": 2,
+                "Bytes": 3138,
+                "Dropped": 0
+              },
+              "ReplyHash": "D50751E8DE8DFCFB5D97916C76AEAB0523F9B40850D59FB8D76A034142959E83"
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "BDA8F909762E87F24D54A9904AFB82B090B5DF633DFF8E2EB799ABD2A30CFCE2",
+            "Tools": [],
+            "Text": "我先喝一份壶里的水，润润嗓子，再动手整理旅行手记。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 2780,
+              "Prompt": 2762,
+              "Completion": 18,
+              "Hit": 2560,
+              "Miss": 202,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 2,
+                "Bytes": 3138,
+                "Dropped": 0
+              },
+              "ReplyHash": "72022A21D96858125F02AB7094B8B5EB954D0DB18BB0E5F4B38837D7620226D4"
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "12EAF96F2A8D2D480E9A44C02622DE17D7EF11AD0B61370384CB5588CAE765A8",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"multiple\", \"pick\": 0}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 894,
+              "Prompt": 845,
+              "Completion": 49,
+              "Hit": 512,
+              "Miss": 333,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "none",
+            "InputHash": "C2F2E901CB979B989E8EB141C2B8F47460A7C3720DDAA9990C9AD3F9D67A5CBC",
+            "Tools": [],
+            "Text": "{\"kind\":\"multiple\",\"pick\":0}",
+            "Meter": {
+              "Calls": 1,
+              "Total": 618,
+              "Prompt": 609,
+              "Completion": 9,
+              "Hit": 256,
+              "Miss": 353,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "none",
+            "InputHash": "03A48AF040437426CD6AA3AE37C40960C65244EB033BDC75DA8BDC7C43A498D9",
+            "Tools": [],
+            "Text": "{\"first\":1,\"then\":5}",
+            "Meter": {
+              "Calls": 1,
+              "Total": 350,
+              "Prompt": 341,
+              "Completion": 9,
+              "Hit": 0,
+              "Miss": 341,
+              "Reported": 1
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "park",
+            "Name": "河岸凉亭",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 0
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 189046666666,
+        "AwakeTime": 20000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 3,
+        "At": 981026666666,
+        "Lead": "comfort",
+        "Rival": "security",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 92,
+            "Strength": 92
+          },
+          {
+            "Key": "connection",
+            "Internal": 100,
+            "Felt": 0,
+            "Strength": 88
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 100,
+            "Felt": 0,
+            "Strength": 65
+          },
+          {
+            "Key": "growth",
+            "Internal": 100,
+            "Felt": 0,
+            "Strength": 78
+          },
+          {
+            "Key": "security",
+            "Internal": 100,
+            "Felt": 0,
+            "Strength": 92
+          }
+        ],
+        "Feeling": {
+          "Valence": 29,
+          "Arousal": 12,
+          "Control": 24
+        },
+        "Width": 3,
+        "Selected": [
+          {
+            "Source": "world",
+            "Topic": "item_bottle",
+            "Priority": "Overdue",
+            "Salience": 48,
+            "Interest": 66,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 115
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Overdue",
+            "Salience": 30,
+            "Interest": 36,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 115
+          },
+          {
+            "Source": "projects",
+            "Topic": "journal",
+            "Priority": "Overdue",
+            "Salience": 55,
+            "Interest": 59,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 115
+          }
+        ],
+        "Voice": "我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。"
+      },
+      "Projects": {
+        "Offered": [
+          "journal",
+          "sketch"
+        ],
+        "Finished": []
+      },
+      "Journal": {
+        "Turn": 3,
+        "Memo": "睡醒了，轻松些。先喝口水，再整理旅行手记，攒点钱。",
+        "Goal": "把身体照顾好，再慢慢攒点积蓄",
+        "Remaining": [
+          "喝一份壶里的水",
+          "整理旅行手记"
+        ],
+        "Done": 0,
+        "Mode": "active",
+        "Outlook": {
+          "Turn": 3,
+          "At": 981026666666,
+          "Text": "睡一觉之后轻松了不少，原来我扛得住，只是得先顾好身体。攒钱的事慢慢来，不必一次全扛下。",
+          "ExperienceTurn": 2,
+          "Experience": "我做完了“躺下睡一觉”。"
+        }
+      },
+      "Habitat": {
+        "Started": 792000000000,
+        "Daylight": false,
+        "Climate": 0,
+        "Quiet": true,
+        "Grams": 0,
+        "Searched": [],
+        "Stocks": [
+          {
+            "Id": "bottle",
+            "Location": "home",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "bread",
+            "Location": "home",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": false,
+            "Discarded": 0
+          },
+          {
+            "Id": "fruit",
+            "Location": "park",
+            "Left": 0,
+            "Used": 0,
+            "Lost": 3,
+            "Added": 0,
+            "Found": false,
+            "Discarded": 0
+          },
+          {
+            "Id": "meal",
+            "Location": "studio",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "soup",
+            "Location": "studio",
+            "Left": 0,
+            "Used": 0,
+            "Lost": 1,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "tap",
+            "Location": "park",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          }
+        ]
+      },
+      "Physiology": {
+        "State": {
+          "Water": 341913333334,
+          "Energy": 215953333334,
+          "PendingWater": 0,
+          "PendingEnergy": 0,
+          "Pressure": 20000002,
+          "Strain": 0,
+          "IngestedWater": 0,
+          "IngestedEnergy": 0
+        },
+        "Capacity": {
+          "Points": 100,
+          "Left": true,
+          "Right": true,
+          "Awake": true,
+          "Swallow": true,
+          "Screen": true,
+          "Location": "home"
+        },
+        "Workload": 0,
+        "Resting": false
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "1.03:15:49.6666666",
+        "Target": "1.10:00:00",
+        "Steps": 9,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "1.03:15:04.6666666",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Admitted",
+              "ActivityId": 2,
+              "OperationKey": 0,
+              "Action": "consume"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 4,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。\n我现在注意到：这里有随身水壶，还剩2份，共700克。能解渴。\n我现在注意到：手边有个项目可以做，整理旅行手记，估计要投入16分钟。\n我现在注意到：坐班车去共享工作室约需8分钟；坐车去河岸凉亭约需12分钟。\n刚才，我说的是「我先喝一份壶里的水，润润嗓子，再动手整理旅行手记。」。我的意思是现在就做“喝一份壶里的水”，做完后只提醒我重新考虑“整理旅行手记”，到时另作决定吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n此刻我想得到的做法有：喝一份壶里的水、带上随身水壶、整理旅行手记、坐班车去共享工作室、坐车去河岸凉亭。\n我也可以先等等，或回想一下。",
+              "Intention": "确认这样做。",
+              "Interpretation": null,
+              "Verifying": true
+            }
+          },
+          {
+            "At": "1.03:15:04.6666666",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 2,
+              "OperationKey": 2,
+              "Action": "consume"
+            },
+            "Decision": null
+          },
+          {
+            "At": "1.03:15:24.6666666",
+            "Cause": "Reorient",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 2,
+              "OperationKey": 2,
+              "Action": "consume"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 0,
+              "FromTurn": 4,
+              "At": 981246666666,
+              "Cause": "Reorient",
+              "Pulse": {
+                "OperationKey": 2,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 200000000,
+                "Expected": 450000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "projects",
+                  "Topic": "sketch",
+                  "Priority": "Overdue",
+                  "Salience": 55,
+                  "Interest": 59,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 115
+                },
+                {
+                  "Source": "world",
+                  "Topic": "surroundings",
+                  "Priority": "Overdue",
+                  "Salience": 50,
+                  "Interest": 31,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                },
+                {
+                  "Source": "commerce",
+                  "Topic": "desk",
+                  "Priority": "Overdue",
+                  "Salience": 55,
+                  "Interest": 56,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 100
+                }
+              ],
+              "Feeling": {
+                "Valence": 29,
+                "Arousal": 12,
+                "Control": 24
+              },
+              "Voice": "“喝一份壶里的水”正在进行。已经投入20秒。估计还需投入25秒。",
+              "Progress": {
+                "Action": "喝一份壶里的水",
+                "LatestStart": null
+              }
+            }
+          },
+          {
+            "At": "1.03:15:44.6666666",
+            "Cause": "Reorient",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 2,
+              "OperationKey": 2,
+              "Action": "consume"
+            },
+            "Decision": null,
+            "Watch": {
+              "Turn": 0,
+              "FromTurn": 4,
+              "At": 981446666666,
+              "Cause": "Reorient",
+              "Pulse": {
+                "OperationKey": 2,
+                "Passive": false,
+                "Engaged": true,
+                "CanInterrupt": true,
+                "Effective": 400000000,
+                "Expected": 450000000
+              },
+              "Width": 3,
+              "Selected": [
+                {
+                  "Source": "im",
+                  "Topic": "alert",
+                  "Priority": "Overdue",
+                  "Salience": 80,
+                  "Interest": 59,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 0,
+                  "Emotion": 1,
+                  "Novelty": 115
+                },
+                {
+                  "Source": "body",
+                  "Topic": "feeling",
+                  "Priority": "Overdue",
+                  "Salience": 65,
+                  "Interest": 73,
+                  "Commitment": 0,
+                  "Continuity": 0,
+                  "Familiarity": 0,
+                  "History": 16,
+                  "Emotion": 1,
+                  "Novelty": 29
+                },
+                {
+                  "Source": "world",
+                  "Topic": "item_bottle",
+                  "Priority": "Normal",
+                  "Salience": 48,
+                  "Interest": 66,
+                  "Commitment": 32,
+                  "Continuity": 0,
+                  "Familiarity": 23,
+                  "History": 0,
+                  "Emotion": 0,
+                  "Novelty": 13
+                }
+              ],
+              "Feeling": {
+                "Valence": 35,
+                "Arousal": 27,
+                "Control": 24
+              },
+              "Voice": "“喝一份壶里的水”正在进行。已经投入40秒。估计还需投入5秒。",
+              "Progress": {
+                "Action": "喝一份壶里的水",
+                "LatestStart": null
+              }
+            }
+          },
+          {
+            "At": "1.03:15:49.6666666",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Completed",
+              "ActivityId": 2,
+              "OperationKey": 2,
+              "Action": "consume"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 981496666666,
+          "Latest": {
+            "Turn": 4,
+            "Stage": "Completed",
+            "ActivityId": 2,
+            "OperationKey": 2,
+            "Action": "consume"
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“把身体照顾好，再慢慢攒点积蓄”，已有0步得到完成反馈。计划进行中。余下依次是“喝一份壶里的水”、“整理旅行手记”。首步此刻可重新选择。",
+          "Mode": "active",
+          "Recent": "约5小时前，我表达过「我现在就躺下睡一觉，校对的事等醒了再说。」。\n约5小时前，我表达过「确认这样做。」。我做完了“躺下睡一觉”。\n不久前，我表达过「我先喝一份壶里的水，润润嗓子，再动手整理旅行手记。」。",
+          "Memos": "困得睁不开眼，先睡；校对的事等醒了再说。\n睡醒了，轻松些。先喝口水，再整理旅行手记，攒点钱。",
+          "CanLookBack": false,
+          "Outlook": "睡一觉之后轻松了不少，原来我扛得住，只是得先顾好身体。攒钱的事慢慢来，不必一次全扛下。"
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "36B513970EF8132B9B9E41518862CF22558E832FE1AA14779633A3FF45E74034",
+            "Tools": [],
+            "Text": "确认这样做。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 3226,
+              "Prompt": 3223,
+              "Completion": 3,
+              "Hit": 1664,
+              "Miss": 1559,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 3,
+                "Bytes": 7016,
+                "Dropped": 0
+              },
+              "ReplyHash": "3A36D5A1B768B52E3DA5D6157B31EB72BB7629B2905C6CDED814BAED179D3ED7"
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 0
+          },
+          {
+            "Id": "park",
+            "Name": "河岸凉亭",
+            "Water": 0
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 0
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 0,
+        "AwakeTime": 470000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 4,
+        "At": 981046666666,
+        "Lead": "comfort",
+        "Rival": "security",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 92,
+            "Strength": 92
+          },
+          {
+            "Key": "connection",
+            "Internal": 100,
+            "Felt": 0,
+            "Strength": 88
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 100,
+            "Felt": 0,
+            "Strength": 65
+          },
+          {
+            "Key": "growth",
+            "Internal": 100,
+            "Felt": 0,
+            "Strength": 78
+          },
+          {
+            "Key": "security",
+            "Internal": 100,
+            "Felt": 0,
+            "Strength": 92
+          }
+        ],
+        "Feeling": {
+          "Valence": 29,
+          "Arousal": 12,
+          "Control": 24
+        },
+        "Width": 3,
+        "Selected": [
+          {
+            "Source": "world",
+            "Topic": "item_bottle",
+            "Priority": "Clarify",
+            "Salience": 48,
+            "Interest": 66,
+            "Commitment": 32,
+            "Continuity": 15,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          },
+          {
+            "Source": "projects",
+            "Topic": "journal",
+            "Priority": "Clarify",
+            "Salience": 55,
+            "Interest": 59,
+            "Commitment": 0,
+            "Continuity": 15,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Clarify",
+            "Salience": 30,
+            "Interest": 36,
+            "Commitment": 0,
+            "Continuity": 15,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          }
+        ],
+        "Voice": "我迫切地想让身体舒服些，可我也想让以后的日子更有保障，有些拿不定主意。我觉得轻松了些。我觉得自己还应付得来。"
+      },
+      "Projects": {
+        "Offered": [
+          "journal",
+          "sketch"
+        ],
+        "Finished": []
+      },
+      "Journal": {
+        "Turn": 4,
+        "Memo": "",
+        "Goal": "把身体照顾好，再慢慢攒点积蓄",
+        "Remaining": [
+          "整理旅行手记"
+        ],
+        "Done": 1,
+        "Mode": "active",
+        "Outlook": {
+          "Turn": 3,
+          "At": 981026666666,
+          "Text": "睡一觉之后轻松了不少，原来我扛得住，只是得先顾好身体。攒钱的事慢慢来，不必一次全扛下。",
+          "ExperienceTurn": 2,
+          "Experience": "我做完了“躺下睡一觉”。"
+        }
+      },
+      "Habitat": {
+        "Started": 792000000000,
+        "Daylight": false,
+        "Climate": 0,
+        "Quiet": true,
+        "Grams": 0,
+        "Searched": [],
+        "Stocks": [
+          {
+            "Id": "bottle",
+            "Location": "home",
+            "Left": 1,
+            "Used": 1,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "bread",
+            "Location": "home",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": false,
+            "Discarded": 0
+          },
+          {
+            "Id": "fruit",
+            "Location": "park",
+            "Left": 0,
+            "Used": 0,
+            "Lost": 3,
+            "Added": 0,
+            "Found": false,
+            "Discarded": 0
+          },
+          {
+            "Id": "meal",
+            "Location": "studio",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "soup",
+            "Location": "studio",
+            "Left": 0,
+            "Used": 0,
+            "Lost": 1,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          },
+          {
+            "Id": "tap",
+            "Location": "park",
+            "Left": 2,
+            "Used": 0,
+            "Lost": 0,
+            "Added": 0,
+            "Found": true,
+            "Discarded": 0
+          }
+        ]
+      },
+      "Physiology": {
+        "State": {
+          "Water": 341013333334,
+          "Energy": 215503333334,
+          "PendingWater": 168000000000,
+          "PendingEnergy": 0,
+          "Pressure": 470000002,
+          "Strain": 0,
+          "IngestedWater": 280,
+          "IngestedEnergy": 0
+        },
+        "Capacity": {
+          "Points": 100,
+          "Left": true,
+          "Right": true,
+          "Awake": true,
+          "Swallow": true,
+          "Screen": true,
+          "Location": "home"
+        },
+        "Workload": 0,
+        "Resting": false
+      }
+    }
+  ],
+  "Role": {
+    "Calls": 7,
+    "Total": 15701,
+    "Prompt": 15238,
+    "Completion": 463,
+    "Hit": 11008,
+    "Miss": 4230,
+    "Reported": 7
+  },
+  "Meaning": {
+    "Calls": 4,
+    "Total": 2725,
+    "Prompt": 2609,
+    "Completion": 116,
+    "Hit": 1280,
+    "Miss": 1329,
+    "Reported": 4
+  },
+  "Jobs": [
+    {
+      "Id": "copy",
+      "Title": "文字校对",
+      "Skill": "校对",
+      "Minimum": 1,
+      "StudyMinutes": 3,
+      "WorkMinutes": 5,
+      "PayFen": 1200
+    }
+  ],
+  "Projects": [
+    {
+      "Id": "journal",
+      "Phrase": "整理旅行手记",
+      "Minutes": 16,
+      "AfterSeconds": 35,
+      "Salience": 55
+    },
+    {
+      "Id": "sketch",
+      "Phrase": "给速写上色",
+      "Minutes": 7,
+      "AfterSeconds": 160,
+      "Salience": 55
+    }
+  ],
+  "Perception": {
+    "Needs": [
+      {
+        "Key": "comfort",
+        "Wish": "让身体舒服些",
+        "Importance": 100,
+        "Initial": 0,
+        "Rise": null
+      },
+      {
+        "Key": "security",
+        "Wish": "让以后的日子更有保障",
+        "Importance": 92,
+        "Initial": 68,
+        "Rise": "08:00:00"
+      },
+      {
+        "Key": "connection",
+        "Wish": "和在意的人保持联系",
+        "Importance": 88,
+        "Initial": 62,
+        "Rise": "04:00:00"
+      },
+      {
+        "Key": "growth",
+        "Wish": "让自己有点长进",
+        "Importance": 78,
+        "Initial": 60,
+        "Rise": "06:00:00"
+      },
+      {
+        "Key": "curiosity",
+        "Wish": "接触一点新鲜事",
+        "Importance": 65,
+        "Initial": 45,
+        "Rise": "03:00:00"
+      }
+    ],
+    "Links": [
+      {
+        "Need": "comfort",
+        "Source": "body",
+        "Topic": "feeling",
+        "Relevance": 100,
+        "Option": null,
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "body",
+        "Topic": "feeling",
+        "Relevance": 90,
+        "Option": "rest",
+        "Relief": 0
+      },
+      {
+        "Need": "security",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 70,
+        "Option": null,
+        "Relief": 0
+      },
+      {
+        "Need": "security",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 100,
+        "Option": "work",
+        "Relief": 38
+      },
+      {
+        "Need": "growth",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 90,
+        "Option": "practice",
+        "Relief": 48
+      },
+      {
+        "Need": "connection",
+        "Source": "im",
+        "Topic": "alert",
+        "Relevance": 85,
+        "Option": "read",
+        "Relief": 10
+      },
+      {
+        "Need": "connection",
+        "Source": "im",
+        "Topic": "letter",
+        "Relevance": 100,
+        "Option": "reply",
+        "Relief": 45
+      },
+      {
+        "Need": "curiosity",
+        "Source": "transit",
+        "Topic": "routes",
+        "Relevance": 70,
+        "Option": "ride",
+        "Relief": 32
+      },
+      {
+        "Need": "growth",
+        "Source": "projects",
+        "Topic": "journal",
+        "Relevance": 95,
+        "Option": "advance",
+        "Relief": 36
+      },
+      {
+        "Need": "growth",
+        "Source": "projects",
+        "Topic": "sketch",
+        "Relevance": 95,
+        "Option": "advance",
+        "Relief": 36
+      },
+      {
+        "Need": "comfort",
+        "Source": "body",
+        "Topic": "feeling",
+        "Relevance": 90,
+        "Option": "sleep",
+        "Relief": 0
+      },
+      {
+        "Need": "curiosity",
+        "Source": "world",
+        "Topic": "surroundings",
+        "Relevance": 60,
+        "Option": "survey",
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "world",
+        "Topic": "item_bottle",
+        "Relevance": 90,
+        "Option": "consume",
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "world",
+        "Topic": "item_bread",
+        "Relevance": 90,
+        "Option": "consume",
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "world",
+        "Topic": "item_fruit",
+        "Relevance": 90,
+        "Option": "consume",
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "world",
+        "Topic": "item_meal",
+        "Relevance": 90,
+        "Option": "consume",
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "world",
+        "Topic": "item_soup",
+        "Relevance": 90,
+        "Option": "consume",
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "world",
+        "Topic": "item_tap",
+        "Relevance": 90,
+        "Option": "consume",
+        "Relief": 0
+      }
+    ],
+    "Breadth": 3,
+    "Persistence": 15,
+    "Reactivity": 75,
+    "During": {
+      "ReviewMinutes": 10,
+      "QuietSeconds": 20,
+      "Capacity": 3,
+      "RemindMinutes": 5
+    }
+  },
+  "Thinking": false,
+  "Environment": {
+    "World": {
+      "Start": "home",
+      "Places": [
+        {
+          "Id": "home",
+          "Name": "住处",
+          "Day": 0,
+          "Night": 0,
+          "Quiet": true,
+          "Description": "木窗朝着内院。"
+        },
+        {
+          "Id": "studio",
+          "Name": "共享工作室",
+          "Day": 1,
+          "Night": 0,
+          "Quiet": false,
+          "Description": "隔壁有机器运转的声音。"
+        },
+        {
+          "Id": "park",
+          "Name": "河岸凉亭",
+          "Day": 2,
+          "Night": -1,
+          "Quiet": true,
+          "Description": "石凳旁能听到流水。"
+        }
+      ],
+      "Goods": [
+        {
+          "Id": "bottle",
+          "Name": "随身水壶",
+          "Site": "home",
+          "Count": 2,
+          "Grams": 350,
+          "Water": 280,
+          "Energy": 0,
+          "Use": "喝一份壶里的水",
+          "Seconds": 45,
+          "Portable": true,
+          "Hidden": false,
+          "LifeMinutes": 0,
+          "RefillMinutes": 0
+        },
+        {
+          "Id": "bread",
+          "Name": "杂粮面包",
+          "Site": "home",
+          "Count": 2,
+          "Grams": 180,
+          "Water": 0,
+          "Energy": 320,
+          "Use": "吃一份杂粮面包",
+          "Seconds": 240,
+          "Portable": true,
+          "Hidden": true,
+          "LifeMinutes": 360,
+          "RefillMinutes": 0
+        },
+        {
+          "Id": "soup",
+          "Name": "热汤",
+          "Site": "studio",
+          "Count": 1,
+          "Grams": 450,
+          "Water": 140,
+          "Energy": 260,
+          "Use": "喝一碗热汤",
+          "Seconds": 300,
+          "Portable": false,
+          "Hidden": false,
+          "LifeMinutes": 100,
+          "RefillMinutes": 0
+        },
+        {
+          "Id": "meal",
+          "Name": "自助餐台",
+          "Site": "studio",
+          "Count": 2,
+          "Grams": 380,
+          "Water": 60,
+          "Energy": 360,
+          "Use": "在餐台吃一份简餐",
+          "Seconds": 600,
+          "Portable": false,
+          "Hidden": false,
+          "LifeMinutes": 0,
+          "RefillMinutes": 180,
+          "Hours": {
+            "Opens": 7,
+            "Closes": 20
+          }
+        },
+        {
+          "Id": "fruit",
+          "Name": "鲜梨",
+          "Site": "park",
+          "Count": 3,
+          "Grams": 220,
+          "Water": 140,
+          "Energy": 120,
+          "Use": "吃一个鲜梨",
+          "Seconds": 180,
+          "Portable": true,
+          "Hidden": true,
+          "LifeMinutes": 180,
+          "RefillMinutes": 0
+        },
+        {
+          "Id": "tap",
+          "Name": "过滤饮水机",
+          "Site": "park",
+          "Count": 2,
+          "Grams": 250,
+          "Water": 250,
+          "Energy": 0,
+          "Use": "在饮水机旁喝杯水",
+          "Seconds": 60,
+          "Portable": false,
+          "Hidden": false,
+          "LifeMinutes": 0,
+          "RefillMinutes": 30
+        }
+      ],
+      "BagGrams": 1200,
+      "SurveySeconds": 90,
+      "Dawn": 6,
+      "Dusk": 18,
+      "Background": "我住在河畔的小镇。"
+    },
+    "Body": {
+      "Water": 885,
+      "Energy": 675,
+      "Pressure": 945,
+      "Strain": 0
+    },
+    "Links": [
+      {
+        "Origin": "home",
+        "Destination": "studio",
+        "Phrase": "坐班车去共享工作室",
+        "Minutes": 8
+      },
+      {
+        "Origin": "studio",
+        "Destination": "home",
+        "Phrase": "坐班车回住处",
+        "Minutes": 7
+      },
+      {
+        "Origin": "home",
+        "Destination": "park",
+        "Phrase": "坐车去河岸凉亭",
+        "Minutes": 12
+      },
+      {
+        "Origin": "park",
+        "Destination": "home",
+        "Phrase": "从凉亭乘车回住处",
+        "Minutes": 10
+      },
+      {
+        "Origin": "studio",
+        "Destination": "park",
+        "Phrase": "从工作室乘车去河岸凉亭",
+        "Minutes": 6
+      },
+      {
+        "Origin": "park",
+        "Destination": "studio",
+        "Phrase": "从凉亭乘车去共享工作室",
+        "Minutes": 6
+      }
+    ],
+    "StartHour": 22,
+    "DeliverySeconds": 1800
+  }
+}

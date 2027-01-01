@@ -1,0 +1,58 @@
+TestResults/MindStage8/profiling/Perf.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><UseAppHost>false</UseAppHost></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../samples/Avls.MindLab/Avls.MindLab.csproj" />
+  </ItemGroup>
+</Project>
+
+TestResults/MindStage8/profiling/Program.cs
+// === 第七、八阶段离线运行对照，编译到仓库忽略的 TestResults
+using Avls.Framework;
+using Avls.Life.Commerce;
+using Avls.Life.Conductor;
+using Avls.Life.Mind;
+using Avls.MindLab;
+using System.Diagnostics;
+using System.Globalization;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+for (int i = -5; i < 30; i++)
+{
+    foreach (bool measured in (i % 2 == 0 ? new[] { true, false } : new[] { false, true }))
+    {
+        await using var app = LifeAssembly.Build(dryMinutes: 0, awakeMinutes: 0,
+            jobs: [new Job("bench", "文稿整理", "编辑", 0, 3, 5, 1200)],
+            profile: measured ? LifeAssembly.Intentional : LifeAssembly.PlanningOnly);
+        await app.StartAsync();
+        await LifeAssembly.OrientAsync(app);
+        var role = new Fixed();
+        await using var session = new MindSession(app, role);
+        var until = app.Now.Add(TimeSpan.FromMinutes(10)).Add(TimeSpan.FromSeconds(6));
+        var startBytes = GC.GetTotalAllocatedBytes(true);
+        var start = Stopwatch.GetTimestamp();
+        var run = await session.RunUntilAsync(until);
+        var elapsed = Stopwatch.GetElapsedTime(start);
+        var delta = GC.GetTotalAllocatedBytes(true) - startBytes;
+        var client = app.Client("director");
+        var wallet = client.Query(new("commerce.audit")).Result.ReadAs<Accounts>();
+        var p = client.Query(new("lc.mind.purpose")).Result.ReadAs<MindPurpose>();
+        var goal = p.Last!.Goals.Single(g => g.Need == "security");
+        if (run.Stop != LifeStop.Horizon || wallet.Balance != 2400 || wallet.Recent.Length != 2 ||
+            p.Experience.Single().Successes != 2 || measured && goal.Status != "Achieved")
+            throw new InvalidOperationException($"Unexpected {measured} {run.Stop} {wallet.Balance} {goal.Status}");
+        if (i >= 0) Console.WriteLine($"{i+1},{(measured?4:3)},{run.Turns},{run.Steps},{elapsed.TotalMilliseconds:F3},{delta},{wallet.Balance},{goal.Status}");
+    }
+}
+
+sealed class Fixed : ICharacter
+{
+    private int attempts;
+    public Task<string> DecideAsync(string experience, CancellationToken cancellation)
+    {
+        var last = experience.Split('\n').LastOrDefault(s => s.StartsWith("此刻我想得到的做法有", StringComparison.Ordinal));
+        var work = attempts < 2 && last?.Contains("做一份文稿整理", StringComparison.Ordinal) == true;
+        if (work) attempts++;
+        return Task.FromResult(work ? "做一份文稿整理" : "先等等");
+    }
+}

@@ -1,0 +1,20 @@
+{
+  "Role": {
+    "Calls": 6,
+    "Total": 59138,
+    "Prompt": 58889,
+    "Completion": 249,
+    "Hit": 57088,
+    "Miss": 1801,
+    "Reported": 6
+  },
+  "Meaning": {
+    "Calls": 3,
+    "Total": 2504,
+    "Prompt": 2397,
+    "Completion": 107,
+    "Hit": 1792,
+    "Miss": 605,
+    "Reported": 3
+  }
+}

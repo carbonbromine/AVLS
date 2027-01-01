@@ -810,6 +810,38 @@ public sealed partial class BoundedKernelHost : IDisposable
     public Task<AdvanceReceipt> AdvanceToAsync(LogicalInstant target, CancellationToken ct) =>
         AdvanceToAsync(target, maxSteps: null, maxCommits: null, ct);
 
+    /// <summary>仅在起始版本未变时登记一次单步。适用于依据已提交查询选择推进上界的受信应用。</summary>
+    /// <param name="target">本次绝对推进上界。</param>
+    /// <param name="expectedRevision">调用者所依据的已发布版本。</param>
+    /// <param name="ct">取消等待安全点或尚未认领的推进。</param>
+    /// <returns>版本变化时返回空且未登记请求，其他情况返回原单步的有限回执。</returns>
+    /// <remarks>在切片门内比较并登记。之后若有新的接纳提交，会先用掉唯一提交名额，不能再跨过时间边界。</remarks>
+    /// <exception cref="InvalidOperationException">在回调内重入，或已有活跃推进请求。</exception>
+    /// <exception cref="ArgumentOutOfRangeException">版本一致但目标早于当前时刻。</exception>
+    /// <exception cref="OperationCanceledException">等待被取消，已认领工作仍可提交。</exception>
+    public Task<AdvanceReceipt?> TryAdvanceOneAsync(LogicalInstant target, Revision expectedRevision,
+        CancellationToken ct = default)
+    {
+        _lease.EnsureOutsideCallback();
+        return RegisterAtRevisionAsync(target, expectedRevision, ct);
+    }
+
+    private async Task<AdvanceReceipt?> RegisterAtRevisionAsync(LogicalInstant target, Revision expected, CancellationToken ct)
+    {
+        Task<AdvanceReceipt> pending;
+        await _sliceGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            // 同一安全点排除“检查之后、请求登记之前”完成的旧单步。关闭和故障仍由普通入口分类。
+            if (!IsHostOrRuntimeClosed() && _lease.Status == RuntimeStatus.Running && _lease.Revision != expected)
+                return null;
+            pending = AdvanceToAsync(target, maxSteps: 1, maxCommits: 1, ct: ct);
+        }
+        finally { _sliceGate.Release(); }
+        // 真正执行必须重新取得切片门。不能持门等待请求完成。
+        return await pending.ConfigureAwait(false);
+    }
+
     /// <summary>
     /// 在调用线程上确定性地执行单个宿主调度切片（先有界排空外部请求，再步进并在每步后检测新输入），
     /// 主要用于 <c>autoDrive: false</c> 模式下的确定性时序验证。

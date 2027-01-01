@@ -74,7 +74,12 @@ public sealed record ResultRule(string Code, Effect Effect);
 public sealed record ActionSpec(string Key, string Command, Mode[] Modes, ResultRule[] Rules, int Priority = 0,
     string? TargetField = null, string? FeeField = null, string KeyField = "operationKey",
     string StatusPath = "status", string? IdPath = null, string[]? Outputs = null, string[]? Inputs = null,
-    string? CheckQuery = null, string[]? Controllers = null, string Version = "1.0");
+    string? CheckQuery = null, string[]? Controllers = null, string Version = "1.0")
+{
+    /// <summary>由同一业务提供者实现的主动结束入口。只接受会话号和原尝试键。</summary>
+    /// <value>提供者内的本地命令名。缺省时即使可让出容量，也不能要求放弃已开始的业务。</value>
+    public string? InterruptCommand { get; init; }
+}
 
 /// <summary>已经冻结的动作定义。只有 SDK 可建立桥接，业务作者提供普通传输类型。</summary>
 /// <remarks>输入和结果在装配时按结构核对。运行中只使用清单内的名称与版本，不接受调用者指定类型。</remarks>

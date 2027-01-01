@@ -1,0 +1,149 @@
+[
+  {
+    "Segment": "ferry-b",
+    "Group": "ferry",
+    "Before": 0,
+    "Through": 10,
+    "Reason": "Incomplete InvalidReply",
+    "Measured": {
+      "liu": {
+        "role": {
+          "Calls": 14,
+          "Reported": 14,
+          "Prompt": 55539,
+          "Completion": 690,
+          "Total": 56229,
+          "Hit": 37248,
+          "Miss": 18291
+        },
+        "dm": {
+          "Calls": 7,
+          "Reported": 7,
+          "Prompt": 4873,
+          "Completion": 223,
+          "Total": 5096,
+          "Hit": 3456,
+          "Miss": 1417
+        }
+      },
+      "lu": {
+        "role": {
+          "Calls": 15,
+          "Reported": 15,
+          "Prompt": 62022,
+          "Completion": 882,
+          "Total": 62904,
+          "Hit": 42240,
+          "Miss": 19782
+        },
+        "dm": {
+          "Calls": 7,
+          "Reported": 7,
+          "Prompt": 4934,
+          "Completion": 224,
+          "Total": 5158,
+          "Hit": 3456,
+          "Miss": 1478
+        }
+      }
+    }
+  },
+  {
+    "Segment": "ferry-c",
+    "Group": "ferry",
+    "Before": 10,
+    "Through": 10,
+    "Reason": "Incomplete InvalidReply",
+    "Measured": {
+      "liu": {
+        "role": {
+          "Calls": 1,
+          "Reported": 1,
+          "Prompt": 7158,
+          "Completion": 3,
+          "Total": 7161,
+          "Hit": 6912,
+          "Miss": 246
+        },
+        "dm": {
+          "Calls": 0,
+          "Reported": 0,
+          "Prompt": 0,
+          "Completion": 0,
+          "Total": 0,
+          "Hit": 0,
+          "Miss": 0
+        }
+      },
+      "lu": {
+        "role": {
+          "Calls": 2,
+          "Reported": 2,
+          "Prompt": 11986,
+          "Completion": 148,
+          "Total": 12134,
+          "Hit": 11648,
+          "Miss": 338
+        },
+        "dm": {
+          "Calls": 0,
+          "Reported": 0,
+          "Prompt": 0,
+          "Completion": 0,
+          "Total": 0,
+          "Hit": 0,
+          "Miss": 0
+        }
+      }
+    }
+  },
+  {
+    "Segment": "stalls-4",
+    "Group": "stalls",
+    "Before": 24,
+    "Through": 31,
+    "Reason": "Incomplete InvalidReply",
+    "Measured": {
+      "ming": {
+        "role": {
+          "Calls": 12,
+          "Reported": 12,
+          "Prompt": 114270,
+          "Completion": 732,
+          "Total": 115002,
+          "Hit": 94208,
+          "Miss": 20062
+        },
+        "dm": {
+          "Calls": 9,
+          "Reported": 9,
+          "Prompt": 6499,
+          "Completion": 322,
+          "Total": 6821,
+          "Hit": 4608,
+          "Miss": 1891
+        }
+      },
+      "shan": {
+        "role": {
+          "Calls": 2,
+          "Reported": 2,
+          "Prompt": 21949,
+          "Completion": 289,
+          "Total": 22238,
+          "Hit": 20096,
+          "Miss": 1853
+        },
+        "dm": {
+          "Calls": 0,
+          "Reported": 0,
+          "Prompt": 0,
+          "Completion": 0,
+          "Total": 0,
+          "Hit": 0,
+          "Miss": 0
+        }
+      }
+    }
+  }
+]

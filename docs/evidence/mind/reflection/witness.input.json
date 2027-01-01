@@ -1,0 +1,179 @@
+{
+  "Needs": [
+    {
+      "Key": "comfort",
+      "Wish": "让身体舒服些",
+      "Importance": 100,
+      "Initial": 0,
+      "Rise": null
+    },
+    {
+      "Key": "security",
+      "Wish": "让以后的日子更有保障",
+      "Importance": 92,
+      "Initial": 68,
+      "Rise": "08:00:00"
+    },
+    {
+      "Key": "connection",
+      "Wish": "和在意的人保持联系",
+      "Importance": 100,
+      "Initial": 96,
+      "Rise": "04:00:00"
+    },
+    {
+      "Key": "growth",
+      "Wish": "让自己有点长进",
+      "Importance": 100,
+      "Initial": 79,
+      "Rise": "06:00:00"
+    },
+    {
+      "Key": "curiosity",
+      "Wish": "接触一点新鲜事",
+      "Importance": 100,
+      "Initial": 94,
+      "Rise": "03:00:00"
+    }
+  ],
+  "Links": [
+    {
+      "Need": "comfort",
+      "Source": "body",
+      "Topic": "feeling",
+      "Relevance": 100,
+      "Option": null,
+      "Relief": 0
+    },
+    {
+      "Need": "comfort",
+      "Source": "body",
+      "Topic": "feeling",
+      "Relevance": 90,
+      "Option": "rest",
+      "Relief": 0
+    },
+    {
+      "Need": "comfort",
+      "Source": "world",
+      "Topic": "surroundings",
+      "Relevance": 95,
+      "Option": "drink",
+      "Relief": 0
+    },
+    {
+      "Need": "security",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Relevance": 70,
+      "Option": null,
+      "Relief": 0
+    },
+    {
+      "Need": "security",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Relevance": 100,
+      "Option": "work",
+      "Relief": 0
+    },
+    {
+      "Need": "growth",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Relevance": 90,
+      "Option": "practice",
+      "Relief": 48
+    },
+    {
+      "Need": "connection",
+      "Source": "im",
+      "Topic": "alert",
+      "Relevance": 85,
+      "Option": "read",
+      "Relief": 10
+    },
+    {
+      "Need": "connection",
+      "Source": "im",
+      "Topic": "letter",
+      "Relevance": 100,
+      "Option": "reply",
+      "Relief": 45
+    },
+    {
+      "Need": "curiosity",
+      "Source": "transit",
+      "Topic": "routes",
+      "Relevance": 70,
+      "Option": "ride",
+      "Relief": 32
+    },
+    {
+      "Need": "growth",
+      "Source": "projects",
+      "Topic": "journal",
+      "Relevance": 95,
+      "Option": "advance",
+      "Relief": 36
+    },
+    {
+      "Need": "curiosity",
+      "Source": "projects",
+      "Topic": "sketch",
+      "Relevance": 100,
+      "Option": "advance",
+      "Relief": 36
+    }
+  ],
+  "Breadth": 4,
+  "Persistence": 15,
+  "Reactivity": 75,
+  "Planning": {
+    "FormAt": 50,
+    "SettleAt": 24,
+    "ReviewMinutes": 360,
+    "HorizonDays": 14,
+    "PracticeMinutes": 30,
+    "MemoryDays": 30
+  },
+  "Criteria": [
+    {
+      "Need": "security",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Metric": "balance_fen",
+      "Label": "可用余额",
+      "Unit": "元",
+      "Baseline": 0,
+      "Target": 2400,
+      "FullRelief": 70,
+      "Decimals": 2,
+      "TimeWeight": 24
+    }
+  ],
+  "Engagement": {
+    "ReviewMinutes": 10,
+    "QuietSeconds": 20,
+    "SwitchCost": 3,
+    "Margin": 3,
+    "RetryMinutes": 3,
+    "Resumption": {
+      "RemindMinutes": 5,
+      "ReentryCost": 2,
+      "BufferSeconds": 30,
+      "Portfolio": {
+        "Capacity": 3,
+        "RecallWidth": 2,
+        "RetentionMinutes": 20,
+        "RecallThreshold": 35
+      }
+    }
+  },
+  "Reflection": {
+    "MemoryDays": 14,
+    "MinimumSamples": 2,
+    "Adaptation": 0,
+    "Optimism": 0
+  }
+}

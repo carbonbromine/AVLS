@@ -1,0 +1,150 @@
+2026-12-29 | .NET 9.0.311 | Release | test-activity 3d97af6 + working tree
+Avls.Kernel.Tests passed=208 failed=0 skipped=0
+Avls.Framework.Generators.Tests passed=26 failed=0 skipped=0
+Avls.Framework.Tests passed=96 failed=0 skipped=0
+Avls.Life.Activity.Tests passed=122 failed=0 skipped=0
+Avls.Life.Mind.Tests passed=41 failed=0 skipped=0
+total=493 failed=0 skipped=0
+
+device.txt
+[Avls.DeviceSimulation:L06] Stop=Completed, Now=09:00:00, Rev=9, Commits=7, Temp=75.0C, Mode=Processing, Power=800/1000W, Processed=388.8, Maint=1, Wear=388.8 (Alerts=1)
+[Avls.DeviceSimulation:CaseD] OperatorExports(Run=3, Overheated=1, Recovered=3), ObserverExports=1, QueryStatus=Succeeded, RejectedScheduled=1
+
+life.txt
+[R4] Checkpoint=09:01:00, Severe=09:01:30, Progress=1.5, Paused=True, Now=09:02:00, LateTool=Rejected
+[L07] EventCounts { Seconds = 70, Minutes = 168, Hours = 161, Days = 7, Recharges = 62 }
+[R4.1] Decisions=4, Meals=24, Rests=24, Sleeps=8
+
+xml.txt
+Avls.Framework  XML=250
+Avls.Framework.Generators  XML=3
+Avls.Hosting  XML=39
+Avls.Kernel  XML=701
+Avls.Life.Activity  handwritten=16
+Avls.Life.Activity  XML=319
+Avls.Life.Agent  handwritten=2
+Avls.Life.Agent  XML=14
+Avls.Life.Body  handwritten=1
+Avls.Life.Body  XML=10
+Avls.Life.Commerce  handwritten=1
+Avls.Life.Commerce  XML=30
+Avls.Life.Conductor  handwritten=1
+Avls.Life.Conductor  XML=11
+Avls.Life.Dm  handwritten=3
+Avls.Life.Dm  XML=18
+Avls.Life.Memory  handwritten=1
+Avls.Life.Memory  XML=2
+Avls.Life.Messenger  handwritten=1
+Avls.Life.Messenger  XML=9
+Avls.Life.Mind  handwritten=3
+Avls.Life.Mind  XML=60
+Avls.Life.Participation  handwritten=1
+Avls.Life.Participation  XML=16
+Avls.Life.Transit  handwritten=1
+Avls.Life.Transit  XML=11
+Avls.Life.World  handwritten=1
+Avls.Life.World  XML=14
+Avls.DeviceSimulation  XML=108
+Avls.Life.Attention  XML=6
+Avls.Life.Health  XML=21
+Avls.Life.Perception  XML=3
+Avls.Life.Work  XML=11
+Avls.LifeCorePrototype  XML=289
+Avls.MindLab  handwritten=2
+Avls.MindLab  XML=5
+Avls.Benchmarks  XML=15
+Avls.Life.Activity.Tests  handwritten=20
+Avls.Life.Activity.Tests  XML=172
+Avls.Life.Mind.Tests  handwritten=4
+Avls.Life.Mind.Tests  XML=40
+Chinese XML, source headers and handbook structure passed.
+
+deps.txt
+Avls.Framework  Compile=17  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting
+Avls.Framework.Generators  Compile=2  PackageReference=0  Projects=-
+Avls.Hosting  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Kernel  Compile=45  PackageReference=0  Projects=-
+Avls.Life.Activity  Compile=16  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Agent  Compile=2  PackageReference=0  Projects=-
+Avls.Life.Body  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Commerce  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Conductor  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Life.Mind,Avls.Life.Agent,Avls.Life.Dm
+Avls.Life.Dm  Compile=3  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity
+Avls.Life.Memory  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind
+Avls.Life.Messenger  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.Mind  Compile=3  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Participation  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Activity
+Avls.Life.Transit  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity,Avls.Life.Participation
+Avls.Life.World  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Mind,Avls.Life.Activity
+Avls.DeviceSimulation  Compile=3  PackageReference=0  Projects=Avls.Kernel
+Avls.Life.Attention  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Health  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Perception  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.Life.Work  Compile=1  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators
+Avls.LifeCorePrototype  Compile=14  PackageReference=0  Projects=Avls.Framework,Avls.Framework.Generators,Avls.Life.Health,Avls.Life.Attention,Avls.Life.Work,Avls.Life.Perception
+Avls.MindLab  Compile=2  PackageReference=0  Projects=Avls.Framework,Avls.Life.Activity,Avls.Life.Mind,Avls.Life.Memory,Avls.Life.Dm,Avls.Life.Agent,Avls.Life.Conductor,Avls.Life.World,Avls.Life.Body,Avls.Life.Transit,Avls.Life.Commerce,Avls.Life.Messenger
+Avls.Benchmarks  Compile=3  PackageReference=0  Projects=Avls.Kernel,Avls.Hosting,Avls.Framework
+Dependency checks passed.
+
+examples.txt
+mind
+mind_memory
+mind_dm
+mind_agent
+mind_participation
+mind_environment
+mind_commerce
+mind_im
+README
+
+replays.txt
+deepseek-01.json calls=16 tokens=4511 completed=0
+deepseek-02.json calls=16 tokens=4749 completed=2
+deepseek-03.json calls=16 tokens=4827 completed=6
+deepseek-04.json calls=16 tokens=4384 completed=2
+deepseek-05.json calls=16 tokens=4714 completed=4
+Recorded service totals: calls=80 tokens=23185
+Verified replay of runs 03 and 05, altered ledger rejection and offline round trip.
+
+Mind tests
+Avls.Life.Mind.Tests.AgentTests.AmbiguityAndVigilance
+Avls.Life.Mind.Tests.AgentTests.CloseCannotSubmitLateText
+Avls.Life.Mind.Tests.AgentTests.InvalidReplyBudget
+Avls.Life.Mind.Tests.AgentTests.LanguageOnlyAndNoDraftLeak
+Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "{\"action\":\"touch\",\"target\":\"origin\"}")
+Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "如果能碰一下就好了")
+Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "我不想碰一下")
+Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "我先去月球")
+Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "我决定碰一下？")
+Avls.Life.Mind.Tests.AgentTests.NoSubstringFallback(utterance: "碰一下再离开")
+Avls.Life.Mind.Tests.AgentTests.RecoveryUsesIssuedWork(history: 0)
+Avls.Life.Mind.Tests.AgentTests.RecoveryUsesIssuedWork(history: 256)
+Avls.Life.Mind.Tests.AgentTests.ResponseEnvelope
+Avls.Life.Mind.Tests.AgentTests.SingleFlightAndLateResponse
+Avls.Life.Mind.Tests.BoundaryTests.AdmissionIsNotAnEffect
+Avls.Life.Mind.Tests.BoundaryTests.BoundedReplayAndStrongDistraction
+Avls.Life.Mind.Tests.BoundaryTests.ChangedAfterAdmissionBeforeClaim
+Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "decline", expected: 0)
+Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "replaced", expected: 0)
+Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "same", expected: 1)
+Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "timeout", expected: 0)
+Avls.Life.Mind.Tests.BoundaryTests.ClarificationIsNotAuthority(change: "unavailable", expected: 0)
+Avls.Life.Mind.Tests.BoundaryTests.DeliberateRecallAndForgetting
+Avls.Life.Mind.Tests.BoundaryTests.GrantsAndProvenance
+Avls.Life.Mind.Tests.BoundaryTests.LocalSupersessionAndWithdrawal
+Avls.Life.Mind.Tests.BoundaryTests.MemoryCannotAuthorize
+Avls.Life.Mind.Tests.BoundaryTests.RejectionAndUnknown(code: "No", stage: "Declined")
+Avls.Life.Mind.Tests.BoundaryTests.RejectionAndUnknown(code: "Unknown", stage: "Unconfirmed")
+Avls.Life.Mind.Tests.BoundaryTests.RollbackAndExpiry
+Avls.Life.Mind.Tests.LifeTests.BlockedStartDoesNotTrapTheOnlyDecision
+Avls.Life.Mind.Tests.LifeTests.EarnedNotPromised
+Avls.Life.Mind.Tests.LifeTests.EditDuringReading
+Avls.Life.Mind.Tests.LifeTests.EightDaysWithoutDecisions
+Avls.Life.Mind.Tests.LifeTests.InterruptedStudyCannotGrantSkill
+Avls.Life.Mind.Tests.LifeTests.LiveLanguageRegression
+Avls.Life.Mind.Tests.LifeTests.LocationHasOneOwner
+Avls.Life.Mind.Tests.LifeTests.NoticeReadThenAnswer
+Avls.Life.Mind.Tests.LifeTests.PartitionIndependentAndOffline
+Avls.Life.Mind.Tests.LifeTests.QualifiedExpressionNeedsAnotherDecision
+Avls.Life.Mind.Tests.LifeTests.RestRequiresARealInterval
+Avls.Life.Mind.Tests.LifeTests.WaterAndCapacity

@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+
+  <!-- 在无桌面会话或受控 CI 环境中强制 VSTest 回退使用系统签名 dotnet.exe 承载 testhost.dll，避免 testhost.exe 初始化异常 -->
+  <Target Name="PreferDotnetHostForTestHost" AfterTargets="Build">
+    <Delete Files="$(OutputPath)testhost.exe" Condition="Exists('$(OutputPath)testhost.exe')" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <!-- 独立语义服务的公开模拟样本。只读原始输入和分类，业务结果由真实插件另行验证。 -->
+    <None Include="../../docs/evidence/mind/semantic-order.json" Link="evidence/semantic-order.json"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/evidence/mind/semantic-life-06.json;../../docs/evidence/mind/semantic-recall.json"
+          Link="evidence/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/evidence/mind/agent/evaluation.json" Link="evidence/agent-evaluation.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Avls.Life.Mind/Avls.Life.Mind.csproj" />
+    <ProjectReference Include="../../samples/Avls.MindLab/Avls.MindLab.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Memory/Avls.Life.Memory.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Dm/Avls.Life.Dm.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Agent/Avls.Life.Agent.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Conductor/Avls.Life.Conductor.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Body/Avls.Life.Body.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Society/Avls.Life.Society.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.World/Avls.Life.World.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Commerce/Avls.Life.Commerce.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Projects/Avls.Life.Projects.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Messenger/Avls.Life.Messenger.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Transit/Avls.Life.Transit.csproj" />
+    <ProjectReference Include="../../src/Avls.Life.Activity/Avls.Life.Activity.csproj" />
+    <ProjectReference Include="../../src/Avls.Framework/Avls.Framework.csproj" />
+    <ProjectReference Include="../../src/Avls.Framework.Generators/Avls.Framework.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

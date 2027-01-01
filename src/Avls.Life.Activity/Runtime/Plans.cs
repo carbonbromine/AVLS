@@ -138,6 +138,14 @@ internal sealed partial class Engine
         // 1. 对等待选择、被动单据和待核对事项只允许撤回，防止恢复时变相重发。
         switch (request.Operation)
         {
+            case Control.Interrupt:
+            case Control.ReleasePaused:
+                var participation = Participation(ctx, p);
+                if (request.Operation == Control.Interrupt ? participation is not { CanInterrupt: true } :
+                    p.Phase != Phase.Paused || participation?.FinishBy is null) return Denied("Stage", no);
+                if (Interrupt(ctx, p) is not { } stopped) return Denied("UnconfirmedStop", no);
+                p = stopped;
+                break;
             case Control.Withdraw:
                 p = Close(ctx, p, "Withdrawn");
                 break;

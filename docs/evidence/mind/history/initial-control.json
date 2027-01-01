@@ -1,0 +1,414 @@
+{
+  "WithHistory": {
+    "Calls": 14,
+    "Total": 45346,
+    "Prompt": 44768,
+    "Completion": 578,
+    "Hit": 29056,
+    "Miss": 15712,
+    "Reported": 14
+  },
+  "WithoutHistory": {
+    "Calls": 14,
+    "Total": 15041,
+    "Prompt": 14424,
+    "Completion": 617,
+    "Hit": 6528,
+    "Miss": 7896,
+    "Reported": 14
+  },
+  "Pairs": [
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 1,
+        "Bytes": 1570,
+        "Dropped": 0
+      },
+      "OriginalHash": "AD2980266DF291D6BFC6795D9882118DEBF82428102CA8ACE35140AA0EE8031C",
+      "ControlHash": "E88AA8D3B17EF033E3961DA10C19EC6E8B5178EC8CCAA3D437265BAAE79B26F2",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 1062,
+        "Prompt": 1059,
+        "Completion": 3,
+        "Hit": 640,
+        "Miss": 419,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 688,
+        "Prompt": 685,
+        "Completion": 3,
+        "Hit": 256,
+        "Miss": 429,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "arrange",
+      "Window": {
+        "Turns": 2,
+        "Bytes": 2986,
+        "Dropped": 0
+      },
+      "OriginalHash": "F1077BD4F20B6221479EBFAC83FAB866BF924B9704A14277336E06C27C1D1046",
+      "ControlHash": "08A5D161E48D9168CBDEF21C4ABBF83CA5B7C2587FD51538AC68AE48739CE7F1",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 1928,
+        "Prompt": 1837,
+        "Completion": 91,
+        "Hit": 1152,
+        "Miss": 685,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1257,
+        "Prompt": 1157,
+        "Completion": 100,
+        "Hit": 640,
+        "Miss": 517,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 2,
+        "Bytes": 2986,
+        "Dropped": 0
+      },
+      "OriginalHash": "9FD4987871B9E9A3B92DC57979E9A619A83175F10C386B08BD9D4B1D660EE3DC",
+      "ControlHash": "A3E39E25574AA5D510F991926774FA4519C2B5FBDAAFDAAA81D55864165C1DDE",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 1505,
+        "Prompt": 1500,
+        "Completion": 5,
+        "Hit": 1024,
+        "Miss": 476,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 825,
+        "Prompt": 820,
+        "Completion": 5,
+        "Hit": 256,
+        "Miss": 564,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 3,
+        "Bytes": 4958,
+        "Dropped": 0
+      },
+      "OriginalHash": "AFC6BE30A8382C4C2DFD9133C3138C00D37554C8402723F4052E76AF626C1CAA",
+      "ControlHash": "89782C372B92588713F0D6E131A51567CB9B811CA08243C434BC7961FDFE680D",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 1857,
+        "Prompt": 1854,
+        "Completion": 3,
+        "Hit": 1408,
+        "Miss": 446,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 734,
+        "Prompt": 731,
+        "Completion": 3,
+        "Hit": 256,
+        "Miss": 475,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "required",
+      "Window": {
+        "Turns": 4,
+        "Bytes": 6633,
+        "Dropped": 0
+      },
+      "OriginalHash": "E5B1BDAFD1FA8AAAFF0C8ADBA25C0A307741CC0DB27CD38CB57E25D39DA9411C",
+      "ControlHash": "800F837D207F52F206CCDB0792334439CA61B716BAA0D1F4176CB0B5B8F818C8",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 2962,
+        "Prompt": 2870,
+        "Completion": 92,
+        "Hit": 384,
+        "Miss": 2486,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1489,
+        "Prompt": 1395,
+        "Completion": 94,
+        "Hit": 896,
+        "Miss": 499,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 4,
+        "Bytes": 6633,
+        "Dropped": 0
+      },
+      "OriginalHash": "875B067B2CB5C848813389BB23B2C16B0425C3C63FB8F57F365087B44B87F204",
+      "ControlHash": "071ED9BBF1DC7E4E72D4AEC27F8E58AACFC78A1FE5E94ED39923A2FFA7AB4660",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 2352,
+        "Prompt": 2347,
+        "Completion": 5,
+        "Hit": 1792,
+        "Miss": 555,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 884,
+        "Prompt": 872,
+        "Completion": 12,
+        "Hit": 256,
+        "Miss": 616,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "express",
+      "Window": {
+        "Turns": 5,
+        "Bytes": 8822,
+        "Dropped": 0
+      },
+      "OriginalHash": "5573CB4CE07E876CEE5BAE03A3DC97DC84F4B93A471B01C7123D733C92BB31E9",
+      "ControlHash": "46E56776FF204B0AA39FA6950EF6751E1FE8FD6F420A0A7EF33A9F19E3434061",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 3166,
+        "Prompt": 3102,
+        "Completion": 64,
+        "Hit": 384,
+        "Miss": 2718,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1197,
+        "Prompt": 1132,
+        "Completion": 65,
+        "Hit": 512,
+        "Miss": 620,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 6,
+        "Bytes": 11059,
+        "Dropped": 0
+      },
+      "OriginalHash": "917E090E74319421E8C1FA80ADB954C2B536E9DB7B1BD2E3CADEC41077734195",
+      "ControlHash": "76CC9FAE8E75DBC6C08C9CA51235501E52E1D02BAFBE6F7E797E413BCECCD568",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 3225,
+        "Prompt": 3222,
+        "Completion": 3,
+        "Hit": 2304,
+        "Miss": 918,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 767,
+        "Prompt": 764,
+        "Completion": 3,
+        "Hit": 256,
+        "Miss": 508,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "required",
+      "Window": {
+        "Turns": 7,
+        "Bytes": 12848,
+        "Dropped": 0
+      },
+      "OriginalHash": "1B1F1D726714F8A586C696EA89EB0546CDE60D925F8A4E6496E872C964727FC6",
+      "ControlHash": "7DD3E0288ED6555E421A99929B3AC36A13C0AA45C4860ED62135121145ECD6B3",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 4337,
+        "Prompt": 4247,
+        "Completion": 90,
+        "Hit": 2944,
+        "Miss": 1303,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1495,
+        "Prompt": 1404,
+        "Completion": 91,
+        "Hit": 896,
+        "Miss": 508,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 7,
+        "Bytes": 12848,
+        "Dropped": 0
+      },
+      "OriginalHash": "A57BD92C626DD657D853D04D36CCBED8F5252FD268B9ED1029BD6D9251707057",
+      "ControlHash": "6C425289030A8695D472C65D74A5157FAD1D3C22FAA19CA0FAB462628644A390",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 3726,
+        "Prompt": 3722,
+        "Completion": 4,
+        "Hit": 3200,
+        "Miss": 522,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 885,
+        "Prompt": 879,
+        "Completion": 6,
+        "Hit": 256,
+        "Miss": 623,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 8,
+        "Bytes": 15067,
+        "Dropped": 0
+      },
+      "OriginalHash": "03E058DDD29427A7B6DB32085FAB3CD57781D37BE92F378183350030423B7921",
+      "ControlHash": "406F9C02C5B299E4B8A0E02DF64EAA9A59C04FF4451833946DE7F245CCF8A8DE",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 4075,
+        "Prompt": 4072,
+        "Completion": 3,
+        "Hit": 3712,
+        "Miss": 360,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 731,
+        "Prompt": 728,
+        "Completion": 3,
+        "Hit": 256,
+        "Miss": 472,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "required",
+      "Window": {
+        "Turns": 9,
+        "Bytes": 16684,
+        "Dropped": 0
+      },
+      "OriginalHash": "3B2502C792427DEA9A70335590FDAFCDB141C6F98F92DA7AE2E743A7FB16B468",
+      "ControlHash": "95CE3D4FBFC0DAE134321D21C73326730E508F39F639D0893F6B8D16B89315B6",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 5206,
+        "Prompt": 5105,
+        "Completion": 101,
+        "Hit": 4224,
+        "Miss": 881,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1529,
+        "Prompt": 1412,
+        "Completion": 117,
+        "Hit": 896,
+        "Miss": 516,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "arrange",
+      "Window": {
+        "Turns": 9,
+        "Bytes": 16684,
+        "Dropped": 0
+      },
+      "OriginalHash": "25EC0023F58F6AFAD02E53D8E792A64D88B6FEB1B1D7197D111CEF00D8A25C7C",
+      "ControlHash": "3EE9D66C1220B52C8F4AF480514FF261718899AE8447D01078B188607A4D0E40",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 5178,
+        "Prompt": 5070,
+        "Completion": 108,
+        "Hit": 1920,
+        "Miss": 3150,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1485,
+        "Prompt": 1377,
+        "Completion": 108,
+        "Hit": 640,
+        "Miss": 737,
+        "Reported": 1
+      }
+    },
+    {
+      "Choice": "none",
+      "Window": {
+        "Turns": 9,
+        "Bytes": 16684,
+        "Dropped": 0
+      },
+      "OriginalHash": "F9205C5E2A5CCA7D72A559A44485A74AFC92EA6A5918AD2BB17898B6B9840C73",
+      "ControlHash": "9E9327943EAF9D57F6D97185420753596A88032E40B84880B4EFF99E5915371F",
+      "WithHistory": {
+        "Calls": 1,
+        "Total": 4767,
+        "Prompt": 4761,
+        "Completion": 6,
+        "Hit": 3968,
+        "Miss": 793,
+        "Reported": 1
+      },
+      "WithoutHistory": {
+        "Calls": 1,
+        "Total": 1075,
+        "Prompt": 1068,
+        "Completion": 7,
+        "Hit": 256,
+        "Miss": 812,
+        "Reported": 1
+      }
+    }
+  ]
+}

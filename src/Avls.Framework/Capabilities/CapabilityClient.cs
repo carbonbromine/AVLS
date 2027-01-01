@@ -20,12 +20,14 @@ public sealed partial class CapabilityClient
     private readonly Bindings _table;
 
     private readonly bool _model;
+    private readonly PluginScope? _scope;
 
     internal CapabilityClient(RuntimeClient client, BoundedKernelHost host, Bindings table, bool model = false)
     {
         _client = client;
         _host = host;
         _table = table;
+        _scope = table.Group(Bindings.Identify(client.Principal));
         _model = model;
     }
 
@@ -33,7 +35,7 @@ public sealed partial class CapabilityClient
     /// <param name="mode">请求的模式，默认返回全部可用模式。</param>
     /// <returns>带版本和完整输入输出契约的工具列表。</returns>
     public IReadOnlyList<CapabilityContract> Discover(Access mode = Access.None) =>
-        _host.Status == RuntimeStatus.Closed ? [] : _table.Project(_client.Discover((CapabilityAccessModes)mode));
+        _host.Status == RuntimeStatus.Closed ? [] : _table.Project(_client.Discover((CapabilityAccessModes)mode), _scope);
 
     private CallResult<T> Failure<T>(CallStatus status)
     {
@@ -57,7 +59,7 @@ public sealed partial class CapabilityClient
         if (_host.Status == RuntimeStatus.Closed) return Failure<JsonElement>(CallStatus.Closed);
         var bytes = Encode(args);
         if (bytes is null) return Failure<JsonElement>(CallStatus.InvalidInput);
-        var op = _table.Find(target.Name, true, target.Version);
+        var op = _table.Find(_scope?.Resolve(target.Name) ?? target.Name, true, target.Version);
         if (op?.Query is not { } handle)
             return Failure<JsonElement>(CallStatus.Unauthorized);
         var receipt = _client.Query(handle, bytes);
@@ -80,7 +82,7 @@ public sealed partial class CapabilityClient
         // 1. 先封存参数，防止异步排队期间调用方修改原对象。未知与未授权统一为拒绝。
         var bytes = Encode(args);
         if (bytes is null) return Failure<JsonElement>(CallStatus.InvalidInput);
-        var op = _table.Find(target.Name, false, target.Version);
+        var op = _table.Find(_scope?.Resolve(target.Name) ?? target.Name, false, target.Version);
         if (op?.Transaction is not { } handle)
             return Failure<JsonElement>(CallStatus.Rejected);
 
@@ -106,7 +108,7 @@ public sealed partial class CapabilityClient
     {
         var bytes = Encode(args);
         if (bytes is null) return Failure<VoidResult>(CallStatus.InvalidInput);
-        if (_table.Find(name, false)?.Transaction is not { } handle) return Failure<VoidResult>(CallStatus.Rejected);
+        if (_table.Find(_scope?.Resolve(name) ?? name, false)?.Transaction is not { } handle) return Failure<VoidResult>(CallStatus.Rejected);
         var r = await _host.SubmitScheduleAsync(_client, handle, bytes, new(at.Ticks), ct: ct).ConfigureAwait(false);
         var status = r.Status switch
         {

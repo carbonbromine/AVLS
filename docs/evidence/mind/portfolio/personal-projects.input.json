@@ -1,0 +1,16 @@
+[
+  {
+    "Id": "journal",
+    "Phrase": "整理旅行手记",
+    "Minutes": 27,
+    "AfterSeconds": 0,
+    "Salience": 90
+  },
+  {
+    "Id": "sketch",
+    "Phrase": "给速写上色",
+    "Minutes": 14,
+    "AfterSeconds": 60,
+    "Salience": 92
+  }
+]

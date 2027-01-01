@@ -17,6 +17,74 @@ public sealed class HostInfrastructureTests
 {
     private static readonly TimeSpan Guard = TimeSpan.FromSeconds(10);
 
+    /// <summary>带版本的单步在安全点核对，旧步已认领但仍未发布时不能抢先按旧判断登记。</summary>
+    /// <param name="cancel">是否在旧步持有切片门时取消后继。</param>
+    /// <returns>等待旧步发布和后继拒用旧版本，之后按新版本正常推进。</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConditionalStepRechecksAtSafePoint(bool cancel)
+    {
+        using var release = new ManualResetEventSlim();
+        using var stop = new CancellationTokenSource();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = new KernelRuntimeBuilder();
+        var owner = builder.RegisterOwner(new("single"), new("owner"));
+        builder.RegisterEvolution(owner, (_, _) =>
+        {
+            entered.TrySetResult();
+            if (!release.Wait(Guard)) throw new TimeoutException("未放行前一步。");
+        });
+        using var runtime = builder.Build();
+        using var host = new BoundedKernelHost(runtime);
+        var first = host.AdvanceToAsync(new(100));
+        Task<AdvanceReceipt?> next;
+        try
+        {
+            await entered.Task.WaitAsync(Guard);
+            next = host.TryAdvanceOneAsync(new(999), Revision.Zero, stop.Token);
+            Assert.False(next.IsCompleted);
+            if (cancel)
+            {
+                await stop.CancelAsync();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next.WaitAsync(Guard));
+            }
+        }
+        finally { release.Set(); }
+        Assert.Equal(ExecutionStopReason.Completed, (await first.WaitAsync(Guard)).StopReason);
+        if (!cancel) Assert.Null(await next.WaitAsync(Guard));
+        Assert.Equal(new LogicalInstant(100), runtime.Now);
+        var accepted = await host.TryAdvanceOneAsync(new(999), runtime.Revision).WaitAsync(Guard);
+        Assert.Equal(ExecutionStopReason.Completed, accepted!.StopReason);
+        Assert.Equal(new LogicalInstant(999), runtime.Now);
+    }
+
+    /// <summary>版本检查后入队的输入占用本次唯一提交，不能再按外部查到的旧判断走正时间。</summary>
+    /// <returns>验证先接纳、再观察、重新选择边界和关闭后响应。</returns>
+    [Fact]
+    public async Task ConditionalStepYieldsToConcurrentAdmission()
+    {
+        using var world = new Fixture();
+        var host = world.Host;
+        var step = host.TryAdvanceOneAsync(new(999), Revision.Zero);
+        var scheduled = world.Schedule();
+        host.PumpOnce();
+        Assert.Equal(AdmissionStatus.Accepted, (await scheduled.WaitAsync(Guard)).Status);
+        var result = Assert.IsType<AdvanceReceipt>(await step.WaitAsync(Guard));
+        Assert.Equal(ExecutionStopReason.BudgetExhausted, result.StopReason);
+        Assert.Equal(BudgetLimit.Commits, result.Limit);
+        Assert.Equal(LogicalInstant.Zero, result.EndNow);
+        Assert.Equal(0, result.StepsExecuted);
+        Assert.Single(result.Commits);
+        Assert.Null(await host.TryAdvanceOneAsync(new(999), Revision.Zero).WaitAsync(Guard));
+        var renewed = host.TryAdvanceOneAsync(new(999), result.EndRevision);
+        host.PumpOnce();
+        Assert.Equal(new LogicalInstant(100), (await renewed.WaitAsync(Guard))!.EndNow);
+        await host.CloseAsync().WaitAsync(Guard);
+        Assert.Equal(ExecutionStopReason.Closed,
+            (await host.TryAdvanceOneAsync(new(999), Revision.Zero).WaitAsync(Guard))!.StopReason);
+    }
+
     /// <summary>H-T01～04：旧单步可以提交，新请求从取得处理权的时刻开始统计，过期只影响本次任务。</summary>
     /// <param name="automatic">是否运行后台驱动。</param>
     /// <param name="target">接替请求的目标，分别覆盖过去、同刻与未来。</param>

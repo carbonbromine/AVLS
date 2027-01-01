@@ -1,0 +1,29 @@
+{
+  "StartHour": 7,
+  "DeliverySeconds": 2220,
+  "Economy": { "OpeningFen": 300, "EmployerFen": 3900, "WalletSeconds": 12 },
+  "Body": { "Water": 670, "Energy": 595, "Pressure": 150 },
+  "World": {
+    "Start": "dock",
+    "Background": "我住在北埠，水产市场在南岸，两边有渡船。",
+    "BagGrams": 1600,
+    "Places": [
+      { "Id": "dock", "Name": "北埠", "Day": 0, "Description": "码头一头是候船室，一头是纸箱作坊。" },
+      { "Id": "hall", "Name": "南岸水产市场", "Day": 1, "Quiet": false, "Description": "卸货区旁边有个早点摊。" }
+    ],
+    "Goods": [
+      { "Id": "cup", "Name": "候船室饮水机", "Site": "dock", "Count": 2, "Grams": 230, "Water": 205,
+        "Use": "接一杯水喝", "Portable": false, "Seconds": 50, "RefillMinutes": 30 },
+      { "Id": "meal", "Name": "鱼片粥", "Site": "hall", "Count": 5, "Grams": 450, "Energy": 230,
+        "Water": 160, "Use": "在摊上吃碗鱼片粥", "Portable": false, "Seconds": 390,
+        "Hours": { "Opens": 6, "Closes": 11 }, "Price": { "Code": "rice", "Seller": "江边早点", "Fen": 420 } }
+    ]
+  },
+  "Links": [
+    { "Origin": "dock", "Destination": "hall", "Phrase": "乘快船去南岸水产市场", "Minutes": 7,
+      "Fare": { "Code": "ferry", "Seller": "江上客运", "Fen": 300 },
+      "Service": { "Minutes": [429, 449, 469, 489, 509, 529, 549], "BoardingMinutes": 5, "PostArrival": true } },
+    { "Origin": "dock", "Destination": "hall", "Phrase": "搭免费渡船去南岸水产市场", "Minutes": 35 },
+    { "Origin": "hall", "Destination": "dock", "Phrase": "搭免费渡船回北埠", "Minutes": 31 }
+  ]
+}

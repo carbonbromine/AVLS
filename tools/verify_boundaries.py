@@ -13,12 +13,30 @@ KERNEL = "Avls.Kernel"
 PLUGINS = ["Avls.Life." + x for x in ("Health", "Attention", "Work", "Perception")]
 ACTIVITY = "Avls.Life.Activity"
 LIFE = "Avls.LifeCorePrototype"
+MIND, MEMORY, DM, AGENT, CONDUCTOR, PARTICIPATION = [
+    "Avls.Life." + part for part in ("Mind", "Memory", "Dm", "Agent", "Conductor", "Participation")
+]
+PAYMENTS = "Avls.Life.Payments"
+WORLD = "Avls.Life.World"
+PROVIDERS = ["Avls.Life." + part for part in ("Body", "Transit", "Commerce", "Messenger", "Projects", "Society")]
+LAB = "Avls.MindLab"
 EXPECTED = {
     KERNEL: [],
     HOST: [KERNEL],
     SDK: [KERNEL, HOST],
     GEN: [],
     ACTIVITY: [SDK, GEN],
+    MIND: [SDK, GEN],
+    MEMORY: [SDK, GEN, MIND],
+    DM: [SDK, GEN, MIND, ACTIVITY],
+    AGENT: [],
+    CONDUCTOR: [SDK, MIND, AGENT, DM],
+    PARTICIPATION: [SDK, GEN, ACTIVITY],
+    PAYMENTS: [SDK],
+    WORLD: [SDK, GEN, MIND, ACTIVITY, PARTICIPATION, PAYMENTS],
+    **{name: [SDK, GEN, MIND, ACTIVITY, PARTICIPATION] +
+       ([PAYMENTS] if name in ("Avls.Life.Commerce", "Avls.Life.Transit", "Avls.Life.Society") else []) for name in PROVIDERS},
+    LAB: [SDK, GEN, PAYMENTS, ACTIVITY, MIND, MEMORY, DM, AGENT, CONDUCTOR, WORLD, *PROVIDERS],
     "Avls.DeviceSimulation": [KERNEL],
     **{name: [SDK, GEN] for name in PLUGINS},
     LIFE: [SDK, GEN, *PLUGINS],
@@ -73,9 +91,21 @@ def verify(project, projects):
     for file in files:
         source = file.read_text(encoding="utf-8-sig")
         # 源码检查补充程序集门禁，例如未使用的 using 不会出现在 AssemblyRef 中。
-        if name in [*PLUGINS, LIFE, ACTIVITY]:
+        if name.startswith("Avls.Life.") or name in (LIFE, LAB):
             code = re.sub(r"//[^\n]*|/\*.*?\*/", "", source, flags=re.S)
             require(not re.search(r"\bAvls\s*\.\s*(Kernel|Hosting)\b", code), f"{file}: direct kernel or host use")
+            if name.startswith("Avls.Life."):
+                require(not re.search(r"\b(RecordedMindPlugin|RecordedProfile|Avls\s*\.\s*MindLab)\b", code),
+                        f"{file}: archived experiments must stay in MindLab")
+            if name == MIND:
+                require(file.is_relative_to(ROOT / "src" / MIND), f"{file}: no linked sample implementation")
+            if name == AGENT:
+                require(not re.search(r"\bAvls\s*\.\s*Framework\b", code), f"{file}: agent cannot own an SDK client")
+                require(not re.search(r"\bAvls\s*\.\s*Life\s*\.\s*(Mind|Dm|Conductor)\b", code),
+                        f"{file}: transport and templates cannot import role or semantic policy")
+                require(not re.search(r'\b(MindPrompts|MeaningPrompts|PlanningCharacter|MeaningInterpreter|RoleView|AgendaEdit)\b|'
+                                      r'"(read_earlier|arrange|express|check_reading)"|【人设】|【当下感受】', code),
+                        f"{file}: domain prompts and tools belong to their callers")
     print(f"{name}  Compile={len(files)}  PackageReference=0  Projects={','.join(EXPECTED[name]) or '-'}")
 
 

@@ -1,0 +1,11 @@
+[
+  {
+    "Id": "draft",
+    "Title": "资料整理",
+    "Skill": "录入",
+    "Minimum": 0,
+    "StudyMinutes": 32,
+    "WorkMinutes": 40,
+    "PayFen": 300
+  }
+]

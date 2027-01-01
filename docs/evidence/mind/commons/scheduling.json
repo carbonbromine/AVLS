@@ -1,0 +1,114 @@
+[
+  {
+    "Group": "market",
+    "OriginalDigest": "d7160f8692c97685f4a1c2600d9edf8eb2b5d88f7820a57d77221661abd3a7c6",
+    "Changed": [],
+    "Earlier": [
+      {
+        "Batches": 6,
+        "OriginalDigest": "d869a05337c50f04edeaad13e3640dc398c759df33f3f611406caf5bf9386220"
+      },
+      {
+        "Batches": 10,
+        "OriginalDigest": "46c9f0c1132449a3f21583c0279a0c06e37baf897dcbda8bc5b9073108c08b28"
+      },
+      {
+        "Batches": 22,
+        "OriginalDigest": "6a7324e9d9e0f911a460436b0d2ca97f63f3d56f126c4ac037c0fc4076e2e624"
+      }
+    ]
+  },
+  {
+    "Group": "jobs",
+    "OriginalDigest": "6cf43b972b608161b5d34c3bc04731079a320b92b2086c8282abe4c6fe6614fa",
+    "Changed": [
+      {
+        "Batch": 2,
+        "OriginalSteps": 12
+      }
+    ],
+    "Earlier": [
+      {
+        "Batches": 10,
+        "OriginalDigest": "5734e199a7c93298525cbb08ab86c244055e9bad49087e9e298f962522643ab9"
+      }
+    ]
+  },
+  {
+    "Group": "refill",
+    "OriginalDigest": "531b079b77658e0c62502427e202f628b0554d5c5f5d5bd668be7c47129dd11b",
+    "Changed": [
+      {
+        "Batch": 3,
+        "OriginalSteps": 11
+      }
+    ],
+    "Earlier": [
+      {
+        "Batches": 5,
+        "OriginalDigest": "09251cdee78e486ff9b37cfaa24d2cc3c6558a1ce54b6413f6f6d915b988e185"
+      },
+      {
+        "Batches": 17,
+        "OriginalDigest": "8cf72cd8ebe8d2e7701a1fb0505c405c6bab2d5d00f54e4e3069bb53278e4208"
+      },
+      {
+        "Batches": 29,
+        "OriginalDigest": "dc08f269bdf2ca2ce9e6e14e77de362b87050844adb99ee897d3a707b420b531"
+      },
+      {
+        "Batches": 32,
+        "OriginalDigest": "a34b448712f699c57a33cb171dd3a14f1c43132f6aaaeed7a1daa5c5d603a804"
+      },
+      {
+        "Batches": 42,
+        "OriginalDigest": "0644077a41003b59418961add52c9dc5b0565feb61c51e3f76646c985ed876f9"
+      }
+    ]
+  },
+  {
+    "Group": "jobs-first",
+    "OriginalDigest": "ff5824e55e4e064beaae934bccaa6e974f24c895d1b79d076c22d82488e16358",
+    "Changed": [],
+    "Earlier": [
+      {
+        "Batches": 5,
+        "OriginalDigest": "672ee116feea34b69fcd46a45bf42fa1e2aaea1a3943e1aaf8f9de78e3e95ec7"
+      },
+      {
+        "Batches": 13,
+        "OriginalDigest": "6d4b6003eaf4a59e18abdae5f0121e3327fc6e2830adbeaf599d91d2b6cd5ad3"
+      }
+    ]
+  },
+  {
+    "Group": "refill-first",
+    "OriginalDigest": "cfc41f38348c82944b6cd79eb90e31a0c4394f48b6c333797d1ab29cb028c157",
+    "Changed": [],
+    "Earlier": [
+      {
+        "Batches": 6,
+        "OriginalDigest": "d28f68b913d6b1698fe00ea8157a66030e0348f4a95785950c1cfbfc36020950"
+      },
+      {
+        "Batches": 12,
+        "OriginalDigest": "e3b4ce291e465ad57dd7bacc7f61d315ba37797deaa6aebe565ab2baacd410d0"
+      }
+    ]
+  },
+  {
+    "Group": "river",
+    "OriginalDigest": "671a05270c6149f344ce599d486a48a62a798356b6bb8fc19b472363c62f82dd",
+    "Changed": [],
+    "Earlier": [
+      {
+        "Batches": 8,
+        "OriginalDigest": "89caa196cb6defbb5730b0c8457cb8b7a0ce330156de060904149332758525fc"
+      },
+      {
+        "Batches": 20,
+        "OriginalDigest": "06ad08e8cb70330e41fabe5e166654b97c721b33c6ce78c0d1b83e443351f78a"
+      }
+    ]
+  }
+]

@@ -1,0 +1,5425 @@
+{
+  "Protocol": 8,
+  "Source": "DeepSeek",
+  "Minutes": 45,
+  "Rounds": 9,
+  "Start": "09:00:00",
+  "Delivery": "09:16:05",
+  "Parts": [
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:00:02",
+        "Target": "09:45:00",
+        "Steps": 2,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:00:00",
+            "Cause": "NewImpression",
+            "Latest": {
+              "Turn": 1,
+              "Stage": "Proposed",
+              "ActivityId": 0,
+              "OperationKey": 0,
+              "Action": ""
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 1,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我迫切地想让以后的日子更有保障。\n我现在注意到：我的余额为0.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n这段时间我打算让以后的日子更有保障。我心里还有些没底。我可以考虑“做一份图纸描校”。可能要分几次投入，每次都要重新看条件和效果。按我看到的，可用余额是0元。离“可用余额至少24元”还差24元。“做一份图纸描校”可能让可用余额增加16元，一次估计要用约4分钟。“做一份卷宗编号”可能让可用余额增加12元，一次估计要用约3分钟。若选“做一份图纸描校”，估计还得成功约2次，每次都要看实际情况。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "我先做一份图纸描校，看看实际能挣到多少。",
+              "Interpretation": {
+                "Input": {
+                  "Utterance": "我先做一份图纸描校，看看实际能挣到多少。",
+                  "HasWords": false,
+                  "Options": [
+                    {
+                      "Phrase": "练习描图",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份图纸描校",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "练习编目",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份卷宗编号",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "喝一口水",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "坐班车去共享工作室",
+                      "NeedsWords": false
+                    }
+                  ],
+                  "Clarifying": null
+                },
+                "Meaning": {
+                  "Kind": "now",
+                  "Pick": 2,
+                  "Sequence": null,
+                  "Cue": null
+                }
+              },
+              "Verifying": false
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 324020000000,
+          "Latest": {
+            "Turn": 1,
+            "Stage": "Proposed",
+            "ActivityId": 0,
+            "OperationKey": 0,
+            "Action": ""
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有0步得到完成反馈。这是我暂时想到的安排，也可以另定目标、重排或放下。计划进行中。可能要分几次投入，每次都要重新看条件和效果。余下依次是“做一份图纸描校”、“做一份图纸描校”。首步此刻可重新选择。",
+          "Mode": "suggested",
+          "Recent": "",
+          "Memos": "",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "arrange",
+            "InputHash": "71B725D3AE72DDD7796B219DE92250CFCE586A1C6DBC2FFF48D846289BD29A98",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"余额0元，先做图纸描校攒钱，每次看实际反馈再定下一步。\", \"edit\": \"keep\", \"goal\": \"\", \"steps\": []}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1478,
+              "Prompt": 1376,
+              "Completion": 102,
+              "Hit": 896,
+              "Miss": 480,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [
+                "call_00_XjM1IBSmGKspnRCCDRNg9755"
+              ],
+              "EmptyBody": "",
+              "Prior": {
+                "Turns": 0,
+                "Bytes": 0,
+                "Dropped": 0
+              },
+              "ReplyHash": "70D34073403490BB0EEF16BB775B48F1D69D53E54E41B9C36EE4E81AD0304D7E"
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "7BFA040EF010713756A5FB103BB66D016FB736FFE9F9A49FFD88D980DEF39815",
+            "Tools": [],
+            "Text": "我先做一份图纸描校，看看实际能挣到多少。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1527,
+              "Prompt": 1513,
+              "Completion": 14,
+              "Hit": 1280,
+              "Miss": 233,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 0,
+                "Bytes": 0,
+                "Dropped": 0
+              },
+              "ReplyHash": "8359239F82E02BD6FAC46BF12FC90FEB8E48F8811786D9E1CED821E11E0D6E67"
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "DB366EFDFDF3E11D198FAACE88003838C043CBE6E00683F1A4A1A91DBD3E2BF5",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 2}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 902,
+              "Prompt": 853,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 213,
+              "Reported": 1
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 20000000,
+        "AwakeTime": 20000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 1,
+        "At": 324000000000,
+        "Lead": "security",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 60,
+            "Felt": 0,
+            "Strength": 45
+          },
+          {
+            "Key": "creative",
+            "Internal": 40,
+            "Felt": 0,
+            "Strength": 27
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 27,
+            "Felt": 0,
+            "Strength": 14
+          },
+          {
+            "Key": "growth",
+            "Internal": 40,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "security",
+            "Internal": 95,
+            "Felt": 0,
+            "Strength": 95
+          }
+        ],
+        "Feeling": {
+          "Valence": 0,
+          "Arousal": 0,
+          "Control": 0
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 76,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Normal",
+            "Salience": 30,
+            "Interest": 7,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Normal",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 0,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 15
+          }
+        ],
+        "Voice": "我迫切地想让以后的日子更有保障。"
+      },
+      "Purpose": {
+        "Turn": 1,
+        "At": 324000000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 95,
+            "Score": 93,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 100,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [],
+        "Paths": [],
+        "Update": null,
+        "Route": "Repeat",
+        "Steps": [
+          "做一份图纸描校",
+          "做一份图纸描校"
+        ],
+        "Review": false,
+        "Voice": "这段时间我打算让以后的日子更有保障。我心里还有些没底。我可以考虑“做一份图纸描校”。可能要分几次投入，每次都要重新看条件和效果。按我看到的，可用余额是0元。离“可用余额至少24元”还差24元。“做一份图纸描校”可能让可用余额增加16元，一次估计要用约4分钟。“做一份卷宗编号”可能让可用余额增加12元，一次估计要用约3分钟。若选“做一份图纸描校”，估计还得成功约2次，每次都要看实际情况。"
+      },
+      "Valuation": {
+        "Turn": 1,
+        "At": 324000000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 0,
+            "Remaining": 2400,
+            "Version": 1,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 1600,
+            "EffortTicks": 2400000000,
+            "Samples": 0,
+            "Confidence": 25,
+            "Benefit": 66,
+            "Cost": 2,
+            "Risk": 0,
+            "Net": 14,
+            "Repetitions": 2
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 1200,
+            "EffortTicks": 1800000000,
+            "Samples": 0,
+            "Confidence": 25,
+            "Benefit": 50,
+            "Cost": 2,
+            "Risk": 0,
+            "Net": 10,
+            "Repetitions": 2
+          }
+        ],
+        "Received": null
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 324020000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 1,
+          "At": 324000000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 324020000000,
+        "Retained": 0,
+        "Recent": [],
+        "Last": {
+          "Turn": 1,
+          "At": 324000000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": ""
+        },
+        "Current": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:04:02",
+        "Target": "09:45:00",
+        "Steps": 5,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:00:02",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 2,
+              "Stage": "Admitted",
+              "ActivityId": 1,
+              "OperationKey": 0,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 2,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我迫切地想让以后的日子更有保障。\n我现在注意到：我的余额为0.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「我先做一份图纸描校，看看实际能挣到多少。」。我的意思是现在就做“做一份图纸描校”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n这段时间我打算让以后的日子更有保障。我心里还有些没底。我可以考虑“做一份图纸描校”。可能要分几次投入，每次都要重新看条件和效果。按我看到的，可用余额是0元。离“可用余额至少24元”还差24元。“做一份图纸描校”可能让可用余额增加16元，一次估计要用约4分钟。“做一份卷宗编号”可能让可用余额增加12元，一次估计要用约3分钟。若选“做一份图纸描校”，估计还得成功约2次，每次都要看实际情况。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "确认这样做。",
+              "Interpretation": null,
+              "Verifying": true
+            }
+          },
+          {
+            "At": "09:00:02",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 2,
+              "Stage": "Running",
+              "ActivityId": 1,
+              "OperationKey": 1,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:04:02",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 2,
+              "Stage": "Completed",
+              "ActivityId": 1,
+              "OperationKey": 1,
+              "Action": "engage"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 326420000000,
+          "Latest": {
+            "Turn": 2,
+            "Stage": "Completed",
+            "ActivityId": 1,
+            "OperationKey": 1,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有0步得到完成反馈。这是我暂时想到的安排，也可以另定目标、重排或放下。计划进行中。可能要分几次投入，每次都要重新看条件和效果。余下依次是“做一份图纸描校”、“做一份图纸描校”。首步此刻可重新选择。",
+          "Mode": "suggested",
+          "Recent": "不久前，我表达过「我先做一份图纸描校，看看实际能挣到多少。」。",
+          "Memos": "余额0元，先做图纸描校攒钱，每次看实际反馈再定下一步。",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "31187F2395841FFA1CCE87A6A59F83CCEAB74034128EF01A31246D980B432EB2",
+            "Tools": [],
+            "Text": "确认这样做。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 2070,
+              "Prompt": 2067,
+              "Completion": 3,
+              "Hit": 1408,
+              "Miss": 659,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 1,
+                "Bytes": 2627,
+                "Dropped": 0
+              },
+              "ReplyHash": "3A36D5A1B768B52E3DA5D6157B31EB72BB7629B2905C6CDED814BAED179D3ED7"
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 400,
+        "Treasury": 9600,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "trace",
+            "Fen": 400,
+            "At": 326420000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 2420000000,
+        "AwakeTime": 2420000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 2,
+        "At": 324020000000,
+        "Lead": "security",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 60,
+            "Felt": 0,
+            "Strength": 45
+          },
+          {
+            "Key": "creative",
+            "Internal": 40,
+            "Felt": 0,
+            "Strength": 27
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 27,
+            "Felt": 0,
+            "Strength": 14
+          },
+          {
+            "Key": "growth",
+            "Internal": 40,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "security",
+            "Internal": 95,
+            "Felt": 0,
+            "Strength": 95
+          }
+        ],
+        "Feeling": {
+          "Valence": 0,
+          "Arousal": 0,
+          "Control": 0
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Clarify",
+            "Salience": 55,
+            "Interest": 76,
+            "Commitment": 32,
+            "Continuity": 10,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Clarify",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Clarify",
+            "Salience": 30,
+            "Interest": 7,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Clarify",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 12,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          }
+        ],
+        "Voice": "我迫切地想让以后的日子更有保障。"
+      },
+      "Purpose": {
+        "Turn": 2,
+        "At": 324020000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 95,
+            "Score": 93,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 100,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [],
+        "Paths": [],
+        "Update": null,
+        "Route": "Repeat",
+        "Steps": [
+          "做一份图纸描校",
+          "做一份图纸描校"
+        ],
+        "Review": false,
+        "Voice": "这段时间我打算让以后的日子更有保障。我心里还有些没底。我可以考虑“做一份图纸描校”。可能要分几次投入，每次都要重新看条件和效果。按我看到的，可用余额是0元。离“可用余额至少24元”还差24元。“做一份图纸描校”可能让可用余额增加16元，一次估计要用约4分钟。“做一份卷宗编号”可能让可用余额增加12元，一次估计要用约3分钟。若选“做一份图纸描校”，估计还得成功约2次，每次都要看实际情况。"
+      },
+      "Valuation": {
+        "Turn": 2,
+        "At": 324020000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 0,
+            "Remaining": 2400,
+            "Version": 1,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 1600,
+            "EffortTicks": 2400000000,
+            "Samples": 0,
+            "Confidence": 25,
+            "Benefit": 66,
+            "Cost": 2,
+            "Risk": 0,
+            "Net": 14,
+            "Repetitions": 2
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 1200,
+            "EffortTicks": 1800000000,
+            "Samples": 0,
+            "Confidence": 25,
+            "Benefit": 50,
+            "Cost": 2,
+            "Risk": 0,
+            "Net": 10,
+            "Repetitions": 2
+          }
+        ],
+        "Received": null
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 326420000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 2,
+          "At": 324020000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 326420000000,
+        "Retained": 3,
+        "Recent": [
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 25,
+            "Prediction": 25,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 75,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 1600,
+              "Budgeted": 1600,
+              "Actual": 400
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 2400000000,
+            "Spent": 2400000000,
+            "Away": 0,
+            "Yield": null
+          }
+        ],
+        "Last": {
+          "Turn": 2,
+          "At": 324020000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": ""
+        },
+        "Current": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:04:04",
+        "Target": "09:45:00",
+        "Steps": 2,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:04:02",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 3,
+              "Stage": "Proposed",
+              "ActivityId": 0,
+              "OperationKey": 0,
+              "Action": ""
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 3,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我迫切地想让以后的日子更有保障。我觉得自己还应付得来。\n我现在注意到：我的余额为4.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我做完了“做一份图纸描校”这件事。那次可用余额增加了4元。\n我记得约4分钟前的经历（现在可能已变）：我的余额为0.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。我心里还有些没底。我可以考虑“做一份卷宗编号”。可能要分几次投入，每次都要重新看条件和效果。这次的收获没有达到我的预期。那次实际投入了约4分钟。按我看到的，可用余额是4元。离“可用余额至少24元”还差20元。“做一份卷宗编号”可能让可用余额增加12元，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，一次估计要用约4分钟，过去的效果和预期有些出入。若选“做一份卷宗编号”，估计还得成功约2次，每次都要看实际情况。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "描校只挣了4元，我先做一份卷宗编号，看看实际能挣多少。",
+              "Interpretation": {
+                "Input": {
+                  "Utterance": "描校只挣了4元，我先做一份卷宗编号，看看实际能挣多少。",
+                  "HasWords": false,
+                  "Options": [
+                    {
+                      "Phrase": "练习描图",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份图纸描校",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "练习编目",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份卷宗编号",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "喝一口水",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "坐班车去共享工作室",
+                      "NeedsWords": false
+                    }
+                  ],
+                  "Clarifying": null
+                },
+                "Meaning": {
+                  "Kind": "now",
+                  "Pick": 4,
+                  "Sequence": null,
+                  "Cue": null
+                }
+              },
+              "Verifying": false
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 326440000000,
+          "Latest": {
+            "Turn": 3,
+            "Stage": "Proposed",
+            "ActivityId": 0,
+            "OperationKey": 0,
+            "Action": ""
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有1步得到完成反馈。这是我暂时想到的安排，也可以另定目标、重排或放下。计划进行中。可能要分几次投入，每次都要重新看条件和效果。余下依次是“做一份卷宗编号”、“做一份卷宗编号”。首步此刻可重新选择。",
+          "Mode": "suggested",
+          "Recent": "不久前，我表达过「我先做一份图纸描校，看看实际能挣到多少。」。\n不久前，我表达过「确认这样做。」。我做完了“做一份图纸描校”。",
+          "Memos": "余额0元，先做图纸描校攒钱，每次看实际反馈再定下一步。",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "arrange",
+            "InputHash": "5DF7B51DF6F28812174616E163D3A2B5A5E101C019AA0995C0D1189A7693FD56",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"描校实际只增4元，低于预估；余额4元，改试卷宗编号，看实际收益再定。\", \"edit\": \"revise\", \"goal\": \"\", \"steps\": [4]}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 2830,
+              "Prompt": 2718,
+              "Completion": 112,
+              "Hit": 2048,
+              "Miss": 670,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [
+                "call_00_KYBCNzH3kUknLW3t1L8V8617"
+              ],
+              "EmptyBody": "",
+              "Prior": {
+                "Turns": 2,
+                "Bytes": 5024,
+                "Dropped": 0
+              },
+              "ReplyHash": "A7E9F91BD36BC1EF9DE957F4058FF238FF951018156CAB4C9C245D2A05371344"
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "D12836A92F9A621D3F5C279F4F325E84C8D5919AB47B455EAA0F40E4BE140202",
+            "Tools": [],
+            "Text": "描校只挣了4元，我先做一份卷宗编号，看看实际能挣多少。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 2897,
+              "Prompt": 2876,
+              "Completion": 21,
+              "Hit": 2688,
+              "Miss": 188,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 2,
+                "Bytes": 5024,
+                "Dropped": 0
+              },
+              "ReplyHash": "FA1142682804F4935FF52ADA1C104C0D1548D112416EBE9A73B00FAC5CE251B8"
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "E350C6876872CA98ED8994D29B6433712027773D919391B41F21B5840F812152",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 4}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 909,
+              "Prompt": 860,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 220,
+              "Reported": 1
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 400,
+        "Treasury": 9600,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "trace",
+            "Fen": 400,
+            "At": 326420000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 2440000000,
+        "AwakeTime": 2440000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 3,
+        "At": 326420000000,
+        "Lead": "security",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 61,
+            "Felt": 0,
+            "Strength": 46
+          },
+          {
+            "Key": "creative",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 29,
+            "Felt": 0,
+            "Strength": 15
+          },
+          {
+            "Key": "growth",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "security",
+            "Internal": 84,
+            "Felt": 0,
+            "Strength": 84
+          }
+        ],
+        "Feeling": {
+          "Valence": -8,
+          "Arousal": 26,
+          "Control": 26
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 67,
+            "Commitment": 32,
+            "Continuity": 0,
+            "Familiarity": 15,
+            "History": 17,
+            "Emotion": 2,
+            "Novelty": 15
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 15,
+            "History": 0,
+            "Emotion": 2,
+            "Novelty": 80
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Normal",
+            "Salience": 30,
+            "Interest": 8,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 15,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 80
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Normal",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 15,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 80
+          }
+        ],
+        "Voice": "我迫切地想让以后的日子更有保障。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 3,
+        "At": 326420000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 84,
+            "Score": 86,
+            "Progress": 1,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 94,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_trace",
+            "Phrase": "做一份图纸描校",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 326420000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": {
+          "FromTurn": 2,
+          "Decided": 324020000000,
+          "Settled": 326420000000,
+          "Phrase": "做一份图纸描校",
+          "Kind": "Succeeded",
+          "Error": 50,
+          "Relief": 11,
+          "Reinforced": true
+        },
+        "Route": "Repeat",
+        "Steps": [
+          "做一份卷宗编号",
+          "做一份卷宗编号"
+        ],
+        "Review": false,
+        "Voice": "上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。我心里还有些没底。我可以考虑“做一份卷宗编号”。可能要分几次投入，每次都要重新看条件和效果。这次的收获没有达到我的预期。那次实际投入了约4分钟。按我看到的，可用余额是4元。离“可用余额至少24元”还差20元。“做一份卷宗编号”可能让可用余额增加12元，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，一次估计要用约4分钟，过去的效果和预期有些出入。若选“做一份卷宗编号”，估计还得成功约2次，每次都要看实际情况。"
+      },
+      "Valuation": {
+        "Turn": 3,
+        "At": 326420000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 400,
+            "Remaining": 2000,
+            "Version": 2,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 400,
+            "EffortTicks": 2400000000,
+            "Samples": 1,
+            "Confidence": 50,
+            "Benefit": 16,
+            "Cost": 2,
+            "Risk": 12,
+            "Net": -6,
+            "Repetitions": 5
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 1200,
+            "EffortTicks": 1800000000,
+            "Samples": 0,
+            "Confidence": 25,
+            "Benefit": 50,
+            "Cost": 2,
+            "Risk": 0,
+            "Net": 10,
+            "Repetitions": 2
+          }
+        ],
+        "Received": {
+          "Need": "security",
+          "FromTurn": 2,
+          "Version": 2,
+          "Expected": 1600,
+          "Delta": 400,
+          "EffortTicks": 2400000000,
+          "Relief": 11,
+          "Surprise": -50,
+          "LearnedDelta": 400,
+          "LearnedEffort": 2400000000
+        }
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 326440000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 3,
+          "At": 326420000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 326440000000,
+        "Retained": 3,
+        "Recent": [
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 25,
+            "Prediction": 25,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 75,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 1600,
+              "Budgeted": 1600,
+              "Actual": 400
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 2400000000,
+            "Spent": 2400000000,
+            "Away": 0,
+            "Yield": null
+          }
+        ],
+        "Last": {
+          "Turn": 3,
+          "At": 326420000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [
+            {
+              "Aspect": "Overrun",
+              "Samples": 1,
+              "Similar": 1,
+              "Error": 0,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            },
+            {
+              "Aspect": "Shortfall",
+              "Samples": 1,
+              "Similar": 1,
+              "Error": 75,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": "security"
+            },
+            {
+              "Aspect": "TimedCompletion",
+              "Samples": 1,
+              "Similar": 1,
+              "Error": 75,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            }
+          ],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": ""
+        },
+        "Current": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:07:04",
+        "Target": "09:45:00",
+        "Steps": 5,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:04:04",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Admitted",
+              "ActivityId": 2,
+              "OperationKey": 0,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 4,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我迫切地想让以后的日子更有保障。我觉得自己还应付得来。\n我现在注意到：我的余额为4.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「描校只挣了4元，我先做一份卷宗编号，看看实际能挣多少。」。我的意思是现在就做“做一份卷宗编号”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n我记得约4分钟前的经历（现在可能已变）：我的余额为0.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n这段时间我打算让以后的日子更有保障。按我看到的，可用余额是4元。离“可用余额至少24元”还差20元。“做一份卷宗编号”可能让可用余额增加12元，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，一次估计要用约4分钟，过去的效果和预期有些出入。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "确认这样做。",
+              "Interpretation": null,
+              "Verifying": true
+            }
+          },
+          {
+            "At": "09:04:04",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Running",
+              "ActivityId": 2,
+              "OperationKey": 2,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:07:04",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 4,
+              "Stage": "Completed",
+              "ActivityId": 2,
+              "OperationKey": 2,
+              "Action": "engage"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 328240000000,
+          "Latest": {
+            "Turn": 4,
+            "Stage": "Completed",
+            "ActivityId": 2,
+            "OperationKey": 2,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有1步得到完成反馈。计划进行中。余下依次是“做一份卷宗编号”。首步此刻可重新选择。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「我先做一份图纸描校，看看实际能挣到多少。」。\n不久前，我表达过「确认这样做。」。我做完了“做一份图纸描校”。\n不久前，我表达过「描校只挣了4元，我先做一份卷宗编号，看看实际能挣多少。」。",
+          "Memos": "余额0元，先做图纸描校攒钱，每次看实际反馈再定下一步。\n描校实际只增4元，低于预估；余额4元，改试卷宗编号，看实际收益再定。",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "C60C816BA5B6371FF211B7A73357B7B6312947DBE1074CF1023F02B2610BC335",
+            "Tools": [],
+            "Text": "确认这样做。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 3522,
+              "Prompt": 3519,
+              "Completion": 3,
+              "Hit": 2816,
+              "Miss": 703,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 3,
+                "Bytes": 8511,
+                "Dropped": 0
+              },
+              "ReplyHash": "3A36D5A1B768B52E3DA5D6157B31EB72BB7629B2905C6CDED814BAED179D3ED7"
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 700,
+        "Treasury": 9300,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "trace",
+            "Fen": 400,
+            "At": 326420000000
+          },
+          {
+            "Number": 2,
+            "Job": "label",
+            "Fen": 300,
+            "At": 328240000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 4240000000,
+        "AwakeTime": 4240000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 4,
+        "At": 326440000000,
+        "Lead": "security",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 61,
+            "Felt": 0,
+            "Strength": 46
+          },
+          {
+            "Key": "creative",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 29,
+            "Felt": 0,
+            "Strength": 15
+          },
+          {
+            "Key": "growth",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "security",
+            "Internal": 84,
+            "Felt": 0,
+            "Strength": 84
+          }
+        ],
+        "Feeling": {
+          "Valence": -8,
+          "Arousal": 26,
+          "Control": 26
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Clarify",
+            "Salience": 55,
+            "Interest": 67,
+            "Commitment": 32,
+            "Continuity": 10,
+            "Familiarity": 27,
+            "History": 17,
+            "Emotion": 2,
+            "Novelty": 0
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Clarify",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 27,
+            "History": 0,
+            "Emotion": 2,
+            "Novelty": 0
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Clarify",
+            "Salience": 30,
+            "Interest": 8,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 27,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 0
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Clarify",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 27,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          }
+        ],
+        "Voice": "我迫切地想让以后的日子更有保障。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 4,
+        "At": 326440000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 84,
+            "Score": 86,
+            "Progress": 1,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 94,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_trace",
+            "Phrase": "做一份图纸描校",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 326420000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": null,
+        "Route": "Personal",
+        "Steps": [
+          "做一份卷宗编号"
+        ],
+        "Review": false,
+        "Voice": "这段时间我打算让以后的日子更有保障。按我看到的，可用余额是4元。离“可用余额至少24元”还差20元。“做一份卷宗编号”可能让可用余额增加12元，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，一次估计要用约4分钟，过去的效果和预期有些出入。"
+      },
+      "Valuation": {
+        "Turn": 4,
+        "At": 326440000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 400,
+            "Remaining": 2000,
+            "Version": 2,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 400,
+            "EffortTicks": 2400000000,
+            "Samples": 1,
+            "Confidence": 50,
+            "Benefit": 16,
+            "Cost": 2,
+            "Risk": 12,
+            "Net": -6,
+            "Repetitions": 5
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 1200,
+            "EffortTicks": 1800000000,
+            "Samples": 0,
+            "Confidence": 25,
+            "Benefit": 50,
+            "Cost": 2,
+            "Risk": 0,
+            "Net": 10,
+            "Repetitions": 2
+          }
+        ],
+        "Received": null
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 328240000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 4,
+          "At": 326440000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 328240000000,
+        "Retained": 6,
+        "Recent": [
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 25,
+            "Prediction": 25,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 75,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 1600,
+              "Budgeted": 1600,
+              "Actual": 400
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 2400000000,
+            "Spent": 2400000000,
+            "Away": 0,
+            "Yield": null
+          },
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 25,
+            "Prediction": 25,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 75,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 1200,
+              "Budgeted": 1200,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          }
+        ],
+        "Last": {
+          "Turn": 4,
+          "At": 326440000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [
+            {
+              "Aspect": "Overrun",
+              "Samples": 1,
+              "Similar": 1,
+              "Error": 0,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            },
+            {
+              "Aspect": "Shortfall",
+              "Samples": 1,
+              "Similar": 1,
+              "Error": 75,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": "security"
+            },
+            {
+              "Aspect": "TimedCompletion",
+              "Samples": 1,
+              "Similar": 1,
+              "Error": 75,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            }
+          ],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": ""
+        },
+        "Current": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:07:06",
+        "Target": "09:45:00",
+        "Steps": 2,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:07:04",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 5,
+              "Stage": "Proposed",
+              "ActivityId": 0,
+              "OperationKey": 0,
+              "Action": ""
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 5,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障。我心里有点闷。我觉得自己还应付得来。\n我现在注意到：我的余额为7.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我做完了“做一份卷宗编号”这件事。那次可用余额增加了3元。\n我记得约3分钟前的经历（现在可能已变）：我做完了“做一份图纸描校”这件事。那次可用余额增加了4元。\n我记得约3分钟前的经历（现在可能已变）：我的余额为4.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n做成了也未必有我预想的那么多收获。我想把这类事的回报估得保守些。回头看，要花时间的事我可能低估了自己的把握。这样的事也许可以更有信心些。上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份卷宗编号”。可能要分几次投入，每次都要重新看条件和效果。这次的收获没有达到我的预期。那次实际投入了约3分钟。按我看到的，可用余额是7元。离“可用余额至少24元”还差17元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.58元来算，最后还得看实际结果，一次估计要用约3分钟，过去的效果和预期有些出入。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.44元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。若选“做一份卷宗编号”，估计还得成功约7次，每次都要看实际情况。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "我再做一份卷宗编号，攒一点是一点。",
+              "Interpretation": {
+                "Input": {
+                  "Utterance": "我再做一份卷宗编号，攒一点是一点。",
+                  "HasWords": false,
+                  "Options": [
+                    {
+                      "Phrase": "练习描图",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份图纸描校",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "练习编目",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份卷宗编号",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "喝一口水",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "坐班车去共享工作室",
+                      "NeedsWords": false
+                    }
+                  ],
+                  "Clarifying": null
+                },
+                "Meaning": {
+                  "Kind": "now",
+                  "Pick": 4,
+                  "Sequence": null,
+                  "Cue": null
+                }
+              },
+              "Verifying": false
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 328260000000,
+          "Latest": {
+            "Turn": 5,
+            "Stage": "Proposed",
+            "ActivityId": 0,
+            "OperationKey": 0,
+            "Action": ""
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有2步得到完成反馈。这是我暂时想到的安排，也可以另定目标、重排或放下。计划进行中。可能要分几次投入，每次都要重新看条件和效果。余下依次是“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”。首步此刻可重新选择。",
+          "Mode": "suggested",
+          "Recent": "不久前，我表达过「确认这样做。」。我做完了“做一份图纸描校”。\n不久前，我表达过「描校只挣了4元，我先做一份卷宗编号，看看实际能挣多少。」。\n不久前，我表达过「确认这样做。」。我做完了“做一份卷宗编号”。",
+          "Memos": "描校实际只增4元，低于预估；余额4元，改试卷宗编号，看实际收益再定。",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "required",
+            "InputHash": "8DF968F4F16FB401D4AF658D89A488BD82253FF4AACAEDBB849A50EA99ACE881",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"编目实际增3元，余额7元；回报按保守估，继续做卷宗编号，每次看实际结果。\", \"edit\": \"revise\", \"goal\": \"\", \"steps\": [4, 4, 4, 4, 4, 4]}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 4480,
+              "Prompt": 4353,
+              "Completion": 127,
+              "Hit": 3456,
+              "Miss": 897,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [
+                "call_00_8lXBtXmxLuzBFCRDqL2m7533"
+              ],
+              "EmptyBody": "",
+              "Prior": {
+                "Turns": 4,
+                "Bytes": 11138,
+                "Dropped": 0
+              },
+              "ReplyHash": "2BA0C769F908C96BEC98DDC04811E62A4828A7B7E33D6AF04E88488A4834741B"
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "D39D92A2BC2D6C301452C5DF88104B908D6F57C4A19F3D8CDEF68DAE28EAEFA0",
+            "Tools": [],
+            "Text": "我再做一份卷宗编号，攒一点是一点。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 4539,
+              "Prompt": 4527,
+              "Completion": 12,
+              "Hit": 4352,
+              "Miss": 175,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 4,
+                "Bytes": 11138,
+                "Dropped": 0
+              },
+              "ReplyHash": "0878BC206A8256FFDA289E6F4DF6668B1C84A154783D07D2DA0C78AB76FBE3C2"
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "BA1161DD8F147F75C20A272AEC92AB523D6C343564303EE72B03E5DFECBAE29C",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 4}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 900,
+              "Prompt": 851,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 211,
+              "Reported": 1
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 700,
+        "Treasury": 9300,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "trace",
+            "Fen": 400,
+            "At": 326420000000
+          },
+          {
+            "Number": 2,
+            "Job": "label",
+            "Fen": 300,
+            "At": 328240000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 4260000000,
+        "AwakeTime": 4260000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 5,
+        "At": 328240000000,
+        "Lead": "security",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 62,
+            "Felt": 0,
+            "Strength": 47
+          },
+          {
+            "Key": "creative",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 30,
+            "Felt": 0,
+            "Strength": 16
+          },
+          {
+            "Key": "growth",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "security",
+            "Internal": 75,
+            "Felt": 0,
+            "Strength": 75
+          }
+        ],
+        "Feeling": {
+          "Valence": -13,
+          "Arousal": 37,
+          "Control": 43
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 60,
+            "Commitment": 14,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 17,
+            "Emotion": 3,
+            "Novelty": 15
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 3,
+            "Novelty": 60
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Normal",
+            "Salience": 30,
+            "Interest": 8,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 2,
+            "Novelty": 60
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Normal",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 60
+          }
+        ],
+        "Voice": "我很想让以后的日子更有保障。我心里有点闷。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 5,
+        "At": 328240000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "connection",
+            "Born": 5,
+            "Since": 328240000000,
+            "Until": 12424240000000,
+            "ReviewAt": 358240000000,
+            "Initial": 47,
+            "Current": 47,
+            "Score": 53,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 63,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 75,
+            "Score": 89,
+            "Progress": 2,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 85,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_trace",
+            "Phrase": "做一份图纸描校",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 326420000000,
+            "RetryAt": 0
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_label",
+            "Phrase": "做一份卷宗编号",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 328240000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": {
+          "FromTurn": 4,
+          "Decided": 326440000000,
+          "Settled": 328240000000,
+          "Phrase": "做一份卷宗编号",
+          "Kind": "Succeeded",
+          "Error": 50,
+          "Relief": 9,
+          "Reinforced": true
+        },
+        "Route": "Repeat",
+        "Steps": [
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号"
+        ],
+        "Review": false,
+        "Voice": "做成了也未必有我预想的那么多收获。我想把这类事的回报估得保守些。回头看，要花时间的事我可能低估了自己的把握。这样的事也许可以更有信心些。上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。以前有做成的经验。我可以考虑“做一份卷宗编号”。可能要分几次投入，每次都要重新看条件和效果。这次的收获没有达到我的预期。那次实际投入了约3分钟。按我看到的，可用余额是7元。离“可用余额至少24元”还差17元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.58元来算，最后还得看实际结果，一次估计要用约3分钟，过去的效果和预期有些出入。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.44元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。若选“做一份卷宗编号”，估计还得成功约7次，每次都要看实际情况。"
+      },
+      "Valuation": {
+        "Turn": 5,
+        "At": 328240000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 700,
+            "Remaining": 1700,
+            "Version": 3,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 400,
+            "EffortTicks": 2400000000,
+            "Samples": 1,
+            "Confidence": 70,
+            "Benefit": 16,
+            "Cost": 2,
+            "Risk": 12,
+            "Net": -3,
+            "Repetitions": 5,
+            "BudgetedDelta": 344
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 300,
+            "EffortTicks": 1800000000,
+            "Samples": 1,
+            "Confidence": 70,
+            "Benefit": 12,
+            "Cost": 2,
+            "Risk": 9,
+            "Net": -3,
+            "Repetitions": 7,
+            "BudgetedDelta": 258
+          }
+        ],
+        "Received": {
+          "Need": "security",
+          "FromTurn": 4,
+          "Version": 3,
+          "Expected": 1200,
+          "Delta": 300,
+          "EffortTicks": 1800000000,
+          "Relief": 9,
+          "Surprise": -37,
+          "LearnedDelta": 300,
+          "LearnedEffort": 1800000000
+        }
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 328260000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 5,
+          "At": 328240000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 328260000000,
+        "Retained": 6,
+        "Recent": [
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 25,
+            "Prediction": 25,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 75,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 1600,
+              "Budgeted": 1600,
+              "Actual": 400
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 2,
+            "OperationKey": 1,
+            "At": 326420000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 2400000000,
+            "Spent": 2400000000,
+            "Away": 0,
+            "Yield": null
+          },
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 25,
+            "Prediction": 25,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 75,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 1200,
+              "Budgeted": 1200,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          }
+        ],
+        "Last": {
+          "Turn": 5,
+          "At": 328240000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [
+            {
+              "Aspect": "Overrun",
+              "Samples": 2,
+              "Similar": 2,
+              "Error": 0,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            },
+            {
+              "Aspect": "Shortfall",
+              "Samples": 2,
+              "Similar": 2,
+              "Error": 75,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 28,
+              "Need": "security"
+            },
+            {
+              "Aspect": "TimedCompletion",
+              "Samples": 2,
+              "Similar": 2,
+              "Error": 75,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 20,
+              "Need": null
+            }
+          ],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": "做成了也未必有我预想的那么多收获。我想把这类事的回报估得保守些。回头看，要花时间的事我可能低估了自己的把握。这样的事也许可以更有信心些。"
+        },
+        "Current": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:10:06",
+        "Target": "09:45:00",
+        "Steps": 5,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:07:06",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 6,
+              "Stage": "Admitted",
+              "ActivityId": 3,
+              "OperationKey": 0,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 6,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障。我心里有点闷。我觉得自己还应付得来。\n我现在注意到：我的余额为7.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「我再做一份卷宗编号，攒一点是一点。」。我的意思是现在就做“做一份卷宗编号”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n我记得约3分钟前的经历（现在可能已变）：我的余额为4.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我记得约7分钟前的经历（现在可能已变）：我的余额为0.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n这段时间我打算让以后的日子更有保障。按我看到的，可用余额是7元。离“可用余额至少24元”还差17元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.58元来算，最后还得看实际结果，一次估计要用约3分钟，过去的效果和预期有些出入。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.44元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "确认这样做。",
+              "Interpretation": null,
+              "Verifying": true
+            }
+          },
+          {
+            "At": "09:07:06",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 6,
+              "Stage": "Running",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:10:06",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 6,
+              "Stage": "Completed",
+              "ActivityId": 3,
+              "OperationKey": 3,
+              "Action": "engage"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 330060000000,
+          "Latest": {
+            "Turn": 6,
+            "Stage": "Completed",
+            "ActivityId": 3,
+            "OperationKey": 3,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有2步得到完成反馈。计划进行中。余下依次是“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”。首步此刻可重新选择。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「描校只挣了4元，我先做一份卷宗编号，看看实际能挣多少。」。\n不久前，我表达过「确认这样做。」。我做完了“做一份卷宗编号”。\n不久前，我表达过「我再做一份卷宗编号，攒一点是一点。」。",
+          "Memos": "描校实际只增4元，低于预估；余额4元，改试卷宗编号，看实际收益再定。\n编目实际增3元，余额7元；回报按保守估，继续做卷宗编号，每次看实际结果。",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "F2DF26223927683DBAFE53CBD63B08769E9969E4CA7B919D705D5A20931035ED",
+            "Tools": [],
+            "Text": "确认这样做。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 5307,
+              "Prompt": 5304,
+              "Completion": 3,
+              "Hit": 4480,
+              "Miss": 824,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 5,
+                "Bytes": 15447,
+                "Dropped": 0
+              },
+              "ReplyHash": "3A36D5A1B768B52E3DA5D6157B31EB72BB7629B2905C6CDED814BAED179D3ED7"
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 1000,
+        "Treasury": 9000,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "trace",
+            "Fen": 400,
+            "At": 326420000000
+          },
+          {
+            "Number": 2,
+            "Job": "label",
+            "Fen": 300,
+            "At": 328240000000
+          },
+          {
+            "Number": 3,
+            "Job": "label",
+            "Fen": 300,
+            "At": 330060000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 6060000000,
+        "AwakeTime": 6060000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 6,
+        "At": 328260000000,
+        "Lead": "security",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 62,
+            "Felt": 0,
+            "Strength": 47
+          },
+          {
+            "Key": "creative",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 30,
+            "Felt": 0,
+            "Strength": 16
+          },
+          {
+            "Key": "growth",
+            "Internal": 41,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "security",
+            "Internal": 75,
+            "Felt": 0,
+            "Strength": 75
+          }
+        ],
+        "Feeling": {
+          "Valence": -13,
+          "Arousal": 37,
+          "Control": 43
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Clarify",
+            "Salience": 55,
+            "Interest": 60,
+            "Commitment": 32,
+            "Continuity": 10,
+            "Familiarity": 40,
+            "History": 17,
+            "Emotion": 3,
+            "Novelty": 0
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Clarify",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 40,
+            "History": 0,
+            "Emotion": 3,
+            "Novelty": 0
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Clarify",
+            "Salience": 30,
+            "Interest": 8,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 40,
+            "History": 0,
+            "Emotion": 2,
+            "Novelty": 0
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Clarify",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 40,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 0
+          }
+        ],
+        "Voice": "我很想让以后的日子更有保障。我心里有点闷。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 6,
+        "At": 328260000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "connection",
+            "Born": 5,
+            "Since": 328240000000,
+            "Until": 12424240000000,
+            "ReviewAt": 358240000000,
+            "Initial": 47,
+            "Current": 47,
+            "Score": 53,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 63,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 75,
+            "Score": 89,
+            "Progress": 2,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 85,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_trace",
+            "Phrase": "做一份图纸描校",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 326420000000,
+            "RetryAt": 0
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_label",
+            "Phrase": "做一份卷宗编号",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 328240000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": null,
+        "Route": "Personal",
+        "Steps": [
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号"
+        ],
+        "Review": false,
+        "Voice": "这段时间我打算让以后的日子更有保障。按我看到的，可用余额是7元。离“可用余额至少24元”还差17元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.58元来算，最后还得看实际结果，一次估计要用约3分钟，过去的效果和预期有些出入。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.44元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。"
+      },
+      "Valuation": {
+        "Turn": 6,
+        "At": 328260000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 700,
+            "Remaining": 1700,
+            "Version": 3,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 400,
+            "EffortTicks": 2400000000,
+            "Samples": 1,
+            "Confidence": 70,
+            "Benefit": 16,
+            "Cost": 2,
+            "Risk": 12,
+            "Net": -3,
+            "Repetitions": 5,
+            "BudgetedDelta": 344
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 300,
+            "EffortTicks": 1800000000,
+            "Samples": 1,
+            "Confidence": 70,
+            "Benefit": 12,
+            "Cost": 2,
+            "Risk": 9,
+            "Net": -3,
+            "Repetitions": 7,
+            "BudgetedDelta": 258
+          }
+        ],
+        "Received": null
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 330060000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 6,
+          "At": 328260000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 330060000000,
+        "Retained": 9,
+        "Recent": [
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 25,
+            "Prediction": 25,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 75,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 1200,
+              "Budgeted": 1200,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          },
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 50,
+            "Prediction": 70,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 14,
+            "Observed": 0,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 300,
+              "Budgeted": 258,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          }
+        ],
+        "Last": {
+          "Turn": 6,
+          "At": 328260000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [
+            {
+              "Aspect": "Overrun",
+              "Samples": 2,
+              "Similar": 2,
+              "Error": 0,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            },
+            {
+              "Aspect": "Shortfall",
+              "Samples": 2,
+              "Similar": 2,
+              "Error": 75,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 28,
+              "Need": "security"
+            },
+            {
+              "Aspect": "TimedCompletion",
+              "Samples": 2,
+              "Similar": 2,
+              "Error": 75,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 20,
+              "Need": null
+            }
+          ],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": ""
+        },
+        "Current": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:10:08",
+        "Target": "09:45:00",
+        "Steps": 2,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:10:06",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 7,
+              "Stage": "Proposed",
+              "ActivityId": 0,
+              "OperationKey": 0,
+              "Action": ""
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 7,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障。我觉得自己还应付得来。\n我现在注意到：我的余额为10.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我做完了“做一份卷宗编号”这件事。那次可用余额增加了3元。\n我记得约6分钟前的经历（现在可能已变）：我做完了“做一份图纸描校”这件事。那次可用余额增加了4元。\n我记得约3分钟前的经历（现在可能已变）：我的余额为7.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。那次实际投入了约3分钟。按我看到的，可用余额是10元。离“可用余额至少24元”还差14元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.88元来算，最后还得看实际结果，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.76元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "我再做一份卷宗编号，离目标又近一点。",
+              "Interpretation": {
+                "Input": {
+                  "Utterance": "我再做一份卷宗编号，离目标又近一点。",
+                  "HasWords": false,
+                  "Options": [
+                    {
+                      "Phrase": "练习描图",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份图纸描校",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "练习编目",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份卷宗编号",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "喝一口水",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "坐班车去共享工作室",
+                      "NeedsWords": false
+                    }
+                  ],
+                  "Clarifying": null
+                },
+                "Meaning": {
+                  "Kind": "now",
+                  "Pick": 4,
+                  "Sequence": null,
+                  "Cue": null
+                }
+              },
+              "Verifying": false
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 330080000000,
+          "Latest": {
+            "Turn": 7,
+            "Stage": "Proposed",
+            "ActivityId": 0,
+            "OperationKey": 0,
+            "Action": ""
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有3步得到完成反馈。计划进行中。余下依次是“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”。首步此刻可重新选择。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「确认这样做。」。我做完了“做一份卷宗编号”。\n不久前，我表达过「我再做一份卷宗编号，攒一点是一点。」。\n不久前，我表达过「确认这样做。」。我做完了“做一份卷宗编号”。",
+          "Memos": "编目实际增3元，余额7元；回报按保守估，继续做卷宗编号，每次看实际结果。",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "required",
+            "InputHash": "1DB8FEB6E5E998B03704F2BEB61EEF1448050C0C023E987C13C473E87FB1BBB1",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"余额10元，编目稳定增3元；继续做卷宗编号，每次看实际结果。\", \"edit\": \"keep\", \"goal\": \"\", \"steps\": []}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 6095,
+              "Prompt": 5991,
+              "Completion": 104,
+              "Hit": 5248,
+              "Miss": 743,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [
+                "call_00_hnqU30vDXYYVA0o9zGON9133"
+              ],
+              "EmptyBody": "",
+              "Prior": {
+                "Turns": 6,
+                "Bytes": 18650,
+                "Dropped": 0
+              },
+              "ReplyHash": "05B4748E419E19F6980CD05AEFD3EB26F058ED3EA04D84BC69A563ABECD00D50"
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "846DE54219BB1BFCE6619C7C4D3411C9AC8D896FBF91621F9D4641EF46A54518",
+            "Tools": [],
+            "Text": "我再做一份卷宗编号，离目标又近一点。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 6143,
+              "Prompt": 6130,
+              "Completion": 13,
+              "Hit": 5888,
+              "Miss": 242,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 6,
+                "Bytes": 18650,
+                "Dropped": 0
+              },
+              "ReplyHash": "4CCB2704F04F4F176E0061F51DF365E7D5E765744447B5EA0B24B3840C9704CB"
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "919C6C04990B5AD3DA1EE6CE3F66990E78A5C7E1BEA4030FADB7D1E276A81CA7",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 4}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 901,
+              "Prompt": 852,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 212,
+              "Reported": 1
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 1000,
+        "Treasury": 9000,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "trace",
+            "Fen": 400,
+            "At": 326420000000
+          },
+          {
+            "Number": 2,
+            "Job": "label",
+            "Fen": 300,
+            "At": 328240000000
+          },
+          {
+            "Number": 3,
+            "Job": "label",
+            "Fen": 300,
+            "At": 330060000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 6080000000,
+        "AwakeTime": 6080000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 7,
+        "At": 330060000000,
+        "Lead": "security",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 64,
+            "Felt": 0,
+            "Strength": 48
+          },
+          {
+            "Key": "creative",
+            "Internal": 42,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 32,
+            "Felt": 0,
+            "Strength": 17
+          },
+          {
+            "Key": "growth",
+            "Internal": 42,
+            "Felt": 0,
+            "Strength": 29
+          },
+          {
+            "Key": "security",
+            "Internal": 66,
+            "Felt": 0,
+            "Strength": 66
+          }
+        ],
+        "Feeling": {
+          "Valence": -10,
+          "Arousal": 34,
+          "Control": 51
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 52,
+            "Commitment": 32,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 23,
+            "Emotion": 3,
+            "Novelty": 15
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 3,
+            "Novelty": 60
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Normal",
+            "Salience": 30,
+            "Interest": 9,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 60
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Normal",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 60
+          }
+        ],
+        "Voice": "我很想让以后的日子更有保障。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 7,
+        "At": 330060000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "connection",
+            "Born": 5,
+            "Since": 328240000000,
+            "Until": 12424240000000,
+            "ReviewAt": 358240000000,
+            "Initial": 47,
+            "Current": 48,
+            "Score": 54,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 64,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 66,
+            "Score": 83,
+            "Progress": 3,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 76,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_trace",
+            "Phrase": "做一份图纸描校",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 326420000000,
+            "RetryAt": 0
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_label",
+            "Phrase": "做一份卷宗编号",
+            "Attempts": 2,
+            "Successes": 2,
+            "Confidence": 87,
+            "Habit": 28,
+            "LastAt": 330060000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": {
+          "FromTurn": 6,
+          "Decided": 328260000000,
+          "Settled": 330060000000,
+          "Phrase": "做一份卷宗编号",
+          "Kind": "Succeeded",
+          "Error": 25,
+          "Relief": 9,
+          "Reinforced": false
+        },
+        "Route": "Personal",
+        "Steps": [
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号"
+        ],
+        "Review": false,
+        "Voice": "上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。那次实际投入了约3分钟。按我看到的，可用余额是10元。离“可用余额至少24元”还差14元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.88元来算，最后还得看实际结果，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.76元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。"
+      },
+      "Valuation": {
+        "Turn": 7,
+        "At": 330060000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 1000,
+            "Remaining": 1400,
+            "Version": 4,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 400,
+            "EffortTicks": 2400000000,
+            "Samples": 1,
+            "Confidence": 70,
+            "Benefit": 16,
+            "Cost": 2,
+            "Risk": 12,
+            "Net": -3,
+            "Repetitions": 4,
+            "BudgetedDelta": 376
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 300,
+            "EffortTicks": 1800000000,
+            "Samples": 2,
+            "Confidence": 82,
+            "Benefit": 12,
+            "Cost": 2,
+            "Risk": 4,
+            "Net": 3,
+            "Repetitions": 5,
+            "BudgetedDelta": 288
+          }
+        ],
+        "Received": {
+          "Need": "security",
+          "FromTurn": 6,
+          "Version": 4,
+          "Expected": 300,
+          "Delta": 300,
+          "EffortTicks": 1800000000,
+          "Relief": 9,
+          "Surprise": 0,
+          "LearnedDelta": 300,
+          "LearnedEffort": 1800000000
+        }
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 330080000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 7,
+          "At": 330060000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 330080000000,
+        "Retained": 9,
+        "Recent": [
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 25,
+            "Prediction": 25,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 75,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 1200,
+              "Budgeted": 1200,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 4,
+            "OperationKey": 2,
+            "At": 328240000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          },
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 50,
+            "Prediction": 70,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 14,
+            "Observed": 0,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 300,
+              "Budgeted": 258,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          }
+        ],
+        "Last": {
+          "Turn": 7,
+          "At": 330060000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [
+            {
+              "Aspect": "Overrun",
+              "Samples": 3,
+              "Similar": 3,
+              "Error": 0,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            },
+            {
+              "Aspect": "Shortfall",
+              "Samples": 3,
+              "Similar": 3,
+              "Error": 44,
+              "Improved": 0,
+              "Worsened": 1,
+              "Adjustment": 12,
+              "Need": "security"
+            },
+            {
+              "Aspect": "TimedCompletion",
+              "Samples": 3,
+              "Similar": 3,
+              "Error": 64,
+              "Improved": 1,
+              "Worsened": 0,
+              "Adjustment": 20,
+              "Need": null
+            }
+          ],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": ""
+        },
+        "Current": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:13:08",
+        "Target": "09:45:00",
+        "Steps": 5,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:10:08",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 8,
+              "Stage": "Admitted",
+              "ActivityId": 4,
+              "OperationKey": 0,
+              "Action": "engage"
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 8,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障。我觉得自己还应付得来。\n我现在注意到：我的余额为10.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「我再做一份卷宗编号，离目标又近一点。」。我的意思是现在就做“做一份卷宗编号”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n我记得约3分钟前的经历（现在可能已变）：我的余额为7.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我记得约6分钟前的经历（现在可能已变）：我的余额为4.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n这段时间我打算让以后的日子更有保障。按我看到的，可用余额是10元。离“可用余额至少24元”还差14元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.88元来算，最后还得看实际结果，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.76元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "确认这样做。",
+              "Interpretation": null,
+              "Verifying": true
+            }
+          },
+          {
+            "At": "09:10:08",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 8,
+              "Stage": "Running",
+              "ActivityId": 4,
+              "OperationKey": 4,
+              "Action": "engage"
+            },
+            "Decision": null
+          },
+          {
+            "At": "09:13:08",
+            "Cause": "Handoff",
+            "Latest": {
+              "Turn": 8,
+              "Stage": "Completed",
+              "ActivityId": 4,
+              "OperationKey": 4,
+              "Action": "engage"
+            },
+            "Decision": null
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 331880000000,
+          "Latest": {
+            "Turn": 8,
+            "Stage": "Completed",
+            "ActivityId": 4,
+            "OperationKey": 4,
+            "Action": "engage"
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有3步得到完成反馈。计划进行中。余下依次是“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”。首步此刻可重新选择。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「我再做一份卷宗编号，攒一点是一点。」。\n不久前，我表达过「确认这样做。」。我做完了“做一份卷宗编号”。\n不久前，我表达过「我再做一份卷宗编号，离目标又近一点。」。",
+          "Memos": "编目实际增3元，余额7元；回报按保守估，继续做卷宗编号，每次看实际结果。\n余额10元，编目稳定增3元；继续做卷宗编号，每次看实际结果。",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "0B21C2FACDF6C903EC544EF83F0B94E07D9313DD3A9377E410C8ED0CE53B323C",
+            "Tools": [],
+            "Text": "确认这样做。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 6883,
+              "Prompt": 6880,
+              "Completion": 3,
+              "Hit": 6016,
+              "Miss": 864,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 7,
+                "Bytes": 22147,
+                "Dropped": 0
+              },
+              "ReplyHash": "3A36D5A1B768B52E3DA5D6157B31EB72BB7629B2905C6CDED814BAED179D3ED7"
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 1300,
+        "Treasury": 8700,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "trace",
+            "Fen": 400,
+            "At": 326420000000
+          },
+          {
+            "Number": 2,
+            "Job": "label",
+            "Fen": 300,
+            "At": 328240000000
+          },
+          {
+            "Number": 3,
+            "Job": "label",
+            "Fen": 300,
+            "At": 330060000000
+          },
+          {
+            "Number": 4,
+            "Job": "label",
+            "Fen": 300,
+            "At": 331880000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 7880000000,
+        "AwakeTime": 7880000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 8,
+        "At": 330080000000,
+        "Lead": "security",
+        "Rival": "",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 64,
+            "Felt": 0,
+            "Strength": 48
+          },
+          {
+            "Key": "creative",
+            "Internal": 42,
+            "Felt": 0,
+            "Strength": 28
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 32,
+            "Felt": 0,
+            "Strength": 17
+          },
+          {
+            "Key": "growth",
+            "Internal": 42,
+            "Felt": 0,
+            "Strength": 29
+          },
+          {
+            "Key": "security",
+            "Internal": 66,
+            "Felt": 0,
+            "Strength": 66
+          }
+        ],
+        "Feeling": {
+          "Valence": -10,
+          "Arousal": 34,
+          "Control": 51
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Clarify",
+            "Salience": 55,
+            "Interest": 52,
+            "Commitment": 32,
+            "Continuity": 10,
+            "Familiarity": 40,
+            "History": 23,
+            "Emotion": 3,
+            "Novelty": 0
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Clarify",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 40,
+            "History": 0,
+            "Emotion": 3,
+            "Novelty": 0
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Clarify",
+            "Salience": 30,
+            "Interest": 9,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 40,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 0
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Clarify",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 10,
+            "Familiarity": 40,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 0
+          }
+        ],
+        "Voice": "我很想让以后的日子更有保障。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 8,
+        "At": 330080000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "connection",
+            "Born": 5,
+            "Since": 328240000000,
+            "Until": 12424240000000,
+            "ReviewAt": 358240000000,
+            "Initial": 47,
+            "Current": 48,
+            "Score": 54,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 64,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 66,
+            "Score": 83,
+            "Progress": 3,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 76,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_trace",
+            "Phrase": "做一份图纸描校",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 326420000000,
+            "RetryAt": 0
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_label",
+            "Phrase": "做一份卷宗编号",
+            "Attempts": 2,
+            "Successes": 2,
+            "Confidence": 87,
+            "Habit": 28,
+            "LastAt": 330060000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": null,
+        "Route": "Personal",
+        "Steps": [
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号"
+        ],
+        "Review": false,
+        "Voice": "这段时间我打算让以后的日子更有保障。按我看到的，可用余额是10元。离“可用余额至少24元”还差14元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.88元来算，最后还得看实际结果，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.76元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。"
+      },
+      "Valuation": {
+        "Turn": 8,
+        "At": 330080000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 1000,
+            "Remaining": 1400,
+            "Version": 4,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 400,
+            "EffortTicks": 2400000000,
+            "Samples": 1,
+            "Confidence": 70,
+            "Benefit": 16,
+            "Cost": 2,
+            "Risk": 12,
+            "Net": -3,
+            "Repetitions": 4,
+            "BudgetedDelta": 376
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 300,
+            "EffortTicks": 1800000000,
+            "Samples": 2,
+            "Confidence": 82,
+            "Benefit": 12,
+            "Cost": 2,
+            "Risk": 4,
+            "Net": 3,
+            "Repetitions": 5,
+            "BudgetedDelta": 288
+          }
+        ],
+        "Received": null
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 331880000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 8,
+          "At": 330080000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 331880000000,
+        "Retained": 12,
+        "Recent": [
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 50,
+            "Prediction": 70,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 14,
+            "Observed": 0,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 300,
+              "Budgeted": 258,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          },
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 8,
+            "OperationKey": 4,
+            "At": 331880000000,
+            "Context": "Steady",
+            "Baseline": 62,
+            "Prediction": 82,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 8,
+            "OperationKey": 4,
+            "At": 331880000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 4,
+            "Observed": 0,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 300,
+              "Budgeted": 288,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 8,
+            "OperationKey": 4,
+            "At": 331880000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          }
+        ],
+        "Last": {
+          "Turn": 8,
+          "At": 330080000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [
+            {
+              "Aspect": "Overrun",
+              "Samples": 3,
+              "Similar": 3,
+              "Error": 0,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            },
+            {
+              "Aspect": "Shortfall",
+              "Samples": 3,
+              "Similar": 3,
+              "Error": 44,
+              "Improved": 0,
+              "Worsened": 1,
+              "Adjustment": 12,
+              "Need": "security"
+            },
+            {
+              "Aspect": "TimedCompletion",
+              "Samples": 3,
+              "Similar": 3,
+              "Error": 64,
+              "Improved": 1,
+              "Worsened": 0,
+              "Adjustment": 20,
+              "Need": null
+            }
+          ],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": ""
+        },
+        "Current": null
+      }
+    },
+    {
+      "Run": {
+        "Stop": "TurnLimit",
+        "Detail": "Feedback",
+        "Now": "09:13:10",
+        "Target": "09:45:00",
+        "Steps": 2,
+        "Turns": 1,
+        "Events": [
+          {
+            "At": "09:13:08",
+            "Cause": "Feedback",
+            "Latest": {
+              "Turn": 9,
+              "Stage": "Proposed",
+              "ActivityId": 0,
+              "OperationKey": 0,
+              "Action": ""
+            },
+            "Decision": {
+              "Status": "Committed",
+              "Turn": 9,
+              "Experience": "我叫小岚，靠零工生活。我想靠自己的本事有些积蓄，也在意朋友的来信和自己的身体。\n我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得自己还应付得来。\n我现在注意到：我的余额为13.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我做完了“做一份卷宗编号”这件事。那次可用余额增加了3元。\n我记得约9分钟前的经历（现在可能已变）：我做完了“做一份图纸描校”这件事。那次可用余额增加了4元。\n我记得约3分钟前的经历（现在可能已变）：我的余额为10.00元。图纸描校需描图0级，我有0级，每份预估16.00元；卷宗编号需编目0级，我有0级，每份预估12.00元。\n我重新掂量能不能做完，后来有几次确实估得更准了。有几次我把收获往少了算，反而比原先估得更偏。下回少打点折。上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。那次实际投入了约3分钟。按我看到的，可用余额是13元。离“可用余额至少24元”还差11元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.97元来算，最后还得看实际结果，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.88元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。\n此刻我想得到的做法有：练习描图、做一份图纸描校、练习编目、做一份卷宗编号、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+              "Intention": "我再做一份卷宗编号，做完这轮再想想给朋友回信的事。",
+              "Interpretation": {
+                "Input": {
+                  "Utterance": "我再做一份卷宗编号，做完这轮再想想给朋友回信的事。",
+                  "HasWords": false,
+                  "Options": [
+                    {
+                      "Phrase": "练习描图",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份图纸描校",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "练习编目",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "做一份卷宗编号",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "喝一口水",
+                      "NeedsWords": false
+                    },
+                    {
+                      "Phrase": "坐班车去共享工作室",
+                      "NeedsWords": false
+                    }
+                  ],
+                  "Clarifying": null
+                },
+                "Meaning": {
+                  "Kind": "now",
+                  "Pick": 4,
+                  "Sequence": null,
+                  "Cue": null
+                }
+              },
+              "Verifying": false
+            }
+          }
+        ],
+        "Next": {
+          "Mode": "Mind",
+          "Cause": "Feedback",
+          "At": 331900000000,
+          "Latest": {
+            "Turn": 9,
+            "Stage": "Proposed",
+            "ActivityId": 0,
+            "OperationKey": 0,
+            "Action": ""
+          }
+        }
+      },
+      "Agent": {
+        "View": {
+          "Plan": "目标“让以后的日子更有保障”，已有4步得到完成反馈。计划进行中。余下依次是“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”、“做一份卷宗编号”。首步此刻可重新选择。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「确认这样做。」。我做完了“做一份卷宗编号”。\n不久前，我表达过「我再做一份卷宗编号，离目标又近一点。」。\n不久前，我表达过「确认这样做。」。我做完了“做一份卷宗编号”。",
+          "Memos": "余额10元，编目稳定增3元；继续做卷宗编号，每次看实际结果。",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "required",
+            "InputHash": "2DA5E657DF4DDDAB1C422535A759FBFC0D5661F22E73CB0DA653421C233E53B7",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"余额13元，编目稳定增3元；继续做卷宗编号，也留意别冷落了在意的人。\", \"edit\": \"keep\", \"goal\": \"\", \"steps\": []}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 7715,
+              "Prompt": 7608,
+              "Completion": 107,
+              "Hit": 6784,
+              "Miss": 824,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [
+                "call_00_4L7weQ1hADbDPev6Tys13353"
+              ],
+              "EmptyBody": "",
+              "Prior": {
+                "Turns": 8,
+                "Bytes": 25226,
+                "Dropped": 0
+              },
+              "ReplyHash": "A74FBC2F0D7FD2B56F152BEFEDADC685D35E78C014B7E23B7FD22A3BDA92A97B"
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "123B9EC26F9C29F6176FFF19BD07F397DB45FF0E079DFDFE998EB279B1405937",
+            "Tools": [],
+            "Text": "我再做一份卷宗编号，做完这轮再想想给朋友回信的事。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 7768,
+              "Prompt": 7750,
+              "Completion": 18,
+              "Hit": 7552,
+              "Miss": 198,
+              "Reported": 1
+            },
+            "Wire": {
+              "Ids": [],
+              "EmptyBody": null,
+              "Prior": {
+                "Turns": 8,
+                "Bytes": 25226,
+                "Dropped": 0
+              },
+              "ReplyHash": "FA7B6ACBB74E5832F24A191536CEC4A0B23265ED810F36A3E4032308D3AD283F"
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "C151ADACACE530901027A83C582BDFF278007B8A47E17BD15D6FCAA4DA32DE4A",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 4}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 906,
+              "Prompt": 857,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 217,
+              "Reported": 1
+            }
+          }
+        ]
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 1300,
+        "Treasury": 8700,
+        "Skills": [
+          {
+            "Name": "描图",
+            "Level": 0
+          },
+          {
+            "Name": "编目",
+            "Level": 0
+          }
+        ],
+        "Recent": [
+          {
+            "Number": 1,
+            "Job": "trace",
+            "Fen": 400,
+            "At": 326420000000
+          },
+          {
+            "Number": 2,
+            "Job": "label",
+            "Fen": 300,
+            "At": 328240000000
+          },
+          {
+            "Number": 3,
+            "Job": "label",
+            "Fen": 300,
+            "At": 330060000000
+          },
+          {
+            "Number": 4,
+            "Job": "label",
+            "Fen": 300,
+            "At": 331880000000
+          }
+        ]
+      },
+      "Body": {
+        "Dry": 7900000000,
+        "AwakeTime": 7900000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": false,
+        "Read": false,
+        "Answer": ""
+      },
+      "Moment": {
+        "Turn": 9,
+        "At": 331880000000,
+        "Lead": "security",
+        "Rival": "connection",
+        "Needs": [
+          {
+            "Key": "comfort",
+            "Internal": 0,
+            "Felt": 0,
+            "Strength": 0
+          },
+          {
+            "Key": "connection",
+            "Internal": 65,
+            "Felt": 0,
+            "Strength": 49
+          },
+          {
+            "Key": "creative",
+            "Internal": 43,
+            "Felt": 0,
+            "Strength": 29
+          },
+          {
+            "Key": "curiosity",
+            "Internal": 34,
+            "Felt": 0,
+            "Strength": 18
+          },
+          {
+            "Key": "growth",
+            "Internal": 43,
+            "Felt": 0,
+            "Strength": 30
+          },
+          {
+            "Key": "security",
+            "Internal": 58,
+            "Felt": 0,
+            "Strength": 58
+          }
+        ],
+        "Feeling": {
+          "Valence": -7,
+          "Arousal": 30,
+          "Control": 56
+        },
+        "Width": 4,
+        "Selected": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Priority": "Normal",
+            "Salience": 55,
+            "Interest": 46,
+            "Commitment": 32,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 26,
+            "Emotion": 2,
+            "Novelty": 15
+          },
+          {
+            "Source": "world",
+            "Topic": "surroundings",
+            "Priority": "Normal",
+            "Salience": 50,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 2,
+            "Novelty": 60
+          },
+          {
+            "Source": "transit",
+            "Topic": "routes",
+            "Priority": "Normal",
+            "Salience": 30,
+            "Interest": 10,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 1,
+            "Novelty": 60
+          },
+          {
+            "Source": "body",
+            "Topic": "feeling",
+            "Priority": "Normal",
+            "Salience": 15,
+            "Interest": 0,
+            "Commitment": 0,
+            "Continuity": 0,
+            "Familiarity": 28,
+            "History": 0,
+            "Emotion": 0,
+            "Novelty": 60
+          }
+        ],
+        "Voice": "我很想让以后的日子更有保障，可我也想和在意的人保持联系，有些拿不定主意。我觉得自己还应付得来。"
+      },
+      "Purpose": {
+        "Turn": 9,
+        "At": 331880000000,
+        "Focus": "security",
+        "Context": "Steady",
+        "Goals": [
+          {
+            "Need": "connection",
+            "Born": 5,
+            "Since": 328240000000,
+            "Until": 12424240000000,
+            "ReviewAt": 358240000000,
+            "Initial": 47,
+            "Current": 49,
+            "Score": 56,
+            "Progress": 0,
+            "Setbacks": 0,
+            "Status": "Background",
+            "Forecast": 65,
+            "Anticipated": false
+          },
+          {
+            "Need": "security",
+            "Born": 1,
+            "Since": 324000000000,
+            "Until": 12420000000000,
+            "ReviewAt": 354000000000,
+            "Initial": 95,
+            "Current": 58,
+            "Score": 74,
+            "Progress": 4,
+            "Setbacks": 0,
+            "Status": "Pursuing",
+            "Forecast": 68,
+            "Anticipated": false
+          }
+        ],
+        "Experience": [
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_trace",
+            "Phrase": "做一份图纸描校",
+            "Attempts": 1,
+            "Successes": 1,
+            "Confidence": 75,
+            "Habit": 28,
+            "LastAt": 326420000000,
+            "RetryAt": 0
+          },
+          {
+            "Source": "commerce",
+            "Topic": "desk",
+            "Option": "work",
+            "Target": "w_label",
+            "Phrase": "做一份卷宗编号",
+            "Attempts": 3,
+            "Successes": 3,
+            "Confidence": 93,
+            "Habit": 28,
+            "LastAt": 331880000000,
+            "RetryAt": 0
+          }
+        ],
+        "Paths": [],
+        "Update": {
+          "FromTurn": 8,
+          "Decided": 330080000000,
+          "Settled": 331880000000,
+          "Phrase": "做一份卷宗编号",
+          "Kind": "Succeeded",
+          "Error": 13,
+          "Relief": 8,
+          "Reinforced": false
+        },
+        "Route": "Personal",
+        "Steps": [
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号",
+          "做一份卷宗编号"
+        ],
+        "Review": false,
+        "Voice": "我重新掂量能不能做完，后来有几次确实估得更准了。有几次我把收获往少了算，反而比原先估得更偏。下回少打点折。上回那次确实让我少挂心了一些。这段时间我打算让以后的日子更有保障。那次实际投入了约3分钟。按我看到的，可用余额是13元。离“可用余额至少24元”还差11元。“做一份卷宗编号”按亲身经历看，可能让可用余额增加3元，做打算时先按增加2.97元来算，最后还得看实际结果，一次估计要用约3分钟。“做一份图纸描校”按亲身经历看，可能让可用余额增加4元，做打算时先按增加3.88元来算，最后还得看实际结果，一次估计要用约4分钟，过去的效果和预期有些出入。"
+      },
+      "Valuation": {
+        "Turn": 9,
+        "At": 331880000000,
+        "Readings": [
+          {
+            "Need": "security",
+            "State": "Short",
+            "Value": 1300,
+            "Remaining": 1100,
+            "Version": 5,
+            "Until": 9223372036854775807,
+            "Transition": ""
+          }
+        ],
+        "Choices": [
+          {
+            "Need": "security",
+            "Phrase": "做一份图纸描校",
+            "Delta": 400,
+            "EffortTicks": 2400000000,
+            "Samples": 1,
+            "Confidence": 70,
+            "Benefit": 16,
+            "Cost": 2,
+            "Risk": 12,
+            "Net": -3,
+            "Repetitions": 3,
+            "BudgetedDelta": 388
+          },
+          {
+            "Need": "security",
+            "Phrase": "做一份卷宗编号",
+            "Delta": 300,
+            "EffortTicks": 1800000000,
+            "Samples": 3,
+            "Confidence": 88,
+            "Benefit": 12,
+            "Cost": 2,
+            "Risk": 2,
+            "Net": 6,
+            "Repetitions": 4,
+            "BudgetedDelta": 297
+          }
+        ],
+        "Received": {
+          "Need": "security",
+          "FromTurn": 8,
+          "Version": 5,
+          "Expected": 300,
+          "Delta": 300,
+          "EffortTicks": 1800000000,
+          "Relief": 8,
+          "Surprise": 0,
+          "LearnedDelta": 300,
+          "LearnedEffort": 1800000000
+        }
+      },
+      "Resumption": {
+        "Stage": "None",
+        "FromTurn": 0,
+        "Turn": 0,
+        "At": 0,
+        "OperationKey": 0,
+        "Phrase": "",
+        "Saved": 0,
+        "Remaining": 0,
+        "FinishBy": 0,
+        "LatestStart": 0,
+        "Due": null,
+        "Reminders": 0,
+        "Pauses": 0,
+        "Away": 0
+      },
+      "Portfolio": {
+        "At": 331900000000,
+        "Capacity": 3,
+        "Pending": [],
+        "Last": {
+          "Turn": 9,
+          "At": 331880000000,
+          "Watching": false,
+          "Ranked": [],
+          "Visible": [],
+          "Reminded": [],
+          "Order": [],
+          "Missed": [],
+          "LatestFirst": null,
+          "ReviewAt": null,
+          "AfterCurrent": null
+        },
+        "Recent": []
+      },
+      "Projects": {
+        "Offered": [],
+        "Finished": []
+      },
+      "Reflection": {
+        "At": 331900000000,
+        "Retained": 12,
+        "Recent": [
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 50,
+            "Prediction": 70,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 14,
+            "Observed": 0,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 300,
+              "Budgeted": 258,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 6,
+            "OperationKey": 3,
+            "At": 330060000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          },
+          {
+            "Aspect": "TimedCompletion",
+            "FromTurn": 8,
+            "OperationKey": 4,
+            "At": 331880000000,
+            "Context": "Steady",
+            "Baseline": 62,
+            "Prediction": 82,
+            "Observed": 100,
+            "Basis": "Succeeded",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": null
+          },
+          {
+            "Aspect": "Shortfall",
+            "FromTurn": 8,
+            "OperationKey": 4,
+            "At": 331880000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 4,
+            "Observed": 0,
+            "Basis": "Settled",
+            "Expected": null,
+            "Spent": null,
+            "Away": null,
+            "Yield": {
+              "Need": "security",
+              "Expected": 300,
+              "Budgeted": 288,
+              "Actual": 300
+            }
+          },
+          {
+            "Aspect": "Overrun",
+            "FromTurn": 8,
+            "OperationKey": 4,
+            "At": 331880000000,
+            "Context": "Steady",
+            "Baseline": 0,
+            "Prediction": 0,
+            "Observed": 0,
+            "Basis": "Measured",
+            "Expected": 1800000000,
+            "Spent": 1800000000,
+            "Away": 0,
+            "Yield": null
+          }
+        ],
+        "Last": {
+          "Turn": 9,
+          "At": 331880000000,
+          "Watching": false,
+          "Context": "Steady",
+          "Findings": [
+            {
+              "Aspect": "Overrun",
+              "Samples": 4,
+              "Similar": 4,
+              "Error": 0,
+              "Improved": 0,
+              "Worsened": 0,
+              "Adjustment": 0,
+              "Need": null
+            },
+            {
+              "Aspect": "Shortfall",
+              "Samples": 4,
+              "Similar": 4,
+              "Error": 30,
+              "Improved": 0,
+              "Worsened": 2,
+              "Adjustment": 7,
+              "Need": "security"
+            },
+            {
+              "Aspect": "TimedCompletion",
+              "Samples": 4,
+              "Similar": 4,
+              "Error": 56,
+              "Improved": 2,
+              "Worsened": 0,
+              "Adjustment": 20,
+              "Need": null
+            }
+          ],
+          "ReviewMinutes": 50,
+          "Reserve": 0,
+          "SwitchCaution": 0,
+          "Earlier": 0,
+          "Voice": "我重新掂量能不能做完，后来有几次确实估得更准了。有几次我把收获往少了算，反而比原先估得更偏。下回少打点折。"
+        },
+        "Current": null
+      }
+    }
+  ],
+  "Role": {
+    "Calls": 14,
+    "Total": 63254,
+    "Prompt": 62612,
+    "Completion": 642,
+    "Hit": 54912,
+    "Miss": 7700,
+    "Reported": 14
+  },
+  "Meaning": {
+    "Calls": 5,
+    "Total": 4518,
+    "Prompt": 4273,
+    "Completion": 245,
+    "Hit": 3200,
+    "Miss": 1073,
+    "Reported": 5
+  },
+  "Profile": {
+    "Needs": [
+      {
+        "Key": "comfort",
+        "Wish": "让身体舒服些",
+        "Importance": 100,
+        "Initial": 0,
+        "Rise": null
+      },
+      {
+        "Key": "security",
+        "Wish": "让以后的日子更有保障",
+        "Importance": 100,
+        "Initial": 95,
+        "Rise": "08:00:00"
+      },
+      {
+        "Key": "connection",
+        "Wish": "和在意的人保持联系",
+        "Importance": 76,
+        "Initial": 60,
+        "Rise": "04:00:00"
+      },
+      {
+        "Key": "growth",
+        "Wish": "让自己有点长进",
+        "Importance": 70,
+        "Initial": 40,
+        "Rise": "06:00:00"
+      },
+      {
+        "Key": "curiosity",
+        "Wish": "接触一点新鲜事",
+        "Importance": 55,
+        "Initial": 27,
+        "Rise": "03:00:00"
+      },
+      {
+        "Key": "creative",
+        "Wish": "把自己的作品做出来",
+        "Importance": 69,
+        "Initial": 40,
+        "Rise": "06:00:00"
+      }
+    ],
+    "Links": [
+      {
+        "Need": "comfort",
+        "Source": "body",
+        "Topic": "feeling",
+        "Relevance": 100,
+        "Option": null,
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "body",
+        "Topic": "feeling",
+        "Relevance": 90,
+        "Option": "rest",
+        "Relief": 0
+      },
+      {
+        "Need": "comfort",
+        "Source": "world",
+        "Topic": "surroundings",
+        "Relevance": 95,
+        "Option": "drink",
+        "Relief": 0
+      },
+      {
+        "Need": "security",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 70,
+        "Option": null,
+        "Relief": 0
+      },
+      {
+        "Need": "security",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 100,
+        "Option": "work",
+        "Relief": 0
+      },
+      {
+        "Need": "growth",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Relevance": 90,
+        "Option": "practice",
+        "Relief": 48
+      },
+      {
+        "Need": "connection",
+        "Source": "im",
+        "Topic": "alert",
+        "Relevance": 85,
+        "Option": "read",
+        "Relief": 10
+      },
+      {
+        "Need": "connection",
+        "Source": "im",
+        "Topic": "letter",
+        "Relevance": 100,
+        "Option": "reply",
+        "Relief": 45
+      },
+      {
+        "Need": "curiosity",
+        "Source": "transit",
+        "Topic": "routes",
+        "Relevance": 70,
+        "Option": "ride",
+        "Relief": 32
+      },
+      {
+        "Need": "creative",
+        "Source": "projects",
+        "Topic": "cover",
+        "Relevance": 100,
+        "Option": "advance",
+        "Relief": 70
+      }
+    ],
+    "Breadth": 4,
+    "Persistence": 10,
+    "Reactivity": 75,
+    "Planning": {
+      "FormAt": 50,
+      "SettleAt": 24,
+      "ReviewMinutes": 50,
+      "HorizonDays": 14,
+      "PracticeMinutes": 30,
+      "MemoryDays": 30
+    },
+    "Criteria": [
+      {
+        "Need": "security",
+        "Source": "commerce",
+        "Topic": "desk",
+        "Metric": "balance_fen",
+        "Label": "可用余额",
+        "Unit": "元",
+        "Baseline": 0,
+        "Target": 2400,
+        "FullRelief": 70,
+        "Decimals": 2,
+        "TimeWeight": 24
+      }
+    ],
+    "Engagement": {
+      "ReviewMinutes": 12,
+      "QuietSeconds": 20,
+      "SwitchCost": 5,
+      "Margin": 4,
+      "RetryMinutes": 3,
+      "Resumption": {
+        "RemindMinutes": 5,
+        "ReentryCost": 2,
+        "BufferSeconds": 30,
+        "Portfolio": {
+          "Capacity": 3,
+          "RecallWidth": 2,
+          "RetentionMinutes": 20,
+          "RecallThreshold": 35
+        }
+      }
+    },
+    "Reflection": {
+      "MemoryDays": 14,
+      "MinimumSamples": 2,
+      "Adaptation": 80,
+      "Optimism": -25
+    }
+  },
+  "Jobs": [
+    {
+      "Id": "trace",
+      "Title": "图纸描校",
+      "Skill": "描图",
+      "Minimum": 0,
+      "StudyMinutes": 15,
+      "WorkMinutes": 4,
+      "PayFen": 400,
+      "EstimatedPayFen": 1600
+    },
+    {
+      "Id": "label",
+      "Title": "卷宗编号",
+      "Skill": "编目",
+      "Minimum": 0,
+      "StudyMinutes": 9,
+      "WorkMinutes": 3,
+      "PayFen": 300,
+      "EstimatedPayFen": 1200
+    }
+  ],
+  "Initial": {
+    "DryMinutes": 0,
+    "AwakeMinutes": 0,
+    "DeliveryTicks": 9650000000
+  },
+  "Projects": [
+    {
+      "Id": "cover",
+      "Phrase": "给小册子画一幅插图",
+      "Minutes": 13,
+      "AfterSeconds": 1600,
+      "Salience": 75
+    }
+  ]
+}

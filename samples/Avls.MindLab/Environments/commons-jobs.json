@@ -1,0 +1,173 @@
+{
+  "Environment": {
+    "StartHour": 7,
+    "Economy": {
+      "OpeningFen": 0,
+      "EmployerFen": 2400
+    },
+    "Body": {
+      "Water": 730,
+      "Energy": 710,
+      "Pressure": 102
+    },
+    "World": {
+      "Start": "lane",
+      "Background": "我住在河湾，街坊常在早市接散工。",
+      "BagGrams": 1200,
+      "Places": [
+        {
+          "Id": "lane",
+          "Name": "早市",
+          "Day": 1,
+          "Quiet": false,
+          "Description": "有一块公用招工板和一排旧棚。"
+        },
+        {
+          "Id": "pier",
+          "Name": "河埠头",
+          "Day": 1,
+          "Quiet": false,
+          "Description": "一边是仓库，一边有能坐下的长凳。"
+        }
+      ],
+      "Goods": [
+        {
+          "Id": "urn",
+          "Name": "凉茶桶",
+          "Site": "lane",
+          "Count": 1,
+          "Grams": 200,
+          "Water": 350,
+          "Use": "在桶边接杯凉茶喝",
+          "Seconds": 45,
+          "Portable": false,
+          "RefillMinutes": 7
+        },
+        {
+          "Id": "roll",
+          "Name": "菜包",
+          "Site": "lane",
+          "Count": 1,
+          "Grams": 200,
+          "Energy": 270,
+          "Water": 30,
+          "Use": "吃一个菜包",
+          "Seconds": 130,
+          "PickupSeconds": 25,
+          "Price": {
+            "Code": "lunch",
+            "Seller": "早点铺",
+            "Fen": 150
+          }
+        },
+        {
+          "Id": "stew",
+          "Name": "热汤面",
+          "Site": "pier",
+          "Count": 2,
+          "Grams": 415,
+          "Energy": 265,
+          "Water": 150,
+          "Use": "在店里吃碗汤面",
+          "Seconds": 340,
+          "Portable": false,
+          "Price": {
+            "Code": "meal",
+            "Seller": "面馆",
+            "Fen": 490
+          }
+        },
+        {
+          "Id": "well",
+          "Name": "井边水台",
+          "Site": "pier",
+          "Count": 2,
+          "Grams": 230,
+          "Water": 205,
+          "Use": "在井边喝一杯水",
+          "Seconds": 55,
+          "Portable": false,
+          "RefillMinutes": 25
+        }
+      ]
+    },
+    "Links": [
+      {
+        "Origin": "lane",
+        "Destination": "pier",
+        "Phrase": "坐摆渡车到河埠头",
+        "Minutes": 7,
+        "Fare": {
+          "Code": "boat",
+          "Seller": "摆渡站",
+          "Fen": 120
+        }
+      },
+      {
+        "Origin": "pier",
+        "Destination": "lane",
+        "Phrase": "坐早市的返程车",
+        "Minutes": 11
+      },
+      {
+        "Origin": "lane",
+        "Destination": "pier",
+        "Phrase": "沿河步行去河埠头",
+        "Minutes": 16
+      }
+    ]
+  },
+  "Jobs": [
+    {
+      "Id": "load",
+      "Title": "装菜筐",
+      "Skill": "装筐",
+      "Minimum": 0,
+      "StudyMinutes": 3,
+      "WorkMinutes": 6,
+      "PayFen": 820,
+      "Shift": {
+        "Site": "lane",
+        "Opens": 402,
+        "Closes": 478,
+        "Limit": 1,
+        "PostLastStart": true
+      }
+    },
+    {
+      "Id": "count",
+      "Title": "清点货物",
+      "Skill": "理货",
+      "Minimum": 1,
+      "StudyMinutes": 3,
+      "WorkMinutes": 9,
+      "PayFen": 1260,
+      "Shift": {
+        "Site": "pier",
+        "Opens": 436,
+        "Closes": 503,
+        "Limit": 1,
+        "PostLastStart": true
+      }
+    }
+  ],
+  "People": [
+    {
+      "Id": "chun",
+      "Persona": "我叫阿春，最近靠零工付房租。我向来做事利落，也爱画画，身上只剩一点钱。",
+      "OpeningFen": 0
+    },
+    {
+      "Id": "yan",
+      "Persona": "我叫小砚，靠散工养活自己，喜欢记下街市的见闻。收入不太稳定，惦记着往后的饭钱。",
+      "OpeningFen": 0
+    },
+    {
+      "Id": "lin",
+      "Persona": "我叫阿林，做事喜欢留些余地。来河湾暂住才两天，路还不太熟。",
+      "OpeningFen": 0
+    }
+  ],
+  "JobOffset": 1,
+  "SupplyOffset": 2
+}

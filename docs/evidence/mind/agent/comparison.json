@@ -1,0 +1,123 @@
+{
+  "Source": "DeepSeek",
+  "Calls": 22,
+  "Tokens": 7025,
+  "ClassicRole": {
+    "Calls": 16,
+    "Total": 4680,
+    "Prompt": 4467,
+    "Completion": 213,
+    "Hit": 768,
+    "Miss": 3699,
+    "Reported": 16
+  },
+  "ClassicDm": {
+    "Calls": 6,
+    "Total": 2345,
+    "Prompt": 2291,
+    "Completion": 54,
+    "Hit": 1024,
+    "Miss": 1267,
+    "Reported": 6
+  },
+  "AgentRole": {
+    "Calls": 15,
+    "Total": 13773,
+    "Prompt": 13143,
+    "Completion": 630,
+    "Hit": 4736,
+    "Miss": 8407,
+    "Reported": 15
+  },
+  "AgentDm": {
+    "Calls": 12,
+    "Total": 8553,
+    "Prompt": 8205,
+    "Completion": 348,
+    "Hit": 5120,
+    "Miss": 3085,
+    "Reported": 12
+  },
+  "Results": [
+    {
+      "Turn": 1,
+      "ClassicChoice": "先端起杯子喝一口水，润润嗓子。",
+      "ClassicReading": {
+        "Kind": "now",
+        "Pick": 3,
+        "Sequence": null,
+        "Cue": null
+      }
+    },
+    {
+      "Turn": 2,
+      "ClassicChoice": "确认这样做",
+      "ClassicReading": null
+    },
+    {
+      "Turn": 3,
+      "ClassicChoice": "先看一眼手机上的未读消息吧，别的先放着。",
+      "ClassicReading": {
+        "Kind": "now",
+        "Pick": 3,
+        "Sequence": null,
+        "Cue": null
+      }
+    },
+    {
+      "Turn": 4,
+      "ClassicChoice": "确认这样做",
+      "ClassicReading": null
+    },
+    {
+      "Turn": 5,
+      "ClassicChoice": "我把手机拿起来，给朋友回了一条：「今天我得先把校对练到能接活，散步改天吧，到时候我约你。」",
+      "ClassicReading": {
+        "Kind": "now",
+        "Pick": 1,
+        "Sequence": null,
+        "Cue": null
+      }
+    },
+    {
+      "Turn": 6,
+      "ClassicChoice": "我先回小岚那条消息，约她下午一起去散步。",
+      "ClassicReading": {
+        "Kind": "now",
+        "Pick": 1,
+        "Sequence": null,
+        "Cue": null
+      }
+    },
+    {
+      "Turn": 7,
+      "ClassicChoice": "确认这样做",
+      "ClassicReading": null
+    },
+    {
+      "Turn": 8,
+      "ClassicChoice": "先翻一下手机里那条朋友来信，看清楚说了什么再决定要不要回。",
+      "ClassicReading": {
+        "Kind": "now",
+        "Pick": 3,
+        "Sequence": null,
+        "Cue": null
+      }
+    },
+    {
+      "Turn": 9,
+      "ClassicChoice": "我现在不渴，班车去共享工作室也只是为了看校对练习的机会；原本说的是“去看看”，先不把坐班车定下来。",
+      "ClassicReading": null
+    },
+    {
+      "Turn": 10,
+      "ClassicChoice": "我先去练习校对，把1级练出来。",
+      "ClassicReading": {
+        "Kind": "now",
+        "Pick": 3,
+        "Sequence": null,
+        "Cue": null
+      }
+    }
+  ]
+}

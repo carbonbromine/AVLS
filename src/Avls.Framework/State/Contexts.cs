@@ -38,7 +38,7 @@ public class ReadStates
     private protected (StateHandle Handle, ContractCodec<T> Codec) Resolve<T>(string name, StateRef<T>? symbol = null)
     {
         _ = Instant;
-        var state = Table.State(Bindings.Full(Id, name));
+        var state = Table.State(Table.Full(Id, name));
         if (state is null || !_canRead(state.Handle) || state.Symbol is not StateRef<T> bound ||
             (symbol is not null && !ReferenceEquals(bound, symbol)))
         {
@@ -66,7 +66,8 @@ public class ReadStates
     public IReadOnlyList<StateContract> Discover()
     {
         _ = Instant;
-        return Table.States.Where(s => _canRead(s.Handle)).Select(s => s.Contract).ToArray();
+        return Table.States.Where(s => _canRead(s.Handle)).Select(s => Table.Group(Id) is { } group
+            ? s.Contract with { Name = group.Relative(s.Contract.Name) } : s.Contract).ToArray();
     }
 
     /// <summary>按本地符号读取独立副本。</summary>
@@ -151,7 +152,7 @@ public class PluginReadContext
         Table = table;
         Id = id;
         States = states;
-        _caller = Bindings.Identify(caller);
+        _caller = table.Relative(id, Bindings.Identify(caller));
     }
 
     /// <summary>当前视图的逻辑时刻。</summary>
@@ -199,7 +200,7 @@ public class PluginQueryContext : PluginReadContext
     {
         var name = target.Name;
         var now = Now;
-        var op = Table.Find(Bindings.Full(Id, name), true, target.Version);
+        var op = Table.Find(Table.Full(Id, name), true, target.Version);
         if (op?.Query is not { } handle)
             return new(Table.IsMissing(Id, name) ? CallStatus.NotAvailable : CallStatus.Unauthorized,
                 (_query?.Revision ?? _transaction!.PendingRevision).Value, now);
@@ -233,9 +234,9 @@ public sealed partial class PluginTransactionContext : PluginQueryContext
     /// <summary>根事务开始时的逻辑时刻。</summary>
     public TimeSpan BeforeNow => TimeSpan.FromTicks(_ctx.BeforeNow.Ticks);
     /// <summary>发起本根的原始主体，跨帧不改变。</summary>
-    public string Origin => Bindings.Identify(_ctx.Origin);
+    public string Origin => Table.Relative(Id, Bindings.Identify(_ctx.Origin));
     /// <summary>当前执行插件的注册名。</summary>
-    public string Owner => _ctx.Owner.Name.Value;
+    public string Owner => Table.Relative(Id, _ctx.Owner.Name.Value);
 
     /// <summary>显式拒绝整根，即使父帧捕获异常也不能提交草稿。</summary>
     /// <param name="code">可公开的业务码。</param>
@@ -246,7 +247,7 @@ public sealed partial class PluginTransactionContext : PluginQueryContext
     /// <param name="mode">所需模式，默认全部。</param>
     /// <returns>已过滤的契约列表。</returns>
     public IReadOnlyList<CapabilityContract> Discover(Access mode = Access.None) =>
-        Table.Project(_ctx.Discover((CapabilityAccessModes)mode));
+        Table.Project(_ctx.Discover((CapabilityAccessModes)mode), Table.Group(Id));
 
     /// <summary>按名称与版本调用。必要调用的前置失败拒绝根，成功结果在根提交前仅为暂定。</summary>
     public CallResult<JsonElement> Invoke(CapabilityRef target, object? args = null,
@@ -262,7 +263,7 @@ public sealed partial class PluginTransactionContext : PluginQueryContext
     {
         var now = Now;
         var revision = _ctx.PendingRevision.Value;
-        var op = Table.Find(Bindings.Full(Id, name), false, version);
+        var op = Table.Find(Table.Full(Id, name), false, version);
         if (op?.Transaction is not { } handle)
             return new(Table.IsMissing(Id, name) ? CallStatus.NotAvailable : CallStatus.Unauthorized, revision, now);
 

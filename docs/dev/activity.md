@@ -38,6 +38,12 @@ flowchart LR
 
 ## 3. 执行、回滚与复杂度
 
+[在办感知与中断](mind_interruption.md)使用 `Progress.Participation` 查询本控制者的当前分配、可中断性及可选投入读数。提供者可以在含 `Effect.Running` 的声明中用 `ActionSpec.InterruptCommand` 固定本地命令。`Control.Interrupt` 重新核对操作版本、控制者、原委托与模式，等待资源时要求全部模式允许中断。`Decision.MayInterrupt` 控制能否临时挤占其他活动，不代表拥有取消业务的能力。
+
+业务结束回调只收到 `sessionId` 和 `operationKey`，返回布尔值。同一会话必须存在唯一的更高版本终态，`Eligible` 和 `Completed` 均为假，Activity 才能记录 `Interrupted / Voluntary` 并关闭。缺证或拒绝会撤销整根。允许本人改变主意的控制者应使用可消费拒绝的顶层事务。必要工作的拒绝仍按内核契约停止推进。参见 [InterruptionTests](../../tests/Avls.Life.Activity.Tests/InterruptionTests.cs)。
+
+[进度保留](mind_resumption.md)使用可选的 `Session.FinishBy`、确定的 `Effort` 和原会话版本。已暂停且没有分配时，`Control.Interrupt` 仍被拒绝。只有该会话明确承诺保留，原授权覆盖期限且所有模式允许中断，才能通过 `Control.ReleasePaused` 请求释放。需原提供者确认，交接为 `Interrupted / Relinquished`。参见[释放的正反例](../../tests/Avls.Life.Activity.Tests/ReleaseTests.cs)。
+
 接纳根写入首个尝试键、预约、段和回执。每次 dispatch 只跑一步，依次校验代次、授权、能力、输入和资源，把执行令牌和临时分配放入草稿，调用决定方 claim 和一个业务命令。子帧返回后按键重读草稿。子业务 Reject 使整个执行草稿作废。原根在下一正时间边界通过起点仍到期的 Armed 识别遗失，独立查询原键。不能据工作消失推断成功。
 
 **补排时间。** 首次排入已承诺的后继工作失败后，Activity 记录 NeedsSchedule。对于立即执行的工作，连续失败时在第 1、3、7 秒各试一次。较晚才到期的工作不得提前。预测器合并补排时间和在用委托失效时间，只报告 `Now < due <= horizon` 内的最早时刻。没有主动投入时也预测补排。Coordinate 统一处理同刻到期项，只有实际补排失败才推进退避。之后内核才派发同刻的排期工作。因此唯一队列位置若恰在第 7 秒才由回调释放，第三次仍会失败并进入 Blocked。已预约的 Armed 由内核派发，Blocked 停止补排。
@@ -55,7 +61,7 @@ flowchart LR
 |submit(request) → Receipt|仅控制者 Invoke。先验身份、请求摘要、版本和授权，再排期。Accepted 只证明外层提交后安排已保存。|
 |submit_since(request, minimumVersion) → Receipt|同一组控制者 Invoke。仅用于 WaitFact，版本下限为正 long，包含该版本。非法下限或停止策略返回 InvalidStop，不撤销原安排。|
 |handoff(activityId) → HandoffView|仅所属控制者 Query。越权和未知编号统一返回 ActivityId、Revision 为零，Next 为 Hidden，其余为空。|
-|control(request) → Receipt|同一控制者 Invoke。Pause 保存恢复点，Resume 复核，Withdraw 取消未来主动动作。业务订单留在原提供者。|
+|control(request) → Receipt|同一控制者 Invoke。Pause 保存恢复点，Resume 复核，Withdraw 取消未来主动动作，业务订单留在原提供者。Interrupt 需要主动会话的业务终止确认。ReleasePaused 同样要求证实原暂停会话已结束。|
 |status(activityId) → Progress|控制者 Query，其他人的记录和未知编号都返回 Hidden。进展版本与分配版本分开。Resources 等待可读 ResourceBlock，分别为 Hands、Cognition、HardCondition、Location、Session、NotAvailable 或 DecisionDenied，不暴露竞争者。|
 |signal(fact, subject, version)|仅登记发布者 Invoke。提示后核对同版本证据，旧信号和重复通知不启动新动作。|
 |rebalance()|容量和决定所有者 Invoke，不接收容量参数，不启动业务。|

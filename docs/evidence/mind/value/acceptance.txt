@@ -1,0 +1,59 @@
+2026-12-29  Mind stage 8  Local Release verification
+dotnet restore Avls.sln  PASS
+dotnet build Avls.sln -c Release --no-restore -warnaserror  PASS  warnings=0 errors=0
+dotnet test Avls.sln -c Release --no-build --no-restore  PASS  passed=862 failed=0 skipped=0
+  Avls.Framework.Generators.Tests  26
+  Avls.Framework.Tests  100
+  Avls.Kernel.Tests  211
+  Avls.Life.Activity.Tests  122
+  Avls.Life.Mind.Tests  403
+Independent generator repeat  26 passed
+Stage 8 subset  64 passed
+  AchievementTests  10
+  MeasureEvidenceTests  19
+  ReturnLearningTests  19
+  ValueIntegrationTests  16
+
+Sample DeviceSimulation  PASS  [Avls.DeviceSimulation:CaseD] OperatorExports(Run=3, Overheated=1, Recovered=3), ObserverExports=1, QueryStatus=Succeeded, RejectedScheduled=1
+Sample LifeCorePrototype  PASS  [R4.1] Decisions=4, Meals=24, Rests=24, Sleeps=8
+Sample MindLab  PASS  停于 09:25:00，Horizon，共 8 轮，余额 1200 分，已读 True，已回复 True。
+Sample Planning  PASS  停于 09:25:00，Horizon，共 8 轮，余额 1200 分，已读 True，已回复 True。
+
+tools/verify_boundaries.py  PASS  Dependency checks passed.
+tools/verify_activity.py  PASS  Chinese XML, source headers and handbook structure passed.
+tools/verify_examples.py  PASS  compiled and executed, including mind_value
+tools/verify_mind.py  PASS  Verified replay of runs 03 and 05, altered ledger rejection and offline round trip.
+tools/verify_agent.py  PASS  Stage 3 including interrupted attempts: calls=196 tokens=147752 hits=72832/141237 (51.6%) misses=68405
+tools/verify_history.py  PASS  History verification passed offline.
+tools/verify_life_loop.py  PASS  Life loop and strict replay passed offline. No online requests.
+tools/verify_motivation.py  PASS  Mind motivation, appraisal, attention and both paired replays passed offline. No online requests.
+tools/verify_purpose.py  PASS  Mind goals, planning, habit and experience verification passed. No online requests.
+tools/verify_value.py  PASS  14 replays, 8 offline rebuilds, resumed prefix, unpaid in-flight, 25 forged records and 14 invalid inputs rejected.
+
+Stage 8 offline reconstruction of public evidence
+offline  turns=12  completed=7  payments=[(3, 'copy', 1200)]  met=[]
+offline-small  turns=8  completed=7  payments=[(3, 'copy', 100)]  met=[]
+offline-half  turns=8  completed=7  payments=[(3, 'copy', 1200)]  met=[]
+offline-full  turns=8  completed=7  payments=[(3, 'copy', 2400)]  met=[5]
+offline-away  turns=6  completed=6  payments=[(3, 'copy', 1200)]  met=[]
+offline-forecast  turns=8  completed=7  payments=[(3, 'alpha', 300), (5, 'beta', 1200)]  met=[]
+offline-dual  turns=10  completed=8  payments=[(3, 'copy', 1200)]  met=[]
+offline-review  turns=12  completed=7  payments=[]  met=[]
+deepseek  turns=22  completed=9  payments=[(11, 'copy', 1200), (17, 'copy', 1200)]  met=[20]
+deepseek-offer-a  turns=8  completed=3  payments=[(4, 'alpha', 2400)]  met=[7]
+deepseek-offer-b  turns=8  completed=3  payments=[(4, 'beta', 2400)]  met=[7]
+deepseek-forecast  turns=12  completed=5  payments=[(4, 'alpha', 300), (11, 'beta', 1200)]  met=[]
+deepseek-dual  turns=14  completed=6  payments=[(12, 'copy', 1200), (14, 'copy', 1200)]  met=[]
+deepseek-review  turns=18  completed=7  payments=[(9, 'copy', 1200)]  met=[]
+DeepSeek unique archived calls=196 prompt=652728 completion=7894 hit=537984 miss=114744 hit-rate=82.42%
+PASS 14 replays, 8 offline rebuilds, resumed prefix, unpaid in-flight, 25 forged records and 14 invalid inputs rejected.
+
+Public-interface probe: 2 offline interpretation modes, 5 scenarios, 5 observation times, 50 rows.
+Five-minute jobs, 100 / 1200 / 2400 fen. Initial plan lengths 6 / 2 / 1. Perceived relief 2 / 35 / 69.
+Attention limit: idle actor saw new discomfort at +60s, working actor at +300s after completion.
+
+Paired local runs after 5 warm-up pairs, DOTNET_TieredCompilation=0, no network, 30 pairs.
+protocol=3 p50_ms=33.6675 p95_ms=99.492 median_bytes=6258752
+protocol=4 p50_ms=32.2170 p95_ms=102.458 median_bytes=6477184
+
+Avls.Benchmarks  PASS  peak_working_set_bytes=59318272

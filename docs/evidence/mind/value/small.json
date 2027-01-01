@@ -1,0 +1,11 @@
+[
+  {
+    "Id": "copy",
+    "Title": "文字校对",
+    "Skill": "校对",
+    "Minimum": 0,
+    "StudyMinutes": 3,
+    "WorkMinutes": 5,
+    "PayFen": 100
+  }
+]

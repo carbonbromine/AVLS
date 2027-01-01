@@ -1,0 +1,132 @@
+[
+  {
+    "Restored": 0,
+    "Added": 4,
+    "Role": {
+      "Calls": 7,
+      "Total": 17311,
+      "Prompt": 16344,
+      "Completion": 967,
+      "Hit": 13568,
+      "Miss": 2776,
+      "Reported": 7
+    },
+    "Dm": {
+      "Calls": 7,
+      "Total": 4345,
+      "Prompt": 4162,
+      "Completion": 183,
+      "Hit": 2688,
+      "Miss": 1474,
+      "Reported": 7
+    },
+    "PriorSizes": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        2353,
+        0
+      ],
+      [
+        2,
+        4801,
+        0
+      ],
+      [
+        3,
+        7308,
+        0
+      ]
+    ],
+    "ContinuationLengths": [
+      538,
+      0,
+      241,
+      241,
+      316,
+      41,
+      0
+    ]
+  },
+  {
+    "Restored": 4,
+    "Added": 2,
+    "Role": {
+      "Calls": 3,
+      "Total": 13038,
+      "Prompt": 12548,
+      "Completion": 490,
+      "Hit": 11520,
+      "Miss": 1028,
+      "Reported": 3
+    },
+    "Dm": {
+      "Calls": 2,
+      "Total": 1440,
+      "Prompt": 1382,
+      "Completion": 58,
+      "Hit": 896,
+      "Miss": 486,
+      "Reported": 2
+    },
+    "PriorSizes": [
+      [
+        4,
+        10921,
+        0
+      ],
+      [
+        5,
+        12916,
+        0
+      ]
+    ],
+    "ContinuationLengths": [
+      124,
+      1146,
+      0
+    ]
+  },
+  {
+    "Restored": 6,
+    "Added": 2,
+    "Role": {
+      "Calls": 2,
+      "Total": 10467,
+      "Prompt": 10330,
+      "Completion": 137,
+      "Hit": 4608,
+      "Miss": 5722,
+      "Reported": 2
+    },
+    "Dm": {
+      "Calls": 2,
+      "Total": 1475,
+      "Prompt": 1417,
+      "Completion": 58,
+      "Hit": 896,
+      "Miss": 521,
+      "Reported": 2
+    },
+    "PriorSizes": [
+      [
+        6,
+        16690,
+        0
+      ],
+      [
+        7,
+        19452,
+        0
+      ]
+    ],
+    "ContinuationLengths": [
+      215,
+      0
+    ]
+  }
+]

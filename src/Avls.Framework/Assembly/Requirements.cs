@@ -28,7 +28,7 @@ public sealed partial class PluginBuilder
     {
         Open();
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
-        _requirements.Add(new(ProviderOf(target), target, version, modes, null, null, null));
+        _requirements.Add(new(Resolve(ProviderOf(target)), Resolve(target), version, modes, null, null, null));
     }
 
     /// <summary>声明需要同步调用、排期或预测指定事务。构建时比较生成参数记录与消费端输入的线上结构。</summary>
@@ -96,7 +96,7 @@ public sealed partial class PluginBuilder
         Open();
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
         // ReadStates.Resolve<T> 判定的是 StateRef<T>，这里同样检查完整闭合类型，避免解包后重新解释引用。
-        _requirements.Add(new(ProviderOf(target), target, version, Access.None, typeof(StateRef<T>), null, null));
+        _requirements.Add(new(Resolve(ProviderOf(target)), Resolve(target), version, Access.None, typeof(StateRef<T>), null, null));
     }
 
     private static Access CommandModes(Access modes) =>
@@ -108,7 +108,7 @@ public sealed partial class PluginBuilder
     {
         Open();
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
-        _requirements.Add(new(ProviderOf(target), target, version, modes, null, input,
+        _requirements.Add(new(Resolve(ProviderOf(target)), Resolve(target), version, modes, null, input,
             () => new ContractCodec<TResult>(nullableResult, collectionNullability: resultNullability).BindingSchema()));
     }
 

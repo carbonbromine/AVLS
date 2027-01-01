@@ -1,0 +1,128 @@
+{
+  "Environment": {
+    "StartHour": 9,
+    "Economy": {
+      "OpeningFen": 105,
+      "EmployerFen": 720,
+      "WalletSeconds": 12
+    },
+    "Body": {
+      "Water": 755,
+      "Energy": 689,
+      "Pressure": 128
+    },
+    "World": {
+      "Start": "court",
+      "Background": "我刚搬到纸坊街。住户平时在院里找零活。",
+      "BagGrams": 1500,
+      "Places": [
+        {
+          "Id": "court",
+          "Name": "纸坊院",
+          "Quiet": false,
+          "Description": "廊边挂着新糊的风筝，靠门有一张招工板。"
+        },
+        {
+          "Id": "row",
+          "Name": "街口",
+          "Description": "临街是饭摊和歇脚处。"
+        }
+      ],
+      "Goods": [
+        {
+          "Id": "tea",
+          "Name": "大碗茶",
+          "Site": "court",
+          "Count": 2,
+          "Grams": 240,
+          "Water": 190,
+          "Use": "喝大碗茶",
+          "Seconds": 45,
+          "Portable": false,
+          "RefillMinutes": 20
+        },
+        {
+          "Id": "pie",
+          "Name": "豆沙饼",
+          "Site": "row",
+          "Count": 3,
+          "Grams": 180,
+          "Energy": 240,
+          "Water": 15,
+          "Use": "吃豆沙饼",
+          "Seconds": 85,
+          "PickupSeconds": 20,
+          "Price": {
+            "Code": "food",
+            "Seller": "饼铺",
+            "Fen": 265
+          }
+        }
+      ]
+    },
+    "Links": [
+      {
+        "Origin": "court",
+        "Destination": "row",
+        "Phrase": "坐短驳车去街口",
+        "Minutes": 3
+      },
+      {
+        "Origin": "row",
+        "Destination": "court",
+        "Phrase": "乘车回纸坊院",
+        "Minutes": 4
+      }
+    ]
+  },
+  "Jobs": [
+    {
+      "Id": "dye",
+      "Title": "调染料",
+      "Skill": "配色",
+      "Minimum": 1,
+      "StudyMinutes": 6,
+      "WorkMinutes": 8,
+      "PayFen": 360
+    }
+  ],
+  "People": [
+    {
+      "Id": "yuan",
+      "Persona": "我才来这条街，在外地独自讨生活，做过手工活。跟人打交道我不怯场，也盼有几个处得来的街坊。眼下饭钱不太够。"
+    },
+    {
+      "Id": "qiao",
+      "Persona": "我在纸坊街租住，靠零活攒下学手艺的钱。慢热，做事认真，希望付出能有公平回报。我常会留意别人是否说到做到。",
+      "OpeningFen": 135
+    }
+  ],
+  "JobOffset": 1,
+  "SupplyOffset": 0,
+  "Society": {
+    "Faces": [
+      {
+        "Member": "yuan",
+        "Appearance": "挽袖子的青年",
+        "Name": "小原"
+      },
+      {
+        "Member": "qiao",
+        "Appearance": "戴圆眼镜的人",
+        "Name": "阿乔"
+      }
+    ],
+    "Orders": [
+      {
+        "Id": "frame",
+        "Name": "扎灯笼骨架",
+        "Site": "court",
+        "Seconds": 110,
+        "RewardFen": 1460,
+        "Count": 1
+      }
+    ],
+    "OfferSeconds": 480,
+    "WorkSeconds": 1200
+  }
+}

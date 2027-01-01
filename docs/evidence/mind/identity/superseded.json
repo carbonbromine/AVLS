@@ -1,0 +1,50 @@
+[
+  {
+    "Reused": 9,
+    "From": 10,
+    "To": 29,
+    "Reason": "Distinguish starting preference from observed choices",
+    "Role": {
+      "Calls": 36,
+      "Total": 152629,
+      "Prompt": 150745,
+      "Completion": 1884,
+      "Hit": 131840,
+      "Miss": 18905,
+      "Reported": 36
+    },
+    "Meaning": {
+      "Calls": 12,
+      "Total": 10560,
+      "Prompt": 10010,
+      "Completion": 550,
+      "Hit": 6784,
+      "Miss": 3226,
+      "Reported": 12
+    }
+  },
+  {
+    "Reused": 21,
+    "From": 22,
+    "To": 29,
+    "Reason": "Explain valid parameter combinations on repair",
+    "Role": {
+      "Calls": 16,
+      "Total": 61933,
+      "Prompt": 60984,
+      "Completion": 949,
+      "Hit": 54656,
+      "Miss": 6328,
+      "Reported": 16
+    },
+    "Meaning": {
+      "Calls": 5,
+      "Total": 4496,
+      "Prompt": 4249,
+      "Completion": 247,
+      "Hit": 3200,
+      "Miss": 1049,
+      "Reported": 5
+    }
+  }
+]

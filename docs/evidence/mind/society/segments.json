@@ -1,0 +1,240 @@
+[
+  {
+    "Group": "yard",
+    "Setting": "yard",
+    "Through": 24,
+    "Decisions": 33,
+    "Digest": "d1db3e5b043b6c7b16b132f328a5433ad32945f148e20ff83a3da5ee66f731bd",
+    "role": {
+      "Calls": 47,
+      "Reported": 47,
+      "Prompt": 323492,
+      "Completion": 2489,
+      "Total": 325981,
+      "Hit": 237824,
+      "Miss": 85668
+    },
+    "dm": {
+      "Calls": 23,
+      "Reported": 23,
+      "Prompt": 16426,
+      "Completion": 727,
+      "Total": 17153,
+      "Hit": 10112,
+      "Miss": 6314
+    },
+    "Segments": [
+      {
+        "Through": 12,
+        "Digest": "fe6053d9ad95485bd813e8821ed3aa76c7f2460d9839bd7dea431dac5fe0007f"
+      },
+      {
+        "Through": 24,
+        "Digest": "d1db3e5b043b6c7b16b132f328a5433ad32945f148e20ff83a3da5ee66f731bd"
+      }
+    ]
+  },
+  {
+    "Group": "ferry",
+    "Setting": "ferry",
+    "Through": 22,
+    "Decisions": 34,
+    "Digest": "c4faa7e242896515f6bde2893b2a8fe4ecb5ac92c26f6dcdd296a200c665a698",
+    "role": {
+      "Calls": 53,
+      "Reported": 53,
+      "Prompt": 357640,
+      "Completion": 2827,
+      "Total": 360467,
+      "Hit": 270976,
+      "Miss": 86664
+    },
+    "dm": {
+      "Calls": 30,
+      "Reported": 30,
+      "Prompt": 21391,
+      "Completion": 993,
+      "Total": 22384,
+      "Hit": 14848,
+      "Miss": 6543
+    },
+    "Segments": [
+      {
+        "Through": 10,
+        "Digest": "fd9e731af51a8725d6d0f79c73740cf71cf3f5c478da1c56bb982f3334494ecf"
+      },
+      {
+        "Through": 22,
+        "Digest": "c4faa7e242896515f6bde2893b2a8fe4ecb5ac92c26f6dcdd296a200c665a698"
+      }
+    ]
+  },
+  {
+    "Group": "tide",
+    "Setting": "tide",
+    "Through": 24,
+    "Decisions": 33,
+    "Digest": "74d92db61ff6beeed70e482ac1835aeff1e3e1e9a87dc4a4ee4c41a5b3b30449",
+    "role": {
+      "Calls": 48,
+      "Reported": 48,
+      "Prompt": 308765,
+      "Completion": 2709,
+      "Total": 311474,
+      "Hit": 215296,
+      "Miss": 93469
+    },
+    "dm": {
+      "Calls": 28,
+      "Reported": 28,
+      "Prompt": 19999,
+      "Completion": 894,
+      "Total": 20893,
+      "Hit": 13440,
+      "Miss": 6559
+    },
+    "Segments": [
+      {
+        "Through": 12,
+        "Digest": "865af285c52d94ecf1c0fbefc472d970178951099cfe90019c330d57b9774218"
+      },
+      {
+        "Through": 24,
+        "Digest": "74d92db61ff6beeed70e482ac1835aeff1e3e1e9a87dc4a4ee4c41a5b3b30449"
+      }
+    ]
+  },
+  {
+    "Group": "crossing",
+    "Setting": "ferry",
+    "Through": 12,
+    "Decisions": 17,
+    "Digest": "d60b789026feb9cba694d879f13268f19e6486fe0e2c29f00f29eb412717d35b",
+    "role": {
+      "Calls": 27,
+      "Reported": 27,
+      "Prompt": 108386,
+      "Completion": 1628,
+      "Total": 110014,
+      "Hit": 71296,
+      "Miss": 37090
+    },
+    "dm": {
+      "Calls": 14,
+      "Reported": 14,
+      "Prompt": 10058,
+      "Completion": 487,
+      "Total": 10545,
+      "Hit": 7040,
+      "Miss": 3018
+    },
+    "Segments": [
+      {
+        "Through": 12,
+        "Digest": "d60b789026feb9cba694d879f13268f19e6486fe0e2c29f00f29eb412717d35b"
+      }
+    ]
+  },
+  {
+    "Group": "stalls",
+    "Setting": "stalls",
+    "Through": 41,
+    "Decisions": 52,
+    "Digest": "f55c7bb0724a2f20337107681ea492068db0c27c95775e6aaec1c9f10914083e",
+    "role": {
+      "Calls": 77,
+      "Reported": 77,
+      "Prompt": 605893,
+      "Completion": 4018,
+      "Total": 609911,
+      "Hit": 485760,
+      "Miss": 120133
+    },
+    "dm": {
+      "Calls": 43,
+      "Reported": 43,
+      "Prompt": 30852,
+      "Completion": 1469,
+      "Total": 32321,
+      "Hit": 19840,
+      "Miss": 11012
+    },
+    "Segments": [
+      {
+        "Through": 12,
+        "Digest": "d7cfb705dceadabe1a61c22c3d1e6d68da2df5fec59d696aaf6ee4f69fc2618c"
+      },
+      {
+        "Through": 24,
+        "Digest": "df83dda6cf33ddd2717b6a7a7ccb1d792592de14ef5b4895bdaca48d67e3e4e0"
+      },
+      {
+        "Through": 31,
+        "Digest": "070481b612978f58539619cdfea5aa824d1fe46a947d3fad668414f781476933"
+      },
+      {
+        "Through": 41,
+        "Digest": "f55c7bb0724a2f20337107681ea492068db0c27c95775e6aaec1c9f10914083e"
+      }
+    ]
+  },
+  {
+    "Group": "fair",
+    "Setting": "fair",
+    "Through": 96,
+    "Decisions": 121,
+    "Digest": "c362d5bc3ef6f64ec1b4c197622c8e7d6477f63e506d8c23df0c385cb2888b12",
+    "role": {
+      "Calls": 169,
+      "Reported": 169,
+      "Prompt": 1434593,
+      "Completion": 8339,
+      "Total": 1442932,
+      "Hit": 981120,
+      "Miss": 453473
+    },
+    "dm": {
+      "Calls": 84,
+      "Reported": 84,
+      "Prompt": 62135,
+      "Completion": 2839,
+      "Total": 64974,
+      "Hit": 41856,
+      "Miss": 20279
+    },
+    "Segments": [
+      {
+        "Through": 12,
+        "Digest": "f6fc7afa94e1de7676975072fa77cd3668c4ae11bce1fdcaeda7f3a904aa527a"
+      },
+      {
+        "Through": 24,
+        "Digest": "d03fd269368c6fd599b3e51dccde0c156f918eb388e742734f2887df89778a12"
+      },
+      {
+        "Through": 36,
+        "Digest": "235c8c41114c2d7491e3994f05687f50b219c5f244f82c8d29811f4f0591f7e8"
+      },
+      {
+        "Through": 48,
+        "Digest": "4301423281c6330c8958ccd019e4f50ab96de348d8c5f0771d3dba5a2d36df86"
+      },
+      {
+        "Through": 60,
+        "Digest": "2f95df170e9b70b68ebaf4c80079d3aca07bcd5fd7e12990145c2faea193e30d"
+      },
+      {
+        "Through": 72,
+        "Digest": "0ddae85333e703a90956fd3b8bdf30be919c69e115f12773c5241f1e3749b4d9"
+      },
+      {
+        "Through": 84,
+        "Digest": "c9e2d2c3bd8a66e487fb50d0c876f0920a0bd02c4ef179fac356cc3e22dcc944"
+      },
+      {
+        "Through": 96,
+        "Digest": "c362d5bc3ef6f64ec1b4c197622c8e7d6477f63e506d8c23df0c385cb2888b12"
+      }
+    ]
+  }
+]

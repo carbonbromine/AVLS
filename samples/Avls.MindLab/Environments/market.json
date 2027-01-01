@@ -1,0 +1,36 @@
+{
+  "StartHour": 9,
+  "DeliverySeconds": 2700,
+  "Economy": { "OpeningFen": 0, "EmployerFen": 3600, "WalletSeconds": 16 },
+  "Body": { "Water": 385, "Energy": 310, "Pressure": 165 },
+  "World": {
+    "Start": "lane",
+    "Background": "住处在旧街，河对岸是公共市场。",
+    "BagGrams": 1050,
+    "Places": [
+      { "Id": "lane", "Name": "住处门前的街巷", "Day": 1, "Description": "楼下是临街的小铺。" },
+      { "Id": "hall", "Name": "河对岸的公共市场", "Quiet": false, "Description": "摊主的吆喝声此起彼伏。" },
+      { "Id": "dock", "Name": "码头", "Day": 2, "Night": -1, "Description": "河风很大。" }
+    ],
+    "Goods": [
+      { "Id": "tea", "Name": "瓶装凉茶", "Site": "lane", "Count": 3, "Grams": 420, "Water": 350, "Use": "喝掉一瓶凉茶", "Seconds": 55, "PickupSeconds": 45, "RefillMinutes": 120,
+        "Price": { "Code": "leaves", "Seller": "街角铺子", "Fen": 250 }, "Hours": { "Opens": 7, "Closes": 21 } },
+      { "Id": "bun", "Name": "烤面包", "Site": "lane", "Count": 2, "Grams": 240, "Energy": 335, "Use": "吃一份烤面包", "Seconds": 260, "PickupSeconds": 60, "LifeMinutes": 420,
+        "Price": { "Code": "loaf", "Seller": "街角铺子", "Fen": 450 } },
+      { "Id": "soup", "Name": "汤面摊", "Site": "hall", "Count": 2, "Grams": 450, "Energy": 300, "Water": 145, "Use": "在摊位吃一碗热汤面", "Portable": false, "Seconds": 660, "RefillMinutes": 90,
+        "Price": { "Code": "lunch", "Seller": "阿禾面馆", "Fen": 800 }, "Hours": { "Opens": 8, "Closes": 15 } },
+      { "Id": "congee", "Name": "粥铺", "Site": "hall", "Count": 1, "Grams": 290, "Energy": 140, "Water": 140, "Use": "坐下喝一碗杂粮粥", "Portable": false, "Seconds": 300, "RefillMinutes": 60,
+        "Price": { "Code": "porridge", "Seller": "清晨粥铺", "Fen": 350 }, "Hours": { "Opens": 6, "Closes": 11 } },
+      { "Id": "jug", "Name": "公共饮水处", "Site": "dock", "Count": 2, "Grams": 250, "Water": 230, "Use": "在饮水处喝一杯水", "Seconds": 50, "Portable": false, "RefillMinutes": 15 }
+    ]
+  },
+  "Links": [
+    { "Origin": "lane", "Destination": "hall", "Phrase": "坐免费接驳车去公共市场", "Minutes": 19 },
+    { "Origin": "lane", "Destination": "hall", "Phrase": "乘快船去公共市场", "Minutes": 5, "Fare": { "Code": "direct", "Seller": "河上客运", "Fen": 200 } },
+    { "Origin": "lane", "Destination": "dock", "Phrase": "搭免费班车去码头", "Minutes": 22 },
+    { "Origin": "hall", "Destination": "lane", "Phrase": "坐接驳车回旧街", "Minutes": 20 },
+    { "Origin": "hall", "Destination": "dock", "Phrase": "搭班车去码头", "Minutes": 7 },
+    { "Origin": "dock", "Destination": "hall", "Phrase": "搭班车去公共市场", "Minutes": 8 },
+    { "Origin": "dock", "Destination": "lane", "Phrase": "搭班车回旧街", "Minutes": 21 }
+  ]
+}

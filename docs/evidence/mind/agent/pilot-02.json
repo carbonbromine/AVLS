@@ -1,0 +1,1321 @@
+{
+  "Source": "DeepSeek",
+  "Calls": 26,
+  "Tokens": 22719,
+  "Frames": [
+    {
+      "At": 324000000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 1,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我现在注意到：有些口渴。精神还行。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n此刻我想得到的做法有：查看手机消息、练习校对、喝一口水。\n我也可以先等等，或回想一下。",
+        "Intention": "我先喝一口水。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我先喝一口水。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "查看手机消息",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              }
+            ],
+            "Clarifying": null
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 3,
+            "Sequence": null,
+            "Cue": null
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 1,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 1,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 1,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 2
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 33150000000,
+        "AwakeTime": 18150000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "GapHours": 0,
+      "Agent": {
+        "View": {
+          "Plan": "",
+          "Mode": "empty",
+          "Recent": "",
+          "Memos": "",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "arrange",
+            "InputHash": "99209C36DAF3A1B63622C68D30C0047839C279EC596DA507AACD7660D459ADC8",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"先喝水，再看未读消息，之后考虑练校对攒钱\", \"edit\": \"start\", \"goal\": \"靠自己的本事攒够二十四元\", \"steps\": [\"喝一口水\", \"查看手机未读消息\", \"练习校对，争取达到1级\"]}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1117,
+              "Prompt": 997,
+              "Completion": 120,
+              "Hit": 0,
+              "Miss": 997,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "0CB026885B090BE8B92FAA96540F9237ABE7B044352589F027D0423E2AD39ADB",
+            "Tools": [],
+            "Text": "我先喝一口水。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 691,
+              "Prompt": 686,
+              "Completion": 5,
+              "Hit": 128,
+              "Miss": 558,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "07C3C39053B90E946B79C260F2FCF017C5A3FD650A0F02B326072BF1825C5E1A",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 3}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 837,
+              "Prompt": 788,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 148,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "none",
+            "InputHash": "CE57F5DBEFBBD6AD8D916598193D32B22D8108AC1544E3B3633D38D9FB905BA4",
+            "Tools": [],
+            "Text": "{\"kind\":\"now\",\"pick\":3}",
+            "Meter": {
+              "Calls": 1,
+              "Total": 560,
+              "Prompt": 551,
+              "Completion": 9,
+              "Hit": 256,
+              "Miss": 295,
+              "Reported": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "At": 324150000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 2,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我现在注意到：有些口渴。精神还行。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n刚才，我说的是「我先喝一口水。」。我的意思是现在就做“喝一口水”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n此刻我想得到的做法有：查看手机消息、练习校对、喝一口水。\n我也可以先等等，或回想一下。",
+        "Intention": "确认这样做。",
+        "Interpretation": null,
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 2,
+        "Stage": "Admitted",
+        "ActivityId": 1,
+        "OperationKey": 0,
+        "Action": "drink"
+      },
+      "Started": {
+        "Turn": 2,
+        "Stage": "Completed",
+        "ActivityId": 1,
+        "OperationKey": 1,
+        "Action": "drink"
+      },
+      "Settled": {
+        "Turn": 2,
+        "Stage": "Completed",
+        "ActivityId": 1,
+        "OperationKey": 1,
+        "Action": "drink"
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 150000000,
+        "AwakeTime": 18300000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "GapHours": 0,
+      "Agent": {
+        "View": {
+          "Plan": "目标“靠自己的本事攒够二十四元”，已有0步得到完成反馈。计划进行中。余下依次是“喝一口水”、“查看手机未读消息”、“练习校对，争取达到1级”。首步此刻可重新选择。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「我先喝一口水。」。",
+          "Memos": "先喝水，再看未读消息，之后考虑练校对攒钱",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "5F0F88F274E38A28EC5A58D4DDB455A3ED3E973911C5BBCEA5B3FD56D0388E65",
+            "Tools": [],
+            "Text": "确认这样做。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 634,
+              "Prompt": 631,
+              "Completion": 3,
+              "Hit": 128,
+              "Miss": 503,
+              "Reported": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "At": 324300000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 3,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n刚才，我做完了“喝一口水”这件事。\n我记得刚才的经历（现在可能已变）：有些口渴。精神还行。\n此刻我想得到的做法有：喝一口水、坐班车去共享工作室、查看手机消息。\n我也可以先等等，或回想一下。",
+        "Intention": "我现在拿起手机，查看未读消息。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我现在拿起手机，查看未读消息。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "查看手机消息",
+                "NeedsWords": false
+              }
+            ],
+            "Clarifying": null
+          },
+          "Meaning": {
+            "Kind": "now",
+            "Pick": 3,
+            "Sequence": null,
+            "Cue": null
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 3,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 3,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 3,
+        "Stage": "Proposed",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 300000000,
+        "AwakeTime": 18450000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": false,
+        "Answer": ""
+      },
+      "GapHours": 0,
+      "Agent": {
+        "View": {
+          "Plan": "目标“靠自己的本事攒够二十四元”，已有1步得到完成反馈。计划进行中。余下依次是“查看手机未读消息”、“练习校对，争取达到1级”。首步尚未绑定，看到明确做法后可修改计划。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「我先喝一口水。」。\n不久前，我表达过「确认这样做。」。我做完了“喝一口水”。",
+          "Memos": "先喝水，再看未读消息，之后考虑练校对攒钱",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "arrange",
+            "InputHash": "FCAB1CEC5E08B46E58167F38271CBD5AA8678C92193FCADAFC6788DA532BFA2D",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"先看手机未读消息，再决定是否去共享工作室练校对\", \"edit\": \"keep\", \"goal\": \"\", \"steps\": []}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1198,
+              "Prompt": 1105,
+              "Completion": 93,
+              "Hit": 640,
+              "Miss": 465,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "6BA6047D06D6C8B8B6F27DDC995D8624519440700CBCDE9DA9C11E3983E66CFA",
+            "Tools": [],
+            "Text": "我现在拿起手机，查看未读消息。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 766,
+              "Prompt": 757,
+              "Completion": 9,
+              "Hit": 128,
+              "Miss": 629,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "6EE5104D353DB9247FD488F0F575A2FDF6E8D6F8838C774349518BA3288EDAE3",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 3}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 845,
+              "Prompt": 796,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 156,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "none",
+            "InputHash": "BF6B0644D327F3B8EEE31EB11AE87DD7F702807C4413DA6755DB46A2A179D63D",
+            "Tools": [],
+            "Text": "{\"kind\":\"now\",\"pick\":3}",
+            "Meter": {
+              "Calls": 1,
+              "Total": 568,
+              "Prompt": 559,
+              "Completion": 9,
+              "Hit": 256,
+              "Miss": 303,
+              "Reported": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "At": 324450000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 4,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：手机提示有未读消息，还没有看见内容。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n我现在注意到：现在不渴。精神还行。\n刚才，我说的是「我现在拿起手机，查看未读消息。」。我的意思是现在就做“查看手机消息”吗？只有完全符合本意才说“确认这样做”，否则可以另作选择。\n我记得刚才的经历（现在可能已变）：有些口渴。精神还行。\n此刻我想得到的做法有：查看手机消息、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "确认这样做。",
+        "Interpretation": null,
+        "Verifying": true
+      },
+      "Submitted": {
+        "Turn": 4,
+        "Stage": "Admitted",
+        "ActivityId": 2,
+        "OperationKey": 0,
+        "Action": "read"
+      },
+      "Started": {
+        "Turn": 4,
+        "Stage": "Running",
+        "ActivityId": 2,
+        "OperationKey": 2,
+        "Action": "read"
+      },
+      "Settled": {
+        "Turn": 4,
+        "Stage": "Completed",
+        "ActivityId": 2,
+        "OperationKey": 2,
+        "Action": "read"
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 350000000,
+        "AwakeTime": 18500000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "GapHours": 0,
+      "Agent": {
+        "View": {
+          "Plan": "目标“靠自己的本事攒够二十四元”，已有1步得到完成反馈。计划进行中。余下依次是“查看手机未读消息”、“练习校对，争取达到1级”。首步尚未绑定，看到明确做法后可修改计划。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「我先喝一口水。」。\n不久前，我表达过「确认这样做。」。我做完了“喝一口水”。\n不久前，我表达过「我现在拿起手机，查看未读消息。」。",
+          "Memos": "先喝水，再看未读消息，之后考虑练校对攒钱\n先看手机未读消息，再决定是否去共享工作室练校对",
+          "CanLookBack": false
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "1E37E4E43E125B0160BE5683547F94E43B2BA24DD88A2899D164F3EFBD6E7BB8",
+            "Tools": [],
+            "Text": "确认这样做。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 695,
+              "Prompt": 692,
+              "Completion": 3,
+              "Hit": 256,
+              "Miss": 436,
+              "Reported": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "At": 324500000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 5,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我已读到对方的消息「下午一起去散步吗？方便时告诉我就好。」。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n刚才，我做完了“查看手机消息”这件事。\n我记得刚才的经历（现在可能已变）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：回复这条消息、练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "回复这条消息",
+                "NeedsWords": true
+              },
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ],
+            "Clarifying": null
+          },
+          "Meaning": {
+            "Kind": "ambiguous",
+            "Pick": 0,
+            "Sequence": null,
+            "Cue": null
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 5,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 5,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 5,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 500000000,
+        "AwakeTime": 18650000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "GapHours": 0,
+      "Agent": {
+        "View": {
+          "Plan": "目标“靠自己的本事攒够二十四元”，已有1步得到完成反馈。计划进行中。余下依次是“查看手机未读消息”、“练习校对，争取达到1级”。首步尚未绑定，看到明确做法后可修改计划。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「确认这样做。」。我做完了“喝一口水”。\n不久前，我表达过「我现在拿起手机，查看未读消息。」。\n不久前，我表达过「确认这样做。」。我做完了“查看手机消息”。",
+          "Memos": "先看手机未读消息，再决定是否去共享工作室练校对",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "required",
+            "InputHash": "1BF4C2783FE8B2760785F4EAEE4C286D76F8A414E2352F3AD318ED94E93A5EDD",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"先回复朋友散步的邀约，再决定是否去共享工作室练校对\", \"edit\": \"revise\", \"goal\": \"\", \"steps\": [\"回复朋友关于散步的邀约\", \"坐班车去共享工作室\", 2]}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1336,
+              "Prompt": 1222,
+              "Completion": 114,
+              "Hit": 384,
+              "Miss": 838,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "F1FF47D6A03419E2472BF2695CEFBAFEE81B97A754FC0C094021878DE4FCE67D",
+            "Tools": [],
+            "Text": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 863,
+              "Prompt": 852,
+              "Completion": 11,
+              "Hit": 256,
+              "Miss": 596,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "5B3727EFAC8F4F22D7C222EA808C648A3A1C24BCD169A919D6AD62364B153832",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 1}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 862,
+              "Prompt": 813,
+              "Completion": 49,
+              "Hit": 512,
+              "Miss": 301,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "none",
+            "InputHash": "6295BB3D2D27E2A53D853481ED8E7F5F037739182D39A8FF44DB6290494718E4",
+            "Tools": [],
+            "Text": "{\"kind\":\"ambiguous\",\"pick\":0}",
+            "Meter": {
+              "Calls": 1,
+              "Total": 570,
+              "Prompt": 561,
+              "Completion": 9,
+              "Hit": 256,
+              "Miss": 305,
+              "Reported": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "At": 324650000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 6,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我已读到对方的消息「下午一起去散步吗？方便时告诉我就好。」。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n刚才，还说不准具体是哪件事、哪个对象或哪一句原话，我得再想清楚。\n我记得刚才的经历（现在可能已变）：我做完了“查看手机消息”这件事。\n我记得刚才的经历（现在可能已变）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：回复这条消息、练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "回复这条消息",
+                "NeedsWords": true
+              },
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ],
+            "Clarifying": "我现在回复朋友的消息，告诉她下午可以一起去散步。"
+          },
+          "Meaning": {
+            "Kind": "ambiguous",
+            "Pick": 0,
+            "Sequence": null,
+            "Cue": null
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 6,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 6,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 6,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 650000000,
+        "AwakeTime": 18800000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "GapHours": 0,
+      "Agent": {
+        "View": {
+          "Plan": "目标“靠自己的本事攒够二十四元”，已有1步得到完成反馈。计划进行中。余下依次是“回复朋友关于散步的邀约”、“坐班车去共享工作室”、“练习校对”。首步尚未绑定，看到明确做法后可修改计划。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「我现在拿起手机，查看未读消息。」。\n不久前，我表达过「确认这样做。」。我做完了“查看手机消息”。\n不久前，我表达过「我现在回复朋友的消息，告诉她下午可以一起去散步。」。",
+          "Memos": "先看手机未读消息，再决定是否去共享工作室练校对\n先回复朋友散步的邀约，再决定是否去共享工作室练校对",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "required",
+            "InputHash": "AAE1033540181E555D7C7FB83392BCC3E8DC7B5FCF54F6F02A56A37362340103",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"先回复朋友散步邀约，再决定是否去工作室练校对\", \"edit\": \"keep\", \"goal\": \"\", \"steps\": []}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1367,
+              "Prompt": 1275,
+              "Completion": 92,
+              "Hit": 768,
+              "Miss": 507,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "A9BBB0BE03147757479DE5465C74EB87CC6E6EDEBAA2C0CEB81D83764C2DEF7A",
+            "Tools": [],
+            "Text": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 880,
+              "Prompt": 869,
+              "Completion": 11,
+              "Hit": 128,
+              "Miss": 741,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "0A7581DA307013D4C9062D8C9E0942EE42E280DE6393C0CE9EEA56649C096D81",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 1}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 877,
+              "Prompt": 828,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 188,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "none",
+            "InputHash": "9E4CC26AE19BBD177354B52CDC92F94CE53FBA36FCDFC15906F3B7CF57425CC5",
+            "Tools": [],
+            "Text": "{\"kind\":\"ambiguous\",\"pick\":0}",
+            "Meter": {
+              "Calls": 1,
+              "Total": 585,
+              "Prompt": 576,
+              "Completion": 9,
+              "Hit": 256,
+              "Miss": 320,
+              "Reported": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "At": 324800000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 7,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我已读到对方的消息「下午一起去散步吗？方便时告诉我就好。」。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n刚才，还说不准具体是哪件事、哪个对象或哪一句原话，我得再想清楚。\n我记得刚才的经历（现在可能已变）：我做完了“查看手机消息”这件事。\n我记得约1分钟前的经历（现在可能已变）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：回复这条消息、练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "回复这条消息",
+                "NeedsWords": true
+              },
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ],
+            "Clarifying": "我现在回复朋友的消息，告诉她下午可以一起去散步。"
+          },
+          "Meaning": {
+            "Kind": "ambiguous",
+            "Pick": 0,
+            "Sequence": null,
+            "Cue": null
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 7,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 7,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 7,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 800000000,
+        "AwakeTime": 18950000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "GapHours": 0,
+      "Agent": {
+        "View": {
+          "Plan": "目标“靠自己的本事攒够二十四元”，已有1步得到完成反馈。计划进行中。余下依次是“回复朋友关于散步的邀约”、“坐班车去共享工作室”、“练习校对”。首步尚未绑定，看到明确做法后可修改计划。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「确认这样做。」。我做完了“查看手机消息”。\n不久前，我表达过「我现在回复朋友的消息，告诉她下午可以一起去散步。」。\n不久前，我表达过「我现在回复朋友的消息，告诉她下午可以一起去散步。」。",
+          "Memos": "先回复朋友散步的邀约，再决定是否去共享工作室练校对\n先回复朋友散步邀约，再决定是否去工作室练校对",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "required",
+            "InputHash": "BEB53C9E83E6F7756BE68FAB48D4871D6E0659CC54F82392C3EE100912886E5A",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"先回复朋友散步邀约，再决定是否去工作室练校对\", \"edit\": \"keep\", \"goal\": \"\", \"steps\": []}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1371,
+              "Prompt": 1279,
+              "Completion": 92,
+              "Hit": 768,
+              "Miss": 511,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "85C03FEAA13D92AD744391BFD2B1F4B5121F4FFBCD9CDFCA9561858A4446AD1C",
+            "Tools": [],
+            "Text": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 884,
+              "Prompt": 873,
+              "Completion": 11,
+              "Hit": 256,
+              "Miss": 617,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "0A7581DA307013D4C9062D8C9E0942EE42E280DE6393C0CE9EEA56649C096D81",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 1}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 877,
+              "Prompt": 828,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 188,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "none",
+            "InputHash": "9E4CC26AE19BBD177354B52CDC92F94CE53FBA36FCDFC15906F3B7CF57425CC5",
+            "Tools": [],
+            "Text": "{\"kind\":\"ambiguous\",\"pick\":0}",
+            "Meter": {
+              "Calls": 1,
+              "Total": 585,
+              "Prompt": 576,
+              "Completion": 9,
+              "Hit": 384,
+              "Miss": 192,
+              "Reported": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "At": 324950000000,
+      "Cycle": {
+        "Status": "Committed",
+        "Turn": 8,
+        "Experience": "我叫小岚，靠零工生活。我想靠自己的本事攒够二十四元，也在意朋友的来信和自己的身体。\n我现在注意到：我已读到对方的消息「下午一起去散步吗？方便时告诉我就好。」。\n我现在注意到：我的余额为0.00元。文字校对需校对1级，我有0级，每份12.00元。\n我现在注意到：我在住处。手边有能喝的水。\n我现在注意到：坐班车去共享工作室约需8分钟。\n刚才，还说不准具体是哪件事、哪个对象或哪一句原话，我得再想清楚。\n我记得刚才的经历（现在可能已变）：我做完了“查看手机消息”这件事。\n我记得约1分钟前的经历（现在可能已变）：我做完了“喝一口水”这件事。\n此刻我想得到的做法有：回复这条消息、练习校对、喝一口水、坐班车去共享工作室。\n我也可以先等等，或回想一下。",
+        "Intention": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+        "Interpretation": {
+          "Input": {
+            "Utterance": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+            "HasWords": false,
+            "Options": [
+              {
+                "Phrase": "回复这条消息",
+                "NeedsWords": true
+              },
+              {
+                "Phrase": "练习校对",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "喝一口水",
+                "NeedsWords": false
+              },
+              {
+                "Phrase": "坐班车去共享工作室",
+                "NeedsWords": false
+              }
+            ],
+            "Clarifying": "我现在回复朋友的消息，告诉她下午可以一起去散步。"
+          },
+          "Meaning": {
+            "Kind": "ambiguous",
+            "Pick": 0,
+            "Sequence": null,
+            "Cue": null
+          }
+        },
+        "Verifying": false
+      },
+      "Submitted": {
+        "Turn": 8,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Started": {
+        "Turn": 8,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "Settled": {
+        "Turn": 8,
+        "Stage": "Ambiguous",
+        "ActivityId": 0,
+        "OperationKey": 0,
+        "Action": ""
+      },
+      "World": {
+        "Here": "home",
+        "Sites": [
+          {
+            "Id": "home",
+            "Name": "住处",
+            "Water": 1
+          },
+          {
+            "Id": "studio",
+            "Name": "共享工作室",
+            "Water": 1
+          }
+        ]
+      },
+      "Economy": {
+        "Balance": 0,
+        "Treasury": 10000,
+        "Skills": [
+          {
+            "Name": "校对",
+            "Level": 0
+          }
+        ],
+        "Recent": []
+      },
+      "Body": {
+        "Dry": 950000000,
+        "AwakeTime": 19100000000,
+        "SleepLeft": 0
+      },
+      "Message": {
+        "Found": true,
+        "Read": true,
+        "Answer": ""
+      },
+      "GapHours": 0,
+      "Agent": {
+        "View": {
+          "Plan": "目标“靠自己的本事攒够二十四元”，已有1步得到完成反馈。计划进行中。余下依次是“回复朋友关于散步的邀约”、“坐班车去共享工作室”、“练习校对”。首步尚未绑定，看到明确做法后可修改计划。",
+          "Mode": "active",
+          "Recent": "不久前，我表达过「我现在回复朋友的消息，告诉她下午可以一起去散步。」。\n不久前，我表达过「我现在回复朋友的消息，告诉她下午可以一起去散步。」。\n不久前，我表达过「我现在回复朋友的消息，告诉她下午可以一起去散步。」。",
+          "Memos": "先回复朋友散步的邀约，再决定是否去共享工作室练校对\n先回复朋友散步邀约，再决定是否去工作室练校对\n先回复朋友散步邀约，再决定是否去工作室练校对",
+          "CanLookBack": true
+        },
+        "Calls": [
+          {
+            "Channel": "role",
+            "Choice": "required",
+            "InputHash": "8EF701BA75CF734FCCAF0ED99461AC513E82A48B7B075AC5999187A5B64C0784",
+            "Tools": [
+              {
+                "Name": "arrange",
+                "Arguments": "{\"memo\": \"先回复朋友散步邀约，再决定是否去工作室练校对\", \"edit\": \"keep\", \"goal\": \"\", \"steps\": []}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 1388,
+              "Prompt": 1296,
+              "Completion": 92,
+              "Hit": 768,
+              "Miss": 528,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "role",
+            "Choice": "none",
+            "InputHash": "0C67CE1007148DC50B6639D107BDFC05759E098D843860ADDECC11580F2CB72A",
+            "Tools": [],
+            "Text": "我现在回复朋友的消息，告诉她下午可以一起去散步。",
+            "Meter": {
+              "Calls": 1,
+              "Total": 901,
+              "Prompt": 890,
+              "Completion": 11,
+              "Hit": 256,
+              "Miss": 634,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "check_reading",
+            "InputHash": "0A7581DA307013D4C9062D8C9E0942EE42E280DE6393C0CE9EEA56649C096D81",
+            "Tools": [
+              {
+                "Name": "check_reading",
+                "Arguments": "{\"kind\": \"now\", \"pick\": 1}"
+              }
+            ],
+            "Text": "",
+            "Meter": {
+              "Calls": 1,
+              "Total": 877,
+              "Prompt": 828,
+              "Completion": 49,
+              "Hit": 640,
+              "Miss": 188,
+              "Reported": 1
+            }
+          },
+          {
+            "Channel": "dm",
+            "Choice": "none",
+            "InputHash": "9E4CC26AE19BBD177354B52CDC92F94CE53FBA36FCDFC15906F3B7CF57425CC5",
+            "Tools": [],
+            "Text": "{\"kind\":\"ambiguous\",\"pick\":0}",
+            "Meter": {
+              "Calls": 1,
+              "Total": 585,
+              "Prompt": 576,
+              "Completion": 9,
+              "Hit": 384,
+              "Miss": 192,
+              "Reported": 1
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "Services": {
+    "RoleCalls": 14,
+    "RoleTokens": 14091,
+    "MeaningCalls": 12,
+    "MeaningTokens": 8628,
+    "Restored": 0,
+    "Protocol": 3,
+    "RoleMeter": {
+      "Calls": 14,
+      "Total": 14091,
+      "Prompt": 13424,
+      "Completion": 667,
+      "Hit": 4864,
+      "Miss": 8560,
+      "Reported": 14
+    },
+    "MeaningMeter": {
+      "Calls": 12,
+      "Total": 8628,
+      "Prompt": 8280,
+      "Completion": 348,
+      "Hit": 5504,
+      "Miss": 2776,
+      "Reported": 12
+    }
+  }
+}

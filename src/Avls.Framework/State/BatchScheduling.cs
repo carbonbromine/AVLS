@@ -64,7 +64,7 @@ public sealed partial class PluginTransactionContext
     public WorkRef ScheduleWork(string name, TimeSpan at, object? args = null)
     {
         _ = Now;
-        var op = Table.Find(Bindings.Full(Id, name), false);
+        var op = Table.Find(Table.Full(Id, name), false);
         if (op?.Transaction is not { } handle) throw new InvalidOperationException("调度目标不可用。");
         return new(_ctx.Schedule(handle, States.ConvertValue(() => ContractJson.EncodeArguments(args)), new(at.Ticks)));
     }
@@ -91,7 +91,7 @@ public sealed partial class PluginTransactionContext
             var item = snapshot[i];
             if (string.IsNullOrWhiteSpace(item.Name) || item.At < TimeSpan.Zero)
                 _ctx.FailProtocol("排期名称或时间无效。");
-            var target = Table.Find(Bindings.Full(Id, item.Name), false)?.Transaction;
+            var target = Table.Find(Table.Full(Id, item.Name), false)?.Transaction;
             if (!target.HasValue) _ctx.FailProtocol("调度目标不可用。");
             var args = States.ConvertValue(() => ContractJson.EncodeArguments(item.Args));
             requests[i] = new(target.Value, args, new(item.At.Ticks));

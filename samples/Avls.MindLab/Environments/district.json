@@ -1,0 +1,38 @@
+{
+  "StartHour": 8,
+  "DeliverySeconds": 1080,
+  "Economy": { "OpeningFen": 230, "EmployerFen": 5600, "WalletSeconds": 12 },
+  "Body": { "Water": 580, "Energy": 485, "Pressure": 155 },
+  "World": {
+    "Start": "lane",
+    "Background": "我在榆树巷租住，城南有家印厂，桥边有个早市。",
+    "BagGrams": 1450,
+    "Places": [
+      { "Id": "lane", "Name": "榆树巷", "Description": "路口有站台，旁边是杂货店。" },
+      { "Id": "press", "Name": "城南印厂", "Quiet": false, "Day": 1, "Description": "厂房入口传来机器的声音。" },
+      { "Id": "bazaar", "Name": "桥边早市", "Day": 1, "Description": "摊贩们在卖热食和水果。" }
+    ],
+    "Goods": [
+      { "Id": "jug", "Name": "凉白开", "Site": "lane", "Count": 1, "Grams": 220, "Water": 200,
+        "Portable": false, "Use": "喝一杯凉白开", "Seconds": 35, "RefillMinutes": 40 },
+      { "Id": "roll", "Name": "豆沙卷", "Site": "lane", "Count": 3, "Grams": 175, "Energy": 240,
+        "Use": "吃个豆沙卷", "Seconds": 180, "Price": { "Code": "bun", "Seller": "巷口杂货店", "Fen": 180 } },
+      { "Id": "water", "Name": "矿泉水", "Site": "press", "Count": 3, "Grams": 390, "Water": 325,
+        "Use": "喝掉一瓶矿泉水", "Seconds": 50, "Price": { "Code": "water", "Seller": "车间小卖部", "Fen": 160 } },
+      { "Id": "snack", "Name": "菜肉馄饨", "Site": "bazaar", "Count": 3, "Grams": 430, "Water": 130, "Energy": 280,
+        "Portable": false, "Use": "在摊上吃一碗馄饨", "Seconds": 480, "Hours": { "Opens": 6, "Closes": 11 },
+        "Price": { "Code": "soup", "Seller": "桥头食摊", "Fen": 580 } }
+    ]
+  },
+  "Links": [
+    { "Origin": "lane", "Destination": "press", "Phrase": "乘公交去城南印厂", "Minutes": 9,
+      "Fare": { "Code": "bus", "Seller": "城南公交", "Fen": 200 },
+      "Service": { "Minutes": [488, 508, 528, 548, 568, 588, 608, 628, 648], "BoardingMinutes": 4, "PostArrival": true } },
+    { "Origin": "lane", "Destination": "press", "Phrase": "搭免费接驳车去城南印厂", "Minutes": 33 },
+    { "Origin": "lane", "Destination": "bazaar", "Phrase": "搭邻居的车去桥边早市", "Minutes": 6 },
+    { "Origin": "press", "Destination": "lane", "Phrase": "搭免费接驳车回榆树巷", "Minutes": 30 },
+    { "Origin": "press", "Destination": "bazaar", "Phrase": "乘小巴去桥边早市", "Minutes": 8,
+      "Fare": { "Code": "minibus", "Seller": "城南公交", "Fen": 150 } },
+    { "Origin": "bazaar", "Destination": "lane", "Phrase": "搭邻居的车回榆树巷", "Minutes": 6 }
+  ]
+}

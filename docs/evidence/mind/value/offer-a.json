@@ -1,0 +1,20 @@
+[
+  {
+    "Id": "alpha",
+    "Title": "初稿整理",
+    "Skill": "编辑",
+    "Minimum": 0,
+    "StudyMinutes": 3,
+    "WorkMinutes": 5,
+    "PayFen": 2400
+  },
+  {
+    "Id": "beta",
+    "Title": "条目复核",
+    "Skill": "编辑",
+    "Minimum": 0,
+    "StudyMinutes": 3,
+    "WorkMinutes": 5,
+    "PayFen": 600
+  }
+]

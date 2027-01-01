@@ -1,0 +1,171 @@
+{
+  "Environment": {
+    "StartHour": 8,
+    "Economy": {
+      "OpeningFen": 360,
+      "EmployerFen": 3200,
+      "WalletSeconds": 10
+    },
+    "Body": {
+      "Water": 652,
+      "Energy": 681,
+      "Pressure": 138
+    },
+    "World": {
+      "Start": "hall",
+      "Background": "旧货集开在修造巷，工人常来这里寻找便宜物件。",
+      "BagGrams": 1800,
+      "Places": [
+        {
+          "Id": "hall",
+          "Name": "旧货集",
+          "Quiet": false,
+          "Description": "入场有一排折扣摊，东西售完就收。"
+        },
+        {
+          "Id": "wharf",
+          "Name": "修造场",
+          "Description": "近处有一排工桌和临时招工牌。"
+        }
+      ],
+      "Goods": [
+        {
+          "Id": "gauge",
+          "Name": "量尺",
+          "Site": "hall",
+          "Count": 1,
+          "Grams": 170,
+          "Tool": "测量尺",
+          "Use": "",
+          "Seconds": 15,
+          "PickupSeconds": 12,
+          "Price": {
+            "Code": "scale",
+            "Seller": "旧货摊",
+            "Fen": 180
+          }
+        },
+        {
+          "Id": "sandwich",
+          "Name": "葱饼",
+          "Site": "wharf",
+          "Count": 3,
+          "Grams": 235,
+          "Energy": 280,
+          "Water": 30,
+          "Use": "吃一份葱饼",
+          "Seconds": 100,
+          "Price": {
+            "Code": "meal",
+            "Seller": "工棚小店",
+            "Fen": 290
+          }
+        },
+        {
+          "Id": "drink",
+          "Name": "清茶",
+          "Site": "wharf",
+          "Count": 4,
+          "Grams": 200,
+          "Water": 185,
+          "Use": "喝一盏清茶",
+          "Seconds": 40,
+          "Portable": false,
+          "RefillMinutes": 8
+        }
+      ]
+    },
+    "Links": [
+      {
+        "Origin": "hall",
+        "Destination": "wharf",
+        "Phrase": "坐车去修造场",
+        "Minutes": 3
+      },
+      {
+        "Origin": "wharf",
+        "Destination": "hall",
+        "Phrase": "乘车回旧货集",
+        "Minutes": 3
+      }
+    ]
+  },
+  "Jobs": [
+    {
+      "Id": "measure",
+      "Title": "测量木料",
+      "Skill": "测量",
+      "RequiredTool": "测量尺",
+      "Minimum": 0,
+      "StudyMinutes": 5,
+      "WorkMinutes": 8,
+      "PayFen": 1480,
+      "Shift": {
+        "Site": "wharf",
+        "Opens": 480,
+        "Closes": 555,
+        "Limit": 2,
+        "PostLastStart": true
+      }
+    },
+    {
+      "Id": "paint",
+      "Title": "画图样",
+      "Skill": "描图",
+      "Minimum": 2,
+      "StudyMinutes": 8,
+      "WorkMinutes": 12,
+      "PayFen": 240
+    }
+  ],
+  "People": [
+    {
+      "Id": "ming",
+      "Persona": "我在旧货集做小本生意，常靠周转紧俏的物件赚点差价。喜欢同人攀谈，对行情和成本敏感。最近手头有些紧。",
+      "OpeningFen": 226
+    },
+    {
+      "Id": "shan",
+      "Persona": "我是靠木工手艺谋生的学徒，来这里找活补贴房租。做事讲究效率，我看重说话算数，也习惯核算一笔买卖值不值。",
+      "OpeningFen": 428
+    },
+    {
+      "Id": "yan",
+      "Persona": "我来集上看看有没有合用的东西，最近刚做完一笔活，想结识一些能聊得来的同行，攒钱学画。",
+      "OpeningFen": 148
+    }
+  ],
+  "JobOffset": 1,
+  "SupplyOffset": 0,
+  "Society": {
+    "Faces": [
+      {
+        "Member": "ming",
+        "Appearance": "戴旧手表的人",
+        "Name": "阿鸣"
+      },
+      {
+        "Member": "shan",
+        "Appearance": "穿工装的人",
+        "Name": "杉子"
+      },
+      {
+        "Member": "yan",
+        "Appearance": "背布袋的人",
+        "Name": "小晏"
+      }
+    ],
+    "Orders": [
+      {
+        "Id": "stencil",
+        "Name": "描花版",
+        "Site": "wharf",
+        "Seconds": 155,
+        "RewardFen": 980,
+        "Count": 1
+      }
+    ],
+    "OfferSeconds": 720,
+    "WorkSeconds": 1080
+  }
+}

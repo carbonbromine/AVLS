@@ -1,0 +1,377 @@
+{
+  "Source": "DeepSeek",
+  "Calls": 18,
+  "Tokens": 6272,
+  "Results": [
+    {
+      "Example": {
+        "Id": "pair-forward",
+        "Input": {
+          "Utterance": "我要先让窗外的光透进来，把帘子拉开，再把桌子表面擦一遍。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "拉开窗帘",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "给花浇水",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "擦拭桌面",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": {
+            "First": 1,
+            "Then": 3
+          }
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": {
+          "First": 1,
+          "Then": 3
+        }
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-inverted",
+        "Input": {
+          "Utterance": "把桌面抹干净之前，我得先给花儿浇点水。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "拉开窗帘",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "给花浇水",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "擦拭桌面",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": {
+            "First": 2,
+            "Then": 3
+          }
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": {
+          "First": 2,
+          "Then": 3
+        }
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-permuted",
+        "Input": {
+          "Utterance": "把桌面抹干净之前，我得先给花儿浇点水。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "擦拭桌面",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "拉开窗帘",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "给花浇水",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": {
+            "First": 3,
+            "Then": 1
+          }
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": {
+          "First": 3,
+          "Then": 1
+        }
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-too-many",
+        "Input": {
+          "Utterance": "先把窗帘拉开，再给花浇水，最后擦桌子。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "拉开窗帘",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "给花浇水",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "擦拭桌面",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": {
+            "First": 0,
+            "Then": 0
+          }
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": {
+          "First": 0,
+          "Then": 0
+        }
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-missing",
+        "Input": {
+          "Utterance": "先拧开水龙头，然后把屋里的花浇了。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "拉开窗帘",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "给花浇水",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "擦拭桌面",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": {
+            "First": 0,
+            "Then": 0
+          }
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": {
+          "First": 0,
+          "Then": 0
+        }
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-unordered",
+        "Input": {
+          "Utterance": "擦桌子和浇花这两件我都要做，先后顺序还没定。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "拉开窗帘",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "给花浇水",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "擦拭桌面",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": {
+            "First": 0,
+            "Then": 0
+          }
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": {
+          "First": 0,
+          "Then": 0
+        }
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-quoted",
+        "Input": {
+          "Utterance": "我要先把门窗锁好，再给家里人报个平安",
+          "HasWords": true,
+          "Options": [
+            {
+              "Phrase": "锁好门窗",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "检查电表",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "给家人留言",
+              "NeedsWords": true
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": null
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": null
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-insufficient",
+        "Input": {
+          "Utterance": "先画一张图，然后寄给老师。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "画一幅画",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": null
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": null
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-live-08",
+        "Input": {
+          "Utterance": "我现在先坐班车去共享工作室，把那点校对练习做起来。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "练习校对",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "喝一口水",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "坐班车去共享工作室",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": {
+            "First": 3,
+            "Then": 1
+          }
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": {
+          "First": 3,
+          "Then": 1
+        }
+      }
+    },
+    {
+      "Example": {
+        "Id": "pair-live-12",
+        "Input": {
+          "Utterance": "先喝一口水，再坐班车去共享工作室。",
+          "HasWords": false,
+          "Options": [
+            {
+              "Phrase": "练习校对",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "喝一口水",
+              "NeedsWords": false
+            },
+            {
+              "Phrase": "坐班车去共享工作室",
+              "NeedsWords": false
+            }
+          ]
+        },
+        "Expected": {
+          "Kind": "multiple",
+          "Pick": 0,
+          "Sequence": {
+            "First": 2,
+            "Then": 3
+          }
+        }
+      },
+      "Actual": {
+        "Kind": "multiple",
+        "Pick": 0,
+        "Sequence": {
+          "First": 2,
+          "Then": 3
+        }
+      }
+    }
+  ]
+}

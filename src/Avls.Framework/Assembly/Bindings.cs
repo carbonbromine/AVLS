@@ -21,6 +21,15 @@ internal sealed class Bindings
     // 缺失的可选依赖只描述安装情况，不参与授权。按调用插件区分，避免泄露未声明的目录信息。
     private readonly HashSet<(string Consumer, string Provider)> _missing = [];
     private bool _frozen;
+    private readonly Dictionary<string, PluginScope> _members;
+
+    internal Bindings(Dictionary<string, PluginScope>? members = null) =>
+        _members = members is null ? [] : new(members, StringComparer.Ordinal);
+
+    internal PluginScope? Group(string id) => _members.Count == 0 ? null : _members.GetValueOrDefault(id);
+    internal string Full(string plugin, string name) => name.Contains('.')
+        ? Group(plugin)?.Resolve(name) ?? name : $"{plugin}.{name}";
+    internal string Relative(string plugin, string name) => Group(plugin)?.Relative(name) ?? name;
 
     internal void Missing(string consumer, string provider)
     {
@@ -29,7 +38,7 @@ internal sealed class Bindings
     }
 
     internal bool IsMissing(string consumer, string name) =>
-        name.LastIndexOf('.') is > 0 and var end && _missing.Contains((consumer, name[..end]));
+        name.LastIndexOf('.') is > 0 and var end && _missing.Contains((consumer, Group(consumer)?.Resolve(name[..end]) ?? name[..end]));
 
     internal void Add(StateSlot state)
     {
@@ -51,8 +60,6 @@ internal sealed class Bindings
     internal Operation? Find(string name, bool query) =>
         _operations.TryGetValue((name, query), out var op) ? op : null;
 
-    internal static string Full(string plugin, string name) => name.Contains('.') ? name : $"{plugin}.{name}";
-
     internal static string Identify(CallerPrincipal caller) => caller.Kind switch
     {
         CallerPrincipalKind.Owner => caller.Owner.Name.Value,
@@ -60,7 +67,7 @@ internal sealed class Bindings
         _ => string.Empty
     };
 
-    internal IReadOnlyList<CapabilityContract> Project(CapabilityCatalogSnapshot snapshot)
+    internal IReadOnlyList<CapabilityContract> Project(CapabilityCatalogSnapshot snapshot, PluginScope? group = null)
     {
         // 只从已过滤的句柄出发。绝不能先列出所有名字，再用客户端筛掉隐藏项。
         return snapshot.Exports.Select(item =>
@@ -69,6 +76,7 @@ internal sealed class Bindings
             var op = _operations[($"{item.Owner.Name.Value}.{local.Value}", item.Query.HasValue)];
             return op.Contract with
             {
+                Name = group?.Relative(op.Contract.Name) ?? op.Contract.Name,
                 Modes = (Access)item.AllowedModes,
                 Revision = snapshot.Revision.Value,
                 Now = TimeSpan.FromTicks(snapshot.Now.Ticks)
@@ -91,10 +99,14 @@ public sealed partial class PluginBuilder
     private readonly List<(string Name, string Principal, Access Modes)> _grants = [];
     private readonly List<(string Name, object Symbol, string Reader)> _readers = [];
 
-    internal PluginBuilder(string id, string version)
+    private readonly PluginScope? _scope;
+    private string Resolve(string target) => _scope?.Resolve(target) ?? target;
+
+    internal PluginBuilder(string id, string version, PluginScope? scope = null)
     {
         Id = id;
         _version = version;
+        _scope = scope;
     }
 
     private void Open()
@@ -124,7 +136,7 @@ public sealed partial class PluginBuilder
     {
         Open();
         _ = new SymbolName(id);
-        _dependencies.Add(id, (required, version));
+        _dependencies.Add(Resolve(id), (required, version));
     }
 
     /// <summary>只对本插件拥有的公开能力批准指定操作。</summary>
@@ -134,7 +146,7 @@ public sealed partial class PluginBuilder
     public void Grant(string local, string principal, Access modes)
     {
         Open();
-        _grants.Add((local, principal, modes));
+        _grants.Add((local, Resolve(principal), modes));
     }
 
     /// <summary>向指定插件授予自有状态的读取权。</summary>
@@ -144,7 +156,7 @@ public sealed partial class PluginBuilder
     public void GrantRead<T>(StateRef<T> state, string pluginId)
     {
         Open();
-        _readers.Add((state.Name, state, pluginId));
+        _readers.Add((state.Name, state, Resolve(pluginId)));
     }
 
     /// <summary>供生成器声明状态，实际句柄在本次装配时创建。</summary>

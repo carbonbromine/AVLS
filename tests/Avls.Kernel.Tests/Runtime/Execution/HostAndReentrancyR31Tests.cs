@@ -78,6 +78,7 @@ public sealed class HostAndReentrancyR31Tests
             Check(() => _ = host.AdvanceToAsync(Minutes(1)));
             Check(() => _ = host.SubmitCancelAsync(client, default));
             if (rejected != 2) return;
+            Check(() => _ = host.TryAdvanceOneAsync(Minutes(1), Revision.Zero));
             Check(() => host.PumpOnce());
             Check(() => host.TryClearFault(out _));
             Check(() => host.GrantExtraSameInstantWork(1));
@@ -85,7 +86,7 @@ public sealed class HostAndReentrancyR31Tests
         };
         var receipt = host.SubmitExecuteAsync(client, handle, valid);
         host.PumpOnce();
-        Assert.Equal(6, rejected);
+        Assert.Equal(7, rejected);
         Assert.Equal(ExecuteStatus.Faulted, (await receipt).Status);
         Assert.Equal(2, validations);
         Assert.Equal(1, handlers);

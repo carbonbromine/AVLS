@@ -1,0 +1,32 @@
+{
+  "Needs": [
+    {
+      "Key": "security",
+      "Wish": "让以后的日子更有保障",
+      "Importance": 100,
+      "Initial": 96,
+      "Rise": "00:10:00"
+    }
+  ],
+  "Links": [
+    {
+      "Need": "security",
+      "Source": "commerce",
+      "Topic": "desk",
+      "Relevance": 100,
+      "Option": "work",
+      "Relief": 38
+    }
+  ],
+  "Breadth": 2,
+  "Persistence": 15,
+  "Reactivity": 0,
+  "Planning": {
+    "FormAt": 50,
+    "SettleAt": 24,
+    "ReviewMinutes": 20,
+    "HorizonDays": 14,
+    "PracticeMinutes": 5,
+    "MemoryDays": 30
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "Environment": {
+    "StartHour": 12,
+    "Economy": {
+      "OpeningFen": 368,
+      "EmployerFen": 1640,
+      "WalletSeconds": 10
+    },
+    "Body": {
+      "Water": 652,
+      "Energy": 681,
+      "Pressure": 138
+    },
+    "World": {
+      "Start": "hall",
+      "Background": "午饭时间，河对岸的工人要等摆渡。",
+      "BagGrams": 1800,
+      "Places": [
+        {
+          "Id": "hall",
+          "Name": "渡口",
+          "Quiet": false,
+          "Description": "小食铺每天只进一批货，过了饭点就收摊。"
+        },
+        {
+          "Id": "wharf",
+          "Name": "工厂",
+          "Description": "附近是印刷车间的临时招工处。"
+        }
+      ],
+      "Goods": [
+        {
+          "Id": "sandwich",
+          "Name": "葱饼",
+          "Site": "hall",
+          "Count": 2,
+          "Grams": 235,
+          "Energy": 318,
+          "Water": 30,
+          "Use": "吃一份葱饼",
+          "Seconds": 100,
+          "Price": {
+            "Code": "meal",
+            "Seller": "小食铺",
+            "Fen": 240
+          },
+          "LifeMinutes": 70
+        },
+        {
+          "Id": "drink",
+          "Name": "清茶",
+          "Site": "hall",
+          "Count": 4,
+          "Grams": 200,
+          "Water": 185,
+          "Use": "喝一盏清茶",
+          "Seconds": 40,
+          "Portable": false,
+          "RefillMinutes": 8
+        }
+      ]
+    },
+    "Links": [
+      {
+        "Origin": "hall",
+        "Destination": "wharf",
+        "Phrase": "搭车去工厂",
+        "Minutes": 7
+      },
+      {
+        "Origin": "wharf",
+        "Destination": "hall",
+        "Phrase": "坐车回渡口",
+        "Minutes": 7
+      }
+    ]
+  },
+  "Jobs": [
+    {
+      "Id": "ink",
+      "Title": "调油墨",
+      "Skill": "配色",
+      "Minimum": 2,
+      "StudyMinutes": 12,
+      "WorkMinutes": 28,
+      "PayFen": 1360,
+      "Shift": {
+        "Site": "wharf",
+        "Opens": 720,
+        "Closes": 930,
+        "Limit": 1,
+        "PostLastStart": true
+      }
+    }
+  ],
+  "People": [
+    {
+      "Id": "lu",
+      "Persona": "我在码头做流动小本生意，平时靠卖新鲜吃食养家。今天货进得多了点，自己已经饱了，余下的东西放久就得扔了。我喜欢和人打交道，分得清本钱与赚头。",
+      "Body": {
+        "Water": 715,
+        "Energy": 866,
+        "Pressure": 133
+      },
+      "OpeningFen": 54,
+      "OpeningBag": [
+        {
+          "Id": "sandwich",
+          "Units": 2
+        }
+      ]
+    },
+    {
+      "Id": "liu",
+      "Persona": "我在厂里学配色，没来得及吃早饭，下午还得上工。我不怕向人求助，手里有几块钱，平时买东西讲究实惠。",
+      "Body": {
+        "Water": 615,
+        "Energy": 248,
+        "Pressure": 162
+      },
+      "OpeningFen": 438
+    }
+  ],
+  "JobOffset": 1,
+  "SupplyOffset": 0,
+  "Society": {
+    "Faces": [
+      {
+        "Member": "lu",
+        "Name": "路平",
+        "Appearance": "穿围裙的人"
+      },
+      {
+        "Member": "liu",
+        "Name": "小柳",
+        "Appearance": "拿工牌的青年"
+      }
+    ],
+    "Orders": [],
+    "OfferSeconds": 720,
+    "WorkSeconds": 1080
+  }
+}

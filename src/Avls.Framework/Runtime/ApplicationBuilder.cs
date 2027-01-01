@@ -161,16 +161,19 @@ public sealed partial class AvlsApplicationBuilder
         var plans = new List<PluginBuilder>();
         var plugins = new Dictionary<string, PluginBuilder>();
         // 1. 只检查显式安装实例的声明属性，无目录扫描或按输入类型激活。
-        foreach (var plugin in _plugins)
+        for (int i = 0; i < _plugins.Count; i++)
         {
-            var meta = plugin.GetType().GetCustomAttribute<PluginAttribute>() ??
+            var meta = _plugins[i].GetType().GetCustomAttribute<PluginAttribute>() ??
                 throw new InvalidOperationException("插件缺少声明。");
-            if (!SymbolName.TryParse(meta.Id, out _) || string.IsNullOrWhiteSpace(meta.Version) ||
-                meta.Version.Length > 32 || _principals.Contains(meta.Id) ||
-                !plugins.TryAdd(meta.Id, new(meta.Id, meta.Version)))
+            var scope = _scoped.GetValueOrDefault(i);
+            string id = scope is null ? meta.Id : Install(scope, meta.Id);
+            if (!SymbolName.TryParse(id, out _) || string.IsNullOrWhiteSpace(meta.Version) ||
+                meta.Version.Length > 32 || _principals.Contains(id) ||
+                !plugins.TryAdd(id, new(id, meta.Version, scope)))
                 throw new InvalidOperationException("插件名称、版本无效或与现有身份冲突。");
-            plans.Add(plugins[meta.Id]);
+            plans.Add(plugins[id]);
         }
+        ValidateGroups(plugins.Keys);
 
         // 2. 先收集全图意图，再检查依赖，允许前向引用和双向声明。
         foreach (var (plugin, plan) in _plugins.Zip(plans))
@@ -187,7 +190,7 @@ public sealed partial class AvlsApplicationBuilder
             people.Add(plan.Id, CallerPrincipal.FromOwner(kernel.RegisterOwner(new("plugin"), new(plan.Id))));
         foreach (string id in _principals)
             people.Add(id, CallerPrincipal.FromExternal(kernel.RegisterExternalPrincipal(new("client"), new(id))));
-        var table = new Bindings();
+        var table = new Bindings(_members);
         foreach (var plan in plans) plan.Register(kernel, table, people[plan.Id].Owner);
         ValidatePolicies(plans, table);
         foreach (var plan in plans) plan.Bind(kernel, table, people);

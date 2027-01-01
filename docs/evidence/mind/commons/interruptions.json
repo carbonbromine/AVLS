@@ -1,0 +1,134 @@
+[
+  {
+    "Group": "market",
+    "Segment": "market-18",
+    "Restored": 6,
+    "Complete": 10,
+    "SegmentUsage": {
+      "Prompt": 48922,
+      "Completion": 555,
+      "Hit": 40192,
+      "Miss": 8730,
+      "Reported": 10,
+      "Calls": 10,
+      "Total": 49477
+    },
+    "Incomplete": {
+      "Prompt": 8013,
+      "Completion": 107,
+      "Hit": 7296,
+      "Miss": 717,
+      "Reported": 1,
+      "Calls": 1,
+      "Total": 8120
+    },
+    "InvalidEnvelope": {
+      "Prompt": 8155,
+      "Completion": 23,
+      "Hit": 7936,
+      "Miss": 219,
+      "Reported": 1,
+      "Calls": 1,
+      "Total": 8178
+    }
+  },
+  {
+    "Group": "refill",
+    "Segment": "refill-12",
+    "Restored": 0,
+    "Complete": 5,
+    "SegmentUsage": {
+      "Prompt": 43960,
+      "Completion": 1355,
+      "Hit": 30208,
+      "Miss": 13752,
+      "Reported": 26,
+      "Calls": 26,
+      "Total": 45315
+    },
+    "Incomplete": {
+      "Prompt": 3087,
+      "Completion": 114,
+      "Hit": 1024,
+      "Miss": 2063,
+      "Reported": 1,
+      "Calls": 1,
+      "Total": 3201
+    },
+    "InvalidEnvelope": {
+      "Prompt": 0,
+      "Completion": 0,
+      "Hit": 0,
+      "Miss": 0,
+      "Reported": 0,
+      "Calls": 0,
+      "Total": 0
+    }
+  },
+  {
+    "Group": "refill",
+    "Segment": "refill-39",
+    "Restored": 29,
+    "Complete": 32,
+    "SegmentUsage": {
+      "Prompt": 46035,
+      "Completion": 335,
+      "Hit": 30848,
+      "Miss": 15187,
+      "Reported": 8,
+      "Calls": 8,
+      "Total": 46370
+    },
+    "Incomplete": {
+      "Prompt": 8313,
+      "Completion": 3,
+      "Hit": 7040,
+      "Miss": 1273,
+      "Reported": 1,
+      "Calls": 1,
+      "Total": 8316
+    },
+    "InvalidEnvelope": {
+      "Prompt": 0,
+      "Completion": 0,
+      "Hit": 0,
+      "Miss": 0,
+      "Reported": 0,
+      "Calls": 0,
+      "Total": 0
+    }
+  },
+  {
+    "Group": "refill",
+    "Segment": "refill-17",
+    "Restored": 5,
+    "Complete": 5,
+    "SegmentUsage": {
+      "Prompt": 3087,
+      "Completion": 127,
+      "Hit": 2944,
+      "Miss": 143,
+      "Reported": 1,
+      "Calls": 1,
+      "Total": 3214
+    },
+    "Incomplete": {
+      "Prompt": 3087,
+      "Completion": 127,
+      "Hit": 2944,
+      "Miss": 143,
+      "Reported": 1,
+      "Calls": 1,
+      "Total": 3214
+    },
+    "InvalidEnvelope": {
+      "Prompt": 0,
+      "Completion": 0,
+      "Hit": 0,
+      "Miss": 0,
+      "Reported": 0,
+      "Calls": 0,
+      "Total": 0
+    }
+  }
+]

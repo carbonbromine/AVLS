@@ -1,0 +1,29 @@
+{
+  "StartHour": 8,
+  "DeliverySeconds": 2400,
+  "Economy": { "OpeningFen": 0, "EmployerFen": 3600, "WalletSeconds": 12 },
+  "Body": { "Water": 350, "Energy": 265, "Pressure": 110 },
+  "World": {
+    "Start": "square",
+    "Background": "我住在创意园附近。园区前有办公用品店，街对面是早餐铺。",
+    "BagGrams": 1200,
+    "Places": [
+      { "Id": "square", "Name": "园区前广场", "Day": 1, "Description": "门口的文具行已经开张。" },
+      { "Id": "cafe", "Name": "街边早餐铺", "Quiet": false, "Description": "身边弥漫着米香。" }
+    ],
+    "Goods": [
+      { "Id": "pack", "Name": "二手手写板", "Site": "square", "Count": 1, "Grams": 840, "Tool": "绘图板",
+        "Price": { "Code": "board", "Seller": "知新文具", "Fen": 600 }, "PickupSeconds": 40, "Hours": { "Opens": 7, "Closes": 18 } },
+      { "Id": "water", "Name": "瓶装水", "Site": "square", "Count": 2, "Grams": 400, "Water": 320, "Use": "喝掉瓶装水", "Seconds": 40,
+        "Price": { "Code": "drink", "Seller": "园区商店", "Fen": 180 }, "PickupSeconds": 15, "RefillMinutes": 60 },
+      { "Id": "bowl", "Name": "早饭套餐", "Site": "cafe", "Count": 4, "Grams": 450, "Water": 170, "Energy": 255, "Use": "在早餐铺喝粥吃包子", "Portable": false,
+        "Seconds": 420, "Price": { "Code": "set", "Seller": "福香早餐", "Fen": 550 }, "Hours": { "Opens": 6, "Closes": 11 } },
+      { "Id": "tap", "Name": "茶桶", "Site": "cafe", "Count": 2, "Grams": 240, "Water": 210, "Use": "接一杯热茶喝", "Portable": false,
+        "Seconds": 60, "RefillMinutes": 30 }
+    ]
+  },
+  "Links": [
+    { "Origin": "square", "Destination": "cafe", "Phrase": "搭免费的园区车去早餐铺", "Minutes": 7 },
+    { "Origin": "cafe", "Destination": "square", "Phrase": "搭免费的园区车回广场", "Minutes": 6 }
+  ]
+}

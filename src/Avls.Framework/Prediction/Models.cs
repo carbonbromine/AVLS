@@ -90,7 +90,7 @@ public sealed class Thresholds
     {
         foreach (var rule in _rules)
         {
-            var tx = table.Find(Bindings.Full(id, rule.Name), false)?.Transaction;
+            var tx = table.Find(table.Full(id, rule.Name), false)?.Transaction;
             if (!tx.HasValue || !tx.Value.Permissions.HasFlag(TransactionPermissions.Predictable))
                 throw new InvalidOperationException("预测目标不存在或不允许预测。");
         }
@@ -130,7 +130,7 @@ public sealed partial class PluginBuilder
         var rules = new Thresholds(Open);
         _bind.Add((_, table, _) =>
         {
-            if (table.State(Bindings.Full(Id, state.Name))?.Symbol != state)
+            if (table.State(table.Full(Id, state.Name))?.Symbol != state)
                 throw new InvalidOperationException("模型未绑定本地状态。");
             rules.Validate(table, Id);
         });
@@ -153,7 +153,7 @@ public sealed partial class PluginBuilder
         _bind.Add((kernel, table, owner) => kernel.RegisterPrediction(owner, (state, _, horizon) =>
             predictor(new(table, Id, state), TimeSpan.FromTicks(horizon.Ticks)).Select(p =>
             {
-                var tx = table.Find(Bindings.Full(Id, p.Transaction), false)?.Transaction ??
+                var tx = table.Find(table.Full(Id, p.Transaction), false)?.Transaction ??
                     throw new InvalidOperationException("预测目标没有绑定。");
                 return PredictionCandidate.Create(new(p.At.Ticks), tx, ContractJson.EncodeArguments(p.Args));
             })));

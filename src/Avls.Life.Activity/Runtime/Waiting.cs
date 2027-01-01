@@ -10,9 +10,19 @@ namespace Avls.Life.Activity;
 
 internal sealed partial class Engine
 {
-    private Session? SessionOf(ReadStates states, Plan p) =>
-        EvidenceOf(states, _actions[p.Queue[0].Step.ActionKey].Provider).Sessions
-            .FirstOrDefault(s => s.Id == p.Attempt?.SessionId && s.OperationKey == p.Attempt.Key && s.Version > 0);
+    private Session? SessionOf(ReadStates states, Plan p)
+    {
+        if (p.Attempt is not { SessionId: { } id } attempt) return null;
+        Session? found = null;
+        // 同一提供者内的会话号必须唯一。不能按数组顺序在相互矛盾的终态中挑一个结算。
+        foreach (var session in EvidenceOf(states, _actions[p.Queue[0].Step.ActionKey].Provider).Sessions)
+        {
+            if (session.Id != id) continue;
+            if (found is not null || session.OperationKey != attempt.Key || session.Version <= 0) return null;
+            found = session;
+        }
+        return found;
+    }
 
     private static bool Known(ReadStates states, Gate gate) =>
         EvidenceOf(states, gate.Source).Facts.Any(f => f.Name == gate.Fact &&

@@ -1,0 +1,6 @@
+[
+  { "Id": "land", "Title": "卸货分拣", "Skill": "理货", "Minimum": 0, "StudyMinutes": 4, "WorkMinutes": 15,
+    "PayFen": 2450, "Shift": { "Site": "hall", "Opens": 420, "Closes": 463, "Limit": 1, "PostLastStart": true } },
+  { "Id": "fold", "Title": "折纸箱", "Skill": "折叠", "Minimum": 0, "StudyMinutes": 3, "WorkMinutes": 8,
+    "PayFen": 480, "Shift": { "Site": "dock", "Opens": 420, "Closes": 505, "Limit": 2, "PostLastStart": true } }
+]
