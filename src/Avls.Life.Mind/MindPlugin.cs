@@ -49,8 +49,8 @@ public sealed partial class MindPlugin : IAvlsPlugin
     {
         ArgumentNullException.ThrowIfNull(ports);
         ArgumentException.ThrowIfNullOrWhiteSpace(vigilance);
-        if (ports.Length is < 1 or > 39 || ports.Count(p => p.Personal) > 7 ||
-            ports.Count(p => !p.Personal) > 32 || !Sentence(identity, 240) ||
+        if (ports.Length is < 1 or > SensePort.MaxPerMind || ports.Count(p => p.Personal) > SensePort.MaxPersonal ||
+            ports.Count(p => !p.Personal) > SensePort.MaxGeneral || !Sentence(identity, 240) ||
             ports.Any(p => !Name(p.Topic) || p.Metric is not null && !Name(p.Metric) ||
                 string.IsNullOrWhiteSpace(p.Source) || p.Source.Length > 64 ||
                 p.Ceiling is < 1 or > 100 || p.Keys.Length > 32 || !p.Keys.All(Name) ||

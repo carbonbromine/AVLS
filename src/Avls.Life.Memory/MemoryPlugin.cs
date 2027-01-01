@@ -63,7 +63,9 @@ public sealed partial class MemoryPlugin : IAvlsPlugin
             fresh.Add(e);
             Consolidate(learned, live, e);
         }
-        if (marks.Count > 33) throw new InvalidOperationException("记忆来源多于感知线路与自身反馈之和。");
+        // 水位按来源和主题长期去重。即使近期经历已淘汰，个人线路及本人反馈仍须各留一个位置。
+        if (marks.Count > SensePort.MaxPerMind + 1)
+            throw new InvalidOperationException("记忆来源多于感知线路与自身反馈之和。");
 
         // 2. 新近学到的事实不能立即作为往事被捞回来。长期回忆另占一个位置，不重复短期原文。
         bool Related(Experience e) => present.Any(p => e.Source == p.Source && e.Topic == p.Topic);

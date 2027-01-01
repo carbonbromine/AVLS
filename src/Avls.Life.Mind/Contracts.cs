@@ -19,6 +19,15 @@ namespace Avls.Life.Mind;
 public sealed record SensePort(string Source, string Topic, int Ceiling, string[] Keys, bool UntilReplaced = false,
     bool AllowsTone = false, string? Metric = null, bool AllowsDuration = false)
 {
+    /// <summary>每位居民可装配的普通感知线路上限。</summary>
+    public const int MaxGeneral = 32;
+
+    /// <summary>每位居民可装配的个人感知线路上限，与普通线路分开计数。</summary>
+    public const int MaxPersonal = 7;
+
+    /// <summary>本人可能先后注意到的外部主题总数，供感知与记忆共用。</summary>
+    public const int MaxPerMind = MaxGeneral + MaxPersonal;
+
     /// <summary>该主题的各做法是否共用唯一业务位置。暂时保留旧进度时，不能在同一位置另开一份。</summary>
     /// <value>只改变当下能提出的做法。业务提供者始终负责重新检查容量。</value>
     public bool RetainsSlot { get; init; }
